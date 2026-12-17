@@ -1,0 +1,285 @@
+<div id="vtdesk" lang="vi">
+<style>
+#vtdesk{container-type:inline-size;isolation:isolate;font:500 14px/1.4 "Segoe UI",sans-serif;color:#fff1d6;--g:#f5ce8b;--p:#f8ead0;--ink:#172a28;--dim:#c9d4c7;--dark:#132d2b;--line:#e9cc881f;--glow:#25534c;background:var(--dark);border-radius:15px;overflow:hidden}
+#vtdesk *{box-sizing:border-box}
+#vtdesk button,#vtdesk select{font:inherit;color:inherit;cursor:pointer;line-height:1.2;border:none;margin:0;min-height:0;padding:0;background:none}
+#vtdesk button:focus-visible,#vtdesk select:focus-visible{outline:3px solid #ffc860;outline-offset:2px}
+#vtdesk .room{background:radial-gradient(ellipse at 40% 45%,var(--glow),transparent 80%),linear-gradient(155deg,transparent,#04151470);padding:2cqw 2.4cqw 2.4cqw}
+#vtdesk .row{display:flex;align-items:center;gap:10px}
+#vtdesk .head{justify-content:space-between;margin-bottom:1.65cqw}
+#vtdesk .seal{width:32px;height:32px;flex:none;color:var(--g)}
+#vtdesk .title{font:600 clamp(18px,2.55cqw,29px)/1.1 Georgia,serif;letter-spacing:-.025em}
+#vtdesk .tabs,#vtdesk .counts{display:flex;align-items:center;gap:2px;background:#06151385;padding:4px;border-radius:10px}
+#vtdesk .tabs button,#vtdesk .counts button{padding:9px 13px;color:var(--dim);border-radius:7px;white-space:nowrap;font-size:clamp(12px,1.45cqw,15px)}
+#vtdesk .tabs button:hover,#vtdesk .counts button:hover,#vtdesk .arrow:hover{background:#ffffff11;color:white}
+#vtdesk .tabs [aria-pressed="true"],#vtdesk .tabs [aria-pressed="true"]:hover{background:var(--p);color:var(--ink);font-weight:650}
+#vtdesk .counts [aria-pressed="true"]{background:#ffffff1f;color:var(--g);box-shadow:inset 0 0 0 1px #f5ce8b77}
+#vtdesk .counts b{font-weight:600;margin-left:5px}
+#vtdesk .ask{border-block:1px solid #dec48b45;justify-content:space-between;padding:1.25cqw 0;margin-bottom:1.8cqw;gap:1.4cqw}
+#vtdesk .line{display:flex;align-items:center;gap:10px;min-width:0;flex:1}
+#vtdesk .num{font:600 12px 'Segoe UI',sans-serif;letter-spacing:.07em;color:var(--g);white-space:nowrap}
+#vtdesk .choose{flex:1;min-width:0;position:relative;cursor:pointer}
+#vtdesk .choose select{position:absolute;inset:0;width:100%;height:100%;opacity:0}
+#vtdesk .choose option,#vtdesk .choose optgroup{color:#142825;background:#fff7eb}
+#vtdesk .choose:focus-within{outline:2px solid var(--g);outline-offset:2px}
+#vtdesk .prompt{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:clamp(14px,1.8cqw,19px);font-weight:600;min-height:38px}
+#vtdesk .prompt:after{content:'';width:8px;height:8px;border-bottom:2px solid var(--g);border-right:2px solid var(--g);transform:translateY(-2px) rotate(45deg);margin-right:8px;flex:none}
+#vtdesk .arrow{background:#071b1e69;box-shadow:inset 0 0 0 1px #ecc78547;border-radius:50%;height:34px;width:34px;color:var(--g);font:400 24px/1 Georgia,serif;flex:none}
+#vtdesk .main{display:grid;grid-template-columns:1.95fr 1fr;gap:2.5cqw;align-items:start}
+#vtdesk .tray{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:1.15cqw 1cqw}
+#vtdesk .tile{display:flex;flex-direction:column;align-items:center;min-width:0;background:var(--p);color:var(--ink);border-radius:.74cqw;box-shadow:0 3px 0 #b18b53,0 4px 6px #0417184a;position:relative;padding:3px 3px 0;transition:transform .15s,opacity .15s}
+#vtdesk img{display:block;max-width:100%;width:100%;aspect-ratio:8/9;object-fit:contain;user-select:none}
+#vtdesk .tile img{border-radius:.5cqw .5cqw 0 0}
+#vtdesk .tile span{font-size:clamp(11px,1.45cqw,16px);line-height:1.55;font-weight:650}
+#vtdesk .tile[aria-current="true"]{outline:2px solid #ffce72;outline-offset:3px;background:#ffd68d}
+#vtdesk .tile[aria-current="true"]:after{content:'✦';position:absolute;top:0;left:0;background:#ffce72;color:#252017;font-size:clamp(12px,1.6cqw,17px);width:25%;border-radius:4px 0 5px 0}
+#vtdesk .tile.dim{opacity:.4;filter:saturate(.3)}
+#vtdesk .tile.dim[aria-current="true"]{opacity:.8}
+#vtdesk .tile:hover{transform:translateY(-2px);opacity:1;filter:none}
+#vtdesk .paper{border-radius:12px;padding:6px;background:var(--p);box-shadow:0 3px 0 #a97c42,0 14px 30px #04171436}
+#vtdesk .hero{width:100%;position:relative;display:block}
+#vtdesk .hero img{border-radius:8px 8px 2px 2px;background:var(--ink)}
+#vtdesk .magnify{position:absolute;top:9px;right:9px;display:grid;place-items:center;width:35px;height:35px;background:#0b1a1cde;border-radius:50%;color:var(--p)}
+#vtdesk .magnify svg{width:20px;height:20px}
+#vtdesk .hero[aria-pressed="true"] .stem{display:none}
+#vtdesk .plate{position:relative;display:flex;align-items:center;justify-content:center;gap:13px;color:var(--ink);font:700 clamp(18px,2.5cqw,28px)/1.56 "Segoe UI",sans-serif}
+#vtdesk .plate:before,#vtdesk .plate:after{content:'';height:1px;width:17%;background:#ac7839}
+#vtdesk .insight{margin-top:1.6cqw;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+#vtdesk .result{font-weight:700;border-radius:6px;background:#f1d4a5;color:#251c10;padding:5px 11px}
+#vtdesk .result.ok{color:#d1f7df;background:#205847;box-shadow:inset 0 0 0 1px #82d5aa7a}
+#vtdesk .category{font-weight:600;color:var(--g);font-size:clamp(13px,1.6cqw,18px)}
+#vtdesk .cue{color:#f6efdc;margin:8px 0 0;font-size:clamp(13px,1.52cqw,16px);line-height:1.45}
+#vtdesk .more{color:var(--g);font-size:13px;text-decoration:underline;text-underline-offset:4px;padding:9px 0 0}
+@container(max-width:845px){
+ #vtdesk .counts button,#vtdesk .tabs button{padding:8px}
+ #vtdesk .num{display:none}
+ #vtdesk .tray{gap:1.55cqw 1.2cqw}
+ #vtdesk .insight{gap:6px}
+ #vtdesk .line{gap:6px}
+ #vtdesk .magnify{height:30px;width:30px;top:4px;right:4px}
+}
+@container(max-width:690px){
+ #vtdesk .head{justify-content:center}
+ #vtdesk .brand{display:none}
+ #vtdesk .ask{flex-wrap:wrap;gap:6px;justify-content:center;padding:8px 0}
+ #vtdesk .line{flex-basis:100%}
+ #vtdesk .num{display:block}
+ #vtdesk .main{grid-template-columns:1fr;gap:14px}
+ #vtdesk .side{grid-row:1;display:grid;grid-template-columns:38% 1fr;gap:12px;align-items:center}
+ #vtdesk .tray{grid-template-columns:repeat(6,minmax(0,1fr));gap:12px 8px}
+ #vtdesk .paper{padding:4px}
+ #vtdesk .plate{font-size:17px}
+ #vtdesk .room{padding:12px}
+ #vtdesk .cue{margin-top:5px}
+ #vtdesk .insight{margin-top:0}
+ #vtdesk .tile{border-radius:5px}
+}
+@container(max-width:505px){
+ #vtdesk .tray{grid-template-columns:repeat(4,minmax(0,1fr));width:min(100%,254px);margin:auto;gap:9px 10px}
+ #vtdesk .side{grid-template-columns:94px 1fr;gap:12px}
+ #vtdesk .main{gap:10px}
+ #vtdesk .plate{font-size:14px}
+ #vtdesk .plate:before,#vtdesk .plate:after{display:none}
+ #vtdesk .room{padding:8px 12px 12px}
+ #vtdesk .ask{padding:4px 0;gap:3px}
+ #vtdesk .head{margin-bottom:4px}
+ #vtdesk .tabs{width:100%;justify-content:space-between}
+ #vtdesk .tabs button{flex:1 1 auto;white-space:normal;font-size:12px;padding:7px 4px;min-height:44px}
+ #vtdesk .num{display:none}
+ #vtdesk .insight{font-size:12px}
+ #vtdesk .arrow{width:40px;height:44px;border-radius:10px}
+ #vtdesk .choose select{font-size:16px}
+ #vtdesk .magnify{width:24px;height:24px}
+ #vtdesk .more{font-size:12px}
+ #vtdesk .cue{font-size:12px}
+ #vtdesk .tile span{font-size:12px;line-height:1.45}
+ #vtdesk .side:has(.hero[aria-pressed="true"]){grid-template-columns:1fr}
+}
+@container(max-width:340px){
+ #vtdesk .tray{width:218px;gap:8px}
+ #vtdesk .tile span{font-size:11px;line-height:1.32}
+ #vtdesk .side{grid-template-columns:87px 1fr;gap:8px}
+}
+@media(pointer:coarse){
+ #vtdesk .tabs button,#vtdesk .counts button,#vtdesk .arrow,#vtdesk .more,#vtdesk .prompt{min-height:44px}
+ #vtdesk .arrow{width:44px}
+ #vtdesk .choose select{font-size:16px}
+}
+</style>
+<div class="room" aria-label="Duyệt hình và câu hỏi">
+  <div class="row head">
+    <div class="row brand"><svg class="seal" viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M20 2L24 16L38 20L24 24L20 38L16 24L2 20L16 16Z"/><path d="M8 8L20 13L32 8L27 20L32 32L20 27L8 32L13 20Z"/><circle cx="20" cy="20" r="2" fill="currentColor"/></svg><span class="title">Sổ chân dung</span></div>
+    <div class="tabs" role="group" aria-label="Bộ đề"></div>
+  </div>
+  <div class="row ask">
+    <div class="line">
+      <button class="arrow prev" type="button" aria-label="Câu trước">‹</button>
+      <span class="num"></span>
+      <label class="choose"><span class="prompt"></span><select aria-label="Câu hỏi theo chủ đề"></select></label>
+      <button class="arrow next" type="button" aria-label="Câu tiếp">›</button>
+    </div>
+    <div class="counts" role="group" aria-label="Đối chiếu đáp án trong bản duyệt"></div>
+  </div>
+  <div class="main">
+    <div class="tray" role="group" aria-label="Chọn chân dung"></div>
+    <div class="side">
+      <div class="paper">
+        <button type="button" class="hero" aria-pressed="false" aria-label="Phóng to chi tiết"><img alt=""><span class="magnify"><svg viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M15 15L21 21M7 10H13"/><path class="stem" d="M10 7V13"/></svg></span></button>
+        <div class="plate"></div>
+      </div>
+      <div aria-live="polite">
+        <div class="insight"><span class="result"></span><span class="category"></span></div>
+        <div class="cue"></div>
+        <button type="button" class="more">Soi chi tiết</button>
+      </div>
+    </div>
+  </div>
+</div>
+<script>
+(()=>{
+const root=document.getElementById('vtdesk');
+const q=s=>root.querySelector(s);
+const decks=/*DECKS*/[];
+/*PORTRAIT*/
+const colors=[['#142c2a','#25534c'],['#242d24','#43583a'],['#34232e','#60364b']];
+const picks=['Hoa','Bắc','Thiện'];
+const crops={eyes:[200,189,206],temple:[129,141,144],cheeks:[198,218,218],mouth:[200,263,165],neck:[200,355,218],ear:[89,244,127],head:[200,94,322],badge:[93,390,148],shoulder:[338,382,140],instrument:[294,402,132],pencil:[332,149,158],paint:[132,239,108],jacket:[174,391,316]};
+const answer=(card,question)=>question.values.includes(card.art[question.key]);
+function actual(card,current){
+  const a=card.art,key=current.key;
+  const text={
+    glasses:{round:'Gọng tròn khép kín, có cầu nối trên sống mũi.',square:'Gọng chữ nhật có góc bo nhẹ và hai cạnh dài thẳng.',none:'Không đeo kính.'},
+    hair:{copper:'Tóc màu cam đồng.',silver:'Tóc bạc sáng.',ink:'Tóc đen ánh xanh.',brown:'Tóc màu nâu.'},
+    beard:{full:'Có cả ria mép và râu phủ cằm.',moustache:'Chỉ có ria mép phía trên môi, cằm không có râu.',none:'Không có ria mép hay râu cằm.'},
+    head:{none:'Không đội mũ hoặc đeo băng đô.',cap:'Đội mũ lưỡi trai, vành cứng nhô ra phía trước.',beanie:'Đội mũ len có vành gập dệt gân.',safari:'Đội mũ vải màu cát, vành rộng che hai bên.',helmet:'Đội mũ bảo hộ vàng có khe thông gió.',band:'Có băng đô buộc nơ, không đội mũ nồi.',beret:'Đội mũ nồi đỏ có núm nhỏ trên đỉnh.'},
+    badge:{none:'Không có huy hiệu tròn trên áo.',bolt:'Huy hiệu có tia chớp vàng.',note:'Huy hiệu có hai nốt nhạc nối nhau.'},
+    patch:{none:'Không có phù hiệu vải bên trái ảnh.',mountain:'Phù hiệu thêu hai đỉnh núi phủ tuyết.',tent:'Phù hiệu thêu lều cam có cửa tối màu.'},
+    scarfPattern:{none:'Không quấn khăn cổ.',plain:'Khăn cổ đỏ trơn, chỉ có nếp gấp.',spotted:'Khăn cổ đỏ có nhiều chấm bi trắng.'},
+    earringShape:{none:'Không có khuyên dưới dái tai.',star:'Khuyên tai vàng hình sao bốn cánh.',hoop:'Khuyên vàng dạng vòng tròn rỗng giữa.'},
+    paintColor:{none:'Trên má không có vệt sơn.',pink:'Hai vệt sơn màu hồng ở má bên trái ảnh.',blue:'Hai vệt sơn màu xanh lam ở má bên trái ảnh.'},
+    pocketTool:{none:'Túi ngực trống. Bút chì sau tai không tính.',brush:'Có cọ vẽ đầu xanh, có đai kim loại.',ruler:'Có thước gỗ với vạch chia màu đen.'}
+  };
+  const coat={teal:'xanh cổ vịt',red:'đỏ',cream:'kem',plum:'tím',olive:'xanh rêu',clay:'cam đất',tan:'nâu cát',blue:'xanh lam',yellow:'vàng',ink:'xanh mực',green:'xanh lục',peach:'hồng đào'};
+  const no={
+    headphones:'Không có hai đệm tai lớn choàng quanh cổ.',earrings:'Không đeo khuyên tai.',
+    shoulderStripes:'Vai áo không có hai vạch sáng song song.',style:'Không có búi tóc cao trên đỉnh đầu.',
+    backpack:'Không có hai quai ba lô kèm khóa chữ nhật.',scarf:'Không quấn khăn đỏ.',
+    lamp:a.head==='none'?'Không đội mũ nên cũng không có đèn trên mũ.':'Mũ không gắn đèn tròn.',
+    compass:'Không có la bàn ở phía phải ảnh. Phù hiệu bên trái không tính.',
+    apron:'Không có yếm và hai dây tạp dề.',pencil:'Không có bút chì cài sau tai bên phải ảnh.',
+    paint:'Không có hai vệt sơn trên má.',teeth:'Hai môi khép, không lộ răng.',
+    freckles:'Không có cụm chấm nâu ở hai má.'
+  };
+  if(key==='coat')return 'Áo màu '+coat[a.coat]+'.';
+  return text[key]?.[a[key]]||no[key];
+}
+const url=svg=>'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg);
+const valid=(x,max)=>Number.isInteger(x)&&x>=0&&x<max;
+let di=0,ci=22,qi=0,match=0,zoom=false,tiles=[],sources=[];
+const deck=()=>decks[di],item=()=>deck().cards[ci],question=()=>deck().questions[qi];
+function save(){
+  if(window.openai?.setWidgetState)window.openai.setWidgetState({modelContent:null,privateContent:{di,ci,qi,match,zoom}}).catch(()=>{});
+}
+function make(parent,label,run){
+  const b=document.createElement('button');
+  b.type='button';b.textContent=label;b.addEventListener('click',run);parent.append(b);
+  return b;
+}
+const tabs=decks.map((d,i)=>make(q('.tabs'),d.title,()=>{
+  di=i;ci=deck().cards.findIndex(c=>c.name===picks[i]);qi=0;match=0;zoom=false;rebuild();save();
+}));
+const counts=['Tất cả','Có','Không'].map((label,i)=>{
+  const b=make(q('.counts'),label,()=>{
+    match=i;
+    if(i&&answer(item(),question())!==(i===1))ci=deck().cards.findIndex(c=>answer(c,question())===(i===1));
+    highlight();save();
+  });
+  b.appendChild(document.createElement('b'));
+  return b;
+});
+function highlight(){
+  const current=question(),cards=deck().cards,card=item();
+  const yes=cards.filter(c=>answer(c,current)).length;
+  counts.forEach((b,i)=>{
+    b.setAttribute('aria-pressed',String(i===match));
+    b.lastElementChild.textContent=[24,yes,24-yes][i];
+  });
+  q('.num').textContent=String(qi+1).padStart(2,'0')+' / '+deck().questions.length;
+  q('.prompt').textContent=current.text;
+  q('select').value=String(qi);
+  tiles.forEach((tile,i)=>{
+    const on=answer(cards[i],current);
+    tile.setAttribute('aria-current',String(ci===i));
+    tile.setAttribute('aria-label',cards[i].name+' · '+(on?'Có':'Không'));
+    tile.classList.toggle('dim',match!==0&&(match===1)!==on);
+  });
+  const ok=answer(card,current);
+  q('.plate').textContent=card.name;
+  q('.result').textContent=ok?'✓ Có':'× Không';
+  q('.result').classList.toggle('ok',ok);
+  q('.category').textContent=current.group;
+  q('.cue').textContent=ok?current.cue:actual(card,current);
+  const view=q('.hero img');
+  if(zoom){
+    let [x,y,w]=crops[current.area];
+    const h=w*1.125;
+    const area=[Math.max(0,Math.min(x-w/2,400-w)),Math.max(0,Math.min(y-h/2,450-h)),w,h].join(' ');
+    view.src=url(sources[ci].replace('0 0 400 450',area));
+  }else view.src=tiles[ci].firstChild.src;
+  view.alt=card.name+' · '+(zoom?'Chi tiết ':'')+current.group;
+  const zoomName=zoom?'Xem toàn thẻ':'Soi chi tiết';
+  q('.hero').setAttribute('aria-pressed',String(zoom));
+  q('.hero').setAttribute('aria-label',zoomName);
+  q('.more').textContent=zoomName;
+}
+function rebuild(){
+  const d=deck();
+  root.style.setProperty('--dark',colors[di][0]);root.style.setProperty('--glow',colors[di][1]);
+  tabs.forEach((t,i)=>t.setAttribute('aria-pressed',String(i===di)));
+  q('.tray').replaceChildren();
+  sources=d.cards.map(c=>drawPortrait(d.id,c));
+  tiles=d.cards.map((c,i)=>{
+    const b=make(q('.tray'),'',()=>{ci=i;highlight();save()});
+    b.className='tile';
+    const img=new Image();img.alt='';img.src=url(sources[i]);
+    const name=document.createElement('span');name.textContent=c.name;
+    b.append(img,name);return b;
+  });
+  const sel=q('select');
+  sel.replaceChildren();
+  let group;
+  d.questions.forEach((question,i)=>{
+    if(!group||group.label!==question.group){
+      group=document.createElement('optgroup');group.label=question.group;sel.append(group);
+    }
+    group.appendChild(new Option(String(i+1).padStart(2,'0')+' · '+question.text,i));
+  });
+  highlight();
+}
+function restore(w){
+  const s=w?.privateContent;
+  if(s&&valid(s.di,3)&&valid(s.ci,24)&&valid(s.qi,22)&&valid(s.match,3)){
+    di=s.di;ci=s.ci;qi=s.qi;match=s.match;zoom=s.zoom===true;
+  }
+  rebuild();
+}
+function ask(index){
+  qi=(index+deck().questions.length)%deck().questions.length;
+  match=0;highlight();save();
+}
+q('select').onchange=e=>ask(Number(e.target.value));
+q('.prev').onclick=()=>ask(qi-1);
+q('.next').onclick=()=>ask(qi+1);
+q('.hero').onclick=q('.more').onclick=()=>{zoom=!zoom;highlight();save()};
+const fromLink=decks.findIndex(d=>location.hash==='#'+d.id);
+if(fromLink>=0){di=fromLink;ci=deck().cards.findIndex(c=>c.name===picks[di])}
+restore(window.openai?.widgetState);
+window.addEventListener('openai:set_globals',e=>{if(e.detail?.globals?.widgetState)restore(e.detail.globals.widgetState)});
+if(globalThis.Tweak){
+  const style={gold:'#f5ce8b'};
+  const tweak=new Tweak({container:q('.room'),onChange:()=>root.style.setProperty('--g',style.gold)});
+  tweak.addColorPicker(style,'gold',{label:'Màu đồng'});
+}
+})();
+</script>
+</div>

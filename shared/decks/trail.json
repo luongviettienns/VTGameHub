@@ -1,0 +1,854 @@
+{
+  "id": "trail",
+  "title": "Đoàn thám hiểm",
+  "questions": [
+    {
+      "id": "trail.pack",
+      "group": "Hành trang",
+      "text": "Có đeo ba lô không?",
+      "cue": "Hai quai bản lớn có khóa chữ nhật chạy từ vai xuống ngực.",
+      "area": "shoulder",
+      "key": "backpack",
+      "values": [
+        true
+      ]
+    },
+    {
+      "id": "trail.scarf",
+      "group": "Hành trang",
+      "text": "Có quấn khăn đỏ ở cổ không?",
+      "cue": "Khăn đỏ gấp nhiều lớp với vạt tam giác trước cổ.",
+      "area": "neck",
+      "key": "scarf",
+      "values": [
+        true
+      ]
+    },
+    {
+      "id": "trail.spots",
+      "group": "Hành trang",
+      "text": "Khăn cổ có chấm bi trắng không?",
+      "cue": "Nhiều chấm trắng trên nền khăn đỏ. Không tính cổ áo.",
+      "area": "neck",
+      "key": "scarfPattern",
+      "values": [
+        "spotted"
+      ]
+    },
+    {
+      "id": "trail.plain",
+      "group": "Hành trang",
+      "text": "Khăn cổ có màu đỏ trơn không?",
+      "cue": "Có khăn đỏ, chỉ có nếp vải, không có chấm bi.",
+      "area": "neck",
+      "key": "scarfPattern",
+      "values": [
+        "plain"
+      ]
+    },
+    {
+      "id": "trail.hat",
+      "group": "Mũ",
+      "text": "Nhân vật có đội mũ không?",
+      "cue": "Mũ rộng vành và mũ bảo hộ đều tính.",
+      "area": "head",
+      "key": "head",
+      "values": [
+        "safari",
+        "helmet"
+      ]
+    },
+    {
+      "id": "trail.safari",
+      "group": "Mũ",
+      "text": "Mũ có vành rộng chìa ra hai bên không?",
+      "cue": "Vành mũ vải màu cát chìa ngang qua hai tai.",
+      "area": "head",
+      "key": "head",
+      "values": [
+        "safari"
+      ]
+    },
+    {
+      "id": "trail.helmet",
+      "group": "Mũ",
+      "text": "Có đội mũ bảo hộ màu vàng không?",
+      "cue": "Vỏ cứng màu vàng với các khe thông gió tối.",
+      "area": "head",
+      "key": "head",
+      "values": [
+        "helmet"
+      ]
+    },
+    {
+      "id": "trail.lamp",
+      "group": "Mũ",
+      "text": "Có đèn tròn ở phía trước mũ không?",
+      "cue": "Đèn có mặt kính sáng và đai đen ngang trán.",
+      "area": "head",
+      "key": "lamp",
+      "values": [
+        true
+      ]
+    },
+    {
+      "id": "trail.patch",
+      "group": "Phù hiệu",
+      "text": "Có phù hiệu tròn trên ngực không?",
+      "cue": "Miếng vá tròn viền chỉ phía trái ảnh. Không tính la bàn phía phải.",
+      "area": "badge",
+      "key": "patch",
+      "values": [
+        "mountain",
+        "tent"
+      ]
+    },
+    {
+      "id": "trail.mountain",
+      "group": "Phù hiệu",
+      "text": "Phù hiệu có đỉnh núi phủ tuyết không?",
+      "cue": "Hai đỉnh nhọn có chóp trắng trên nền xanh.",
+      "area": "badge",
+      "key": "patch",
+      "values": [
+        "mountain"
+      ]
+    },
+    {
+      "id": "trail.tent",
+      "group": "Phù hiệu",
+      "text": "Trên phù hiệu có lều trại không?",
+      "cue": "Một lều tam giác màu cam có cửa vào tối ở giữa.",
+      "area": "badge",
+      "key": "patch",
+      "values": [
+        "tent"
+      ]
+    },
+    {
+      "id": "trail.compass",
+      "group": "Định hướng",
+      "text": "Trước ngực có gắn la bàn không?",
+      "cue": "Mặt tròn màu ngà có kim đỏ và đen ở phía phải ảnh.",
+      "area": "instrument",
+      "key": "compass",
+      "values": [
+        true
+      ]
+    },
+    {
+      "id": "trail.olive",
+      "group": "Trang phục",
+      "text": "Áo khoác có màu xanh rêu không?",
+      "cue": "Vải chính có màu xanh rêu, không tính màu quai đeo.",
+      "area": "jacket",
+      "key": "coat",
+      "values": [
+        "olive"
+      ]
+    },
+    {
+      "id": "trail.glasses",
+      "group": "Kính mắt",
+      "text": "Nhân vật có đeo kính không?",
+      "cue": "Hai tròng trong suốt có gọng và cầu nối trên sống mũi.",
+      "area": "eyes",
+      "key": "glasses",
+      "values": [
+        "round",
+        "square"
+      ]
+    },
+    {
+      "id": "trail.round",
+      "group": "Kính mắt",
+      "text": "Gọng kính có hình tròn không?",
+      "cue": "Hai viền tròn khép kín. Gọng chữ nhật bo góc không tính.",
+      "area": "eyes",
+      "key": "glasses",
+      "values": [
+        "round"
+      ]
+    },
+    {
+      "id": "trail.square",
+      "group": "Kính mắt",
+      "text": "Kính có gọng chữ nhật không?",
+      "cue": "Mép trên và dưới mỗi tròng đều có đoạn thẳng dài.",
+      "area": "eyes",
+      "key": "glasses",
+      "values": [
+        "square"
+      ]
+    },
+    {
+      "id": "trail.copper",
+      "group": "Tóc",
+      "text": "Tóc có màu cam đồng không?",
+      "cue": "Nhìn mảng tóc ở thái dương. Không tính viền đèn hắt lên tóc.",
+      "area": "temple",
+      "key": "hair",
+      "values": [
+        "copper"
+      ]
+    },
+    {
+      "id": "trail.silver",
+      "group": "Tóc",
+      "text": "Tóc có màu bạc không?",
+      "cue": "Mảng tóc chính có màu xám bạc sáng, kể cả tóc mai dưới mũ.",
+      "area": "temple",
+      "key": "hair",
+      "values": [
+        "silver"
+      ]
+    },
+    {
+      "id": "trail.freckles",
+      "group": "Gương mặt",
+      "text": "Hai má có tàn nhang không?",
+      "cue": "Nhiều chấm nâu nhỏ nằm thành cụm ở cả hai bên mũi.",
+      "area": "cheeks",
+      "key": "freckles",
+      "values": [
+        true
+      ]
+    },
+    {
+      "id": "trail.mustache",
+      "group": "Gương mặt",
+      "text": "Có ria mép phía trên môi không?",
+      "cue": "Dải lông mọc ngay dưới mũi. Có thể đi kèm râu cằm.",
+      "area": "mouth",
+      "key": "beard",
+      "values": [
+        "full",
+        "moustache"
+      ]
+    },
+    {
+      "id": "trail.chin",
+      "group": "Gương mặt",
+      "text": "Có râu phủ cả cằm không?",
+      "cue": "Mảng râu nối từ hai bên hàm xuống cằm. Chỉ có ria mép thì trả lời Không.",
+      "area": "mouth",
+      "key": "beard",
+      "values": [
+        "full"
+      ]
+    },
+    {
+      "id": "trail.teeth",
+      "group": "Gương mặt",
+      "text": "Khi cười có lộ răng không?",
+      "cue": "Có dải răng trắng nằm giữa hai môi.",
+      "area": "mouth",
+      "key": "teeth",
+      "values": [
+        true
+      ]
+    }
+  ],
+  "cards": [
+    {
+      "id": "trail-01",
+      "name": "Khôi",
+      "art": {
+        "head": "none",
+        "backpack": false,
+        "scarf": true,
+        "patch": "tent",
+        "compass": false,
+        "glasses": "round",
+        "scarfPattern": "plain",
+        "lamp": false,
+        "style": "crop",
+        "coat": "olive",
+        "hair": "brown",
+        "skin": 0,
+        "iris": "hazel",
+        "shade": 1,
+        "freckles": false,
+        "beard": "moustache",
+        "teeth": false,
+        "face": 5,
+        "angular": true
+      }
+    },
+    {
+      "id": "trail-02",
+      "name": "Quỳnh",
+      "art": {
+        "head": "none",
+        "backpack": true,
+        "scarf": false,
+        "patch": "none",
+        "compass": true,
+        "glasses": "none",
+        "scarfPattern": "none",
+        "lamp": false,
+        "style": "part",
+        "coat": "blue",
+        "hair": "silver",
+        "skin": 0,
+        "iris": "hazel",
+        "shade": 0,
+        "freckles": true,
+        "beard": "none",
+        "teeth": false,
+        "face": 12,
+        "angular": false
+      }
+    },
+    {
+      "id": "trail-03",
+      "name": "Dũng",
+      "art": {
+        "head": "none",
+        "backpack": false,
+        "scarf": false,
+        "patch": "tent",
+        "compass": false,
+        "glasses": "none",
+        "scarfPattern": "none",
+        "lamp": false,
+        "style": "part",
+        "coat": "olive",
+        "hair": "brown",
+        "skin": 4,
+        "iris": "hazel",
+        "shade": 3,
+        "freckles": false,
+        "beard": "moustache",
+        "teeth": false,
+        "face": 19,
+        "angular": true
+      }
+    },
+    {
+      "id": "trail-04",
+      "name": "Trúc",
+      "art": {
+        "head": "none",
+        "backpack": true,
+        "scarf": false,
+        "patch": "tent",
+        "compass": true,
+        "glasses": "none",
+        "scarfPattern": "none",
+        "lamp": false,
+        "style": "curls",
+        "coat": "blue",
+        "hair": "brown",
+        "skin": 0,
+        "iris": "hazel",
+        "shade": 2,
+        "freckles": false,
+        "beard": "none",
+        "teeth": true,
+        "face": 2,
+        "angular": false
+      }
+    },
+    {
+      "id": "trail-05",
+      "name": "Hòa",
+      "art": {
+        "head": "none",
+        "backpack": false,
+        "scarf": true,
+        "patch": "none",
+        "compass": false,
+        "glasses": "square",
+        "scarfPattern": "plain",
+        "lamp": false,
+        "style": "curls",
+        "coat": "tan",
+        "hair": "ink",
+        "skin": 2,
+        "iris": "umber",
+        "shade": 1,
+        "freckles": true,
+        "beard": "none",
+        "teeth": false,
+        "face": 9,
+        "angular": false
+      }
+    },
+    {
+      "id": "trail-06",
+      "name": "Hải",
+      "art": {
+        "head": "safari",
+        "backpack": false,
+        "scarf": false,
+        "patch": "none",
+        "compass": true,
+        "glasses": "round",
+        "scarfPattern": "none",
+        "lamp": true,
+        "style": "part",
+        "coat": "olive",
+        "hair": "silver",
+        "skin": 1,
+        "iris": "blue",
+        "shade": 1,
+        "freckles": false,
+        "beard": "none",
+        "teeth": false,
+        "face": 16,
+        "angular": true
+      }
+    },
+    {
+      "id": "trail-07",
+      "name": "Châu",
+      "art": {
+        "head": "none",
+        "backpack": false,
+        "scarf": false,
+        "patch": "none",
+        "compass": false,
+        "glasses": "none",
+        "scarfPattern": "none",
+        "lamp": false,
+        "style": "waves",
+        "coat": "clay",
+        "hair": "copper",
+        "skin": 0,
+        "iris": "umber",
+        "shade": 3,
+        "freckles": false,
+        "beard": "none",
+        "teeth": false,
+        "face": 23,
+        "angular": false
+      }
+    },
+    {
+      "id": "trail-08",
+      "name": "Bắc",
+      "art": {
+        "head": "helmet",
+        "backpack": true,
+        "scarf": true,
+        "patch": "tent",
+        "compass": false,
+        "glasses": "none",
+        "scarfPattern": "spotted",
+        "lamp": true,
+        "style": "crop",
+        "coat": "tan",
+        "hair": "copper",
+        "skin": 3,
+        "iris": "jade",
+        "shade": 2,
+        "freckles": false,
+        "beard": "full",
+        "teeth": false,
+        "face": 22,
+        "angular": true
+      }
+    },
+    {
+      "id": "trail-09",
+      "name": "Diệp",
+      "art": {
+        "head": "helmet",
+        "backpack": true,
+        "scarf": false,
+        "patch": "tent",
+        "compass": false,
+        "glasses": "round",
+        "scarfPattern": "none",
+        "lamp": true,
+        "style": "waves",
+        "coat": "clay",
+        "hair": "brown",
+        "skin": 1,
+        "iris": "blue",
+        "shade": 2,
+        "freckles": true,
+        "beard": "none",
+        "teeth": false,
+        "face": 14,
+        "angular": false
+      }
+    },
+    {
+      "id": "trail-10",
+      "name": "Hưng",
+      "art": {
+        "head": "safari",
+        "backpack": true,
+        "scarf": true,
+        "patch": "none",
+        "compass": false,
+        "glasses": "none",
+        "scarfPattern": "plain",
+        "lamp": true,
+        "style": "part",
+        "coat": "blue",
+        "hair": "ink",
+        "skin": 5,
+        "iris": "blue",
+        "shade": 1,
+        "freckles": false,
+        "beard": "full",
+        "teeth": true,
+        "face": 20,
+        "angular": true
+      }
+    },
+    {
+      "id": "trail-11",
+      "name": "Ngọc",
+      "art": {
+        "head": "none",
+        "backpack": true,
+        "scarf": true,
+        "patch": "mountain",
+        "compass": false,
+        "glasses": "none",
+        "scarfPattern": "spotted",
+        "lamp": false,
+        "style": "bob",
+        "coat": "olive",
+        "hair": "ink",
+        "skin": 2,
+        "iris": "jade",
+        "shade": 0,
+        "freckles": true,
+        "beard": "none",
+        "teeth": false,
+        "face": 3,
+        "angular": false
+      }
+    },
+    {
+      "id": "trail-12",
+      "name": "Liên",
+      "art": {
+        "head": "helmet",
+        "backpack": true,
+        "scarf": false,
+        "patch": "none",
+        "compass": false,
+        "glasses": "round",
+        "scarfPattern": "none",
+        "lamp": false,
+        "style": "waves",
+        "coat": "clay",
+        "hair": "ink",
+        "skin": 3,
+        "iris": "jade",
+        "shade": 0,
+        "freckles": false,
+        "beard": "none",
+        "teeth": true,
+        "face": 10,
+        "angular": false
+      }
+    },
+    {
+      "id": "trail-13",
+      "name": "Phúc",
+      "art": {
+        "head": "none",
+        "backpack": false,
+        "scarf": false,
+        "patch": "mountain",
+        "compass": true,
+        "glasses": "round",
+        "scarfPattern": "none",
+        "lamp": false,
+        "style": "bun",
+        "coat": "clay",
+        "hair": "silver",
+        "skin": 4,
+        "iris": "hazel",
+        "shade": 0,
+        "freckles": false,
+        "beard": "none",
+        "teeth": true,
+        "face": 17,
+        "angular": true
+      }
+    },
+    {
+      "id": "trail-14",
+      "name": "Uyên",
+      "art": {
+        "head": "safari",
+        "backpack": true,
+        "scarf": false,
+        "patch": "mountain",
+        "compass": true,
+        "glasses": "none",
+        "scarfPattern": "none",
+        "lamp": true,
+        "style": "part",
+        "coat": "tan",
+        "hair": "ink",
+        "skin": 1,
+        "iris": "umber",
+        "shade": 2,
+        "freckles": true,
+        "beard": "none",
+        "teeth": false,
+        "face": 0,
+        "angular": false
+      }
+    },
+    {
+      "id": "trail-15",
+      "name": "Sơn",
+      "art": {
+        "head": "none",
+        "backpack": true,
+        "scarf": false,
+        "patch": "mountain",
+        "compass": false,
+        "glasses": "square",
+        "scarfPattern": "none",
+        "lamp": false,
+        "style": "crop",
+        "coat": "tan",
+        "hair": "brown",
+        "skin": 4,
+        "iris": "jade",
+        "shade": 1,
+        "freckles": false,
+        "beard": "full",
+        "teeth": false,
+        "face": 7,
+        "angular": true
+      }
+    },
+    {
+      "id": "trail-16",
+      "name": "Đào",
+      "art": {
+        "head": "none",
+        "backpack": true,
+        "scarf": true,
+        "patch": "tent",
+        "compass": true,
+        "glasses": "square",
+        "scarfPattern": "plain",
+        "lamp": false,
+        "style": "bun",
+        "coat": "blue",
+        "hair": "copper",
+        "skin": 5,
+        "iris": "jade",
+        "shade": 2,
+        "freckles": false,
+        "beard": "none",
+        "teeth": false,
+        "face": 18,
+        "angular": false
+      }
+    },
+    {
+      "id": "trail-17",
+      "name": "Cường",
+      "art": {
+        "head": "safari",
+        "backpack": false,
+        "scarf": false,
+        "patch": "tent",
+        "compass": true,
+        "glasses": "round",
+        "scarfPattern": "none",
+        "lamp": false,
+        "style": "crop",
+        "coat": "tan",
+        "hair": "ink",
+        "skin": 2,
+        "iris": "jade",
+        "shade": 1,
+        "freckles": true,
+        "beard": "none",
+        "teeth": false,
+        "face": 21,
+        "angular": true
+      }
+    },
+    {
+      "id": "trail-18",
+      "name": "Tùng",
+      "art": {
+        "head": "helmet",
+        "backpack": false,
+        "scarf": true,
+        "patch": "none",
+        "compass": true,
+        "glasses": "none",
+        "scarfPattern": "plain",
+        "lamp": false,
+        "style": "crop",
+        "coat": "clay",
+        "hair": "copper",
+        "skin": 5,
+        "iris": "blue",
+        "shade": 3,
+        "freckles": false,
+        "beard": "none",
+        "teeth": false,
+        "face": 4,
+        "angular": true
+      }
+    },
+    {
+      "id": "trail-19",
+      "name": "Miên",
+      "art": {
+        "head": "helmet",
+        "backpack": false,
+        "scarf": true,
+        "patch": "mountain",
+        "compass": false,
+        "glasses": "square",
+        "scarfPattern": "spotted",
+        "lamp": false,
+        "style": "bob",
+        "coat": "olive",
+        "hair": "brown",
+        "skin": 5,
+        "iris": "umber",
+        "shade": 3,
+        "freckles": true,
+        "beard": "none",
+        "teeth": true,
+        "face": 11,
+        "angular": false
+      }
+    },
+    {
+      "id": "trail-20",
+      "name": "Thảo",
+      "art": {
+        "head": "none",
+        "backpack": false,
+        "scarf": true,
+        "patch": "mountain",
+        "compass": true,
+        "glasses": "none",
+        "scarfPattern": "plain",
+        "lamp": false,
+        "style": "crop",
+        "coat": "olive",
+        "hair": "ink",
+        "skin": 3,
+        "iris": "blue",
+        "shade": 3,
+        "freckles": false,
+        "beard": "none",
+        "teeth": true,
+        "face": 6,
+        "angular": false
+      }
+    },
+    {
+      "id": "trail-21",
+      "name": "Tân",
+      "art": {
+        "head": "none",
+        "backpack": true,
+        "scarf": true,
+        "patch": "none",
+        "compass": true,
+        "glasses": "square",
+        "scarfPattern": "spotted",
+        "lamp": false,
+        "style": "crop",
+        "coat": "blue",
+        "hair": "copper",
+        "skin": 4,
+        "iris": "umber",
+        "shade": 3,
+        "freckles": true,
+        "beard": "none",
+        "teeth": true,
+        "face": 1,
+        "angular": true
+      }
+    },
+    {
+      "id": "trail-22",
+      "name": "Lộc",
+      "art": {
+        "head": "safari",
+        "backpack": false,
+        "scarf": true,
+        "patch": "tent",
+        "compass": true,
+        "glasses": "none",
+        "scarfPattern": "spotted",
+        "lamp": true,
+        "style": "part",
+        "coat": "tan",
+        "hair": "ink",
+        "skin": 3,
+        "iris": "umber",
+        "shade": 0,
+        "freckles": false,
+        "beard": "moustache",
+        "teeth": true,
+        "face": 13,
+        "angular": true
+      }
+    },
+    {
+      "id": "trail-23",
+      "name": "Bình",
+      "art": {
+        "head": "safari",
+        "backpack": true,
+        "scarf": true,
+        "patch": "mountain",
+        "compass": true,
+        "glasses": "square",
+        "scarfPattern": "spotted",
+        "lamp": false,
+        "style": "crop",
+        "coat": "blue",
+        "hair": "silver",
+        "skin": 2,
+        "iris": "hazel",
+        "shade": 0,
+        "freckles": false,
+        "beard": "none",
+        "teeth": false,
+        "face": 15,
+        "angular": true
+      }
+    },
+    {
+      "id": "trail-24",
+      "name": "Hà",
+      "art": {
+        "head": "helmet",
+        "backpack": false,
+        "scarf": false,
+        "patch": "mountain",
+        "compass": false,
+        "glasses": "none",
+        "scarfPattern": "none",
+        "lamp": false,
+        "style": "part",
+        "coat": "clay",
+        "hair": "copper",
+        "skin": 1,
+        "iris": "blue",
+        "shade": 2,
+        "freckles": false,
+        "beard": "none",
+        "teeth": false,
+        "face": 8,
+        "angular": false
+      }
+    }
+  ]
+}

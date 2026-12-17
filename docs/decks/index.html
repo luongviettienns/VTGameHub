@@ -1,0 +1,732 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>VTGameHub · Sổ chân dung</title><style>body{margin:0;min-height:100dvh;display:grid;align-items:center;background:#0c1b19}#vtdesk{width:min(100%,1200px);margin:auto}</style></head><body>
+<div id="vtdesk" lang="vi">
+<style>
+#vtdesk{container-type:inline-size;isolation:isolate;font:500 14px/1.4 "Segoe UI",sans-serif;color:#fff1d6;--g:#f5ce8b;--p:#f8ead0;--ink:#172a28;--dim:#c9d4c7;--dark:#132d2b;--line:#e9cc881f;--glow:#25534c;background:var(--dark);border-radius:15px;overflow:hidden}
+#vtdesk *{box-sizing:border-box}
+#vtdesk button,#vtdesk select{font:inherit;color:inherit;cursor:pointer;line-height:1.2;border:none;margin:0;min-height:0;padding:0;background:none}
+#vtdesk button:focus-visible,#vtdesk select:focus-visible{outline:3px solid #ffc860;outline-offset:2px}
+#vtdesk .room{background:radial-gradient(ellipse at 40% 45%,var(--glow),transparent 80%),linear-gradient(155deg,transparent,#04151470);padding:2cqw 2.4cqw 2.4cqw}
+#vtdesk .row{display:flex;align-items:center;gap:10px}
+#vtdesk .head{justify-content:space-between;margin-bottom:1.65cqw}
+#vtdesk .seal{width:32px;height:32px;flex:none;color:var(--g)}
+#vtdesk .title{font:600 clamp(18px,2.55cqw,29px)/1.1 Georgia,serif;letter-spacing:-.025em}
+#vtdesk .tabs,#vtdesk .counts{display:flex;align-items:center;gap:2px;background:#06151385;padding:4px;border-radius:10px}
+#vtdesk .tabs button,#vtdesk .counts button{padding:9px 13px;color:var(--dim);border-radius:7px;white-space:nowrap;font-size:clamp(12px,1.45cqw,15px)}
+#vtdesk .tabs button:hover,#vtdesk .counts button:hover,#vtdesk .arrow:hover{background:#ffffff11;color:white}
+#vtdesk .tabs [aria-pressed="true"],#vtdesk .tabs [aria-pressed="true"]:hover{background:var(--p);color:var(--ink);font-weight:650}
+#vtdesk .counts [aria-pressed="true"]{background:#ffffff1f;color:var(--g);box-shadow:inset 0 0 0 1px #f5ce8b77}
+#vtdesk .counts b{font-weight:600;margin-left:5px}
+#vtdesk .ask{border-block:1px solid #dec48b45;justify-content:space-between;padding:1.25cqw 0;margin-bottom:1.8cqw;gap:1.4cqw}
+#vtdesk .line{display:flex;align-items:center;gap:10px;min-width:0;flex:1}
+#vtdesk .num{font:600 12px 'Segoe UI',sans-serif;letter-spacing:.07em;color:var(--g);white-space:nowrap}
+#vtdesk .choose{flex:1;min-width:0;position:relative;cursor:pointer}
+#vtdesk .choose select{position:absolute;inset:0;width:100%;height:100%;opacity:0}
+#vtdesk .choose option,#vtdesk .choose optgroup{color:#142825;background:#fff7eb}
+#vtdesk .choose:focus-within{outline:2px solid var(--g);outline-offset:2px}
+#vtdesk .prompt{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:clamp(14px,1.8cqw,19px);font-weight:600;min-height:38px}
+#vtdesk .prompt:after{content:'';width:8px;height:8px;border-bottom:2px solid var(--g);border-right:2px solid var(--g);transform:translateY(-2px) rotate(45deg);margin-right:8px;flex:none}
+#vtdesk .arrow{background:#071b1e69;box-shadow:inset 0 0 0 1px #ecc78547;border-radius:50%;height:34px;width:34px;color:var(--g);font:400 24px/1 Georgia,serif;flex:none}
+#vtdesk .main{display:grid;grid-template-columns:1.95fr 1fr;gap:2.5cqw;align-items:start}
+#vtdesk .tray{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:1.15cqw 1cqw}
+#vtdesk .tile{display:flex;flex-direction:column;align-items:center;min-width:0;background:var(--p);color:var(--ink);border-radius:.74cqw;box-shadow:0 3px 0 #b18b53,0 4px 6px #0417184a;position:relative;padding:3px 3px 0;transition:transform .15s,opacity .15s}
+#vtdesk img{display:block;max-width:100%;width:100%;aspect-ratio:8/9;object-fit:contain;user-select:none}
+#vtdesk .tile img{border-radius:.5cqw .5cqw 0 0}
+#vtdesk .tile span{font-size:clamp(11px,1.45cqw,16px);line-height:1.55;font-weight:650}
+#vtdesk .tile[aria-current="true"]{outline:2px solid #ffce72;outline-offset:3px;background:#ffd68d}
+#vtdesk .tile[aria-current="true"]:after{content:'✦';position:absolute;top:0;left:0;background:#ffce72;color:#252017;font-size:clamp(12px,1.6cqw,17px);width:25%;border-radius:4px 0 5px 0}
+#vtdesk .tile.dim{opacity:.4;filter:saturate(.3)}
+#vtdesk .tile.dim[aria-current="true"]{opacity:.8}
+#vtdesk .tile:hover{transform:translateY(-2px);opacity:1;filter:none}
+#vtdesk .paper{border-radius:12px;padding:6px;background:var(--p);box-shadow:0 3px 0 #a97c42,0 14px 30px #04171436}
+#vtdesk .hero{width:100%;position:relative;display:block}
+#vtdesk .hero img{border-radius:8px 8px 2px 2px;background:var(--ink)}
+#vtdesk .magnify{position:absolute;top:9px;right:9px;display:grid;place-items:center;width:35px;height:35px;background:#0b1a1cde;border-radius:50%;color:var(--p)}
+#vtdesk .magnify svg{width:20px;height:20px}
+#vtdesk .hero[aria-pressed="true"] .stem{display:none}
+#vtdesk .plate{position:relative;display:flex;align-items:center;justify-content:center;gap:13px;color:var(--ink);font:700 clamp(18px,2.5cqw,28px)/1.56 "Segoe UI",sans-serif}
+#vtdesk .plate:before,#vtdesk .plate:after{content:'';height:1px;width:17%;background:#ac7839}
+#vtdesk .insight{margin-top:1.6cqw;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+#vtdesk .result{font-weight:700;border-radius:6px;background:#f1d4a5;color:#251c10;padding:5px 11px}
+#vtdesk .result.ok{color:#d1f7df;background:#205847;box-shadow:inset 0 0 0 1px #82d5aa7a}
+#vtdesk .category{font-weight:600;color:var(--g);font-size:clamp(13px,1.6cqw,18px)}
+#vtdesk .cue{color:#f6efdc;margin:8px 0 0;font-size:clamp(13px,1.52cqw,16px);line-height:1.45}
+#vtdesk .more{color:var(--g);font-size:13px;text-decoration:underline;text-underline-offset:4px;padding:9px 0 0}
+@container(max-width:845px){
+ #vtdesk .counts button,#vtdesk .tabs button{padding:8px}
+ #vtdesk .num{display:none}
+ #vtdesk .tray{gap:1.55cqw 1.2cqw}
+ #vtdesk .insight{gap:6px}
+ #vtdesk .line{gap:6px}
+ #vtdesk .magnify{height:30px;width:30px;top:4px;right:4px}
+}
+@container(max-width:690px){
+ #vtdesk .head{justify-content:center}
+ #vtdesk .brand{display:none}
+ #vtdesk .ask{flex-wrap:wrap;gap:6px;justify-content:center;padding:8px 0}
+ #vtdesk .line{flex-basis:100%}
+ #vtdesk .num{display:block}
+ #vtdesk .main{grid-template-columns:1fr;gap:14px}
+ #vtdesk .side{grid-row:1;display:grid;grid-template-columns:38% 1fr;gap:12px;align-items:center}
+ #vtdesk .tray{grid-template-columns:repeat(6,minmax(0,1fr));gap:12px 8px}
+ #vtdesk .paper{padding:4px}
+ #vtdesk .plate{font-size:17px}
+ #vtdesk .room{padding:12px}
+ #vtdesk .cue{margin-top:5px}
+ #vtdesk .insight{margin-top:0}
+ #vtdesk .tile{border-radius:5px}
+}
+@container(max-width:505px){
+ #vtdesk .tray{grid-template-columns:repeat(4,minmax(0,1fr));width:min(100%,254px);margin:auto;gap:9px 10px}
+ #vtdesk .side{grid-template-columns:94px 1fr;gap:12px}
+ #vtdesk .main{gap:10px}
+ #vtdesk .plate{font-size:14px}
+ #vtdesk .plate:before,#vtdesk .plate:after{display:none}
+ #vtdesk .room{padding:8px 12px 12px}
+ #vtdesk .ask{padding:4px 0;gap:3px}
+ #vtdesk .head{margin-bottom:4px}
+ #vtdesk .tabs{width:100%;justify-content:space-between}
+ #vtdesk .tabs button{flex:1 1 auto;white-space:normal;font-size:12px;padding:7px 4px;min-height:44px}
+ #vtdesk .num{display:none}
+ #vtdesk .insight{font-size:12px}
+ #vtdesk .arrow{width:40px;height:44px;border-radius:10px}
+ #vtdesk .choose select{font-size:16px}
+ #vtdesk .magnify{width:24px;height:24px}
+ #vtdesk .more{font-size:12px}
+ #vtdesk .cue{font-size:12px}
+ #vtdesk .tile span{font-size:12px;line-height:1.45}
+ #vtdesk .side:has(.hero[aria-pressed="true"]){grid-template-columns:1fr}
+}
+@container(max-width:340px){
+ #vtdesk .tray{width:218px;gap:8px}
+ #vtdesk .tile span{font-size:11px;line-height:1.32}
+ #vtdesk .side{grid-template-columns:87px 1fr;gap:8px}
+}
+@media(pointer:coarse){
+ #vtdesk .tabs button,#vtdesk .counts button,#vtdesk .arrow,#vtdesk .more,#vtdesk .prompt{min-height:44px}
+ #vtdesk .arrow{width:44px}
+ #vtdesk .choose select{font-size:16px}
+}
+</style>
+<div class="room" aria-label="Duyệt hình và câu hỏi">
+  <div class="row head">
+    <div class="row brand"><svg class="seal" viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M20 2L24 16L38 20L24 24L20 38L16 24L2 20L16 16Z"/><path d="M8 8L20 13L32 8L27 20L32 32L20 27L8 32L13 20Z"/><circle cx="20" cy="20" r="2" fill="currentColor"/></svg><span class="title">Sổ chân dung</span></div>
+    <div class="tabs" role="group" aria-label="Bộ đề"></div>
+  </div>
+  <div class="row ask">
+    <div class="line">
+      <button class="arrow prev" type="button" aria-label="Câu trước">‹</button>
+      <span class="num"></span>
+      <label class="choose"><span class="prompt"></span><select aria-label="Câu hỏi theo chủ đề"></select></label>
+      <button class="arrow next" type="button" aria-label="Câu tiếp">›</button>
+    </div>
+    <div class="counts" role="group" aria-label="Đối chiếu đáp án trong bản duyệt"></div>
+  </div>
+  <div class="main">
+    <div class="tray" role="group" aria-label="Chọn chân dung"></div>
+    <div class="side">
+      <div class="paper">
+        <button type="button" class="hero" aria-pressed="false" aria-label="Phóng to chi tiết"><img alt=""><span class="magnify"><svg viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M15 15L21 21M7 10H13"/><path class="stem" d="M10 7V13"/></svg></span></button>
+        <div class="plate"></div>
+      </div>
+      <div aria-live="polite">
+        <div class="insight"><span class="result"></span><span class="category"></span></div>
+        <div class="cue"></div>
+        <button type="button" class="more">Soi chi tiết</button>
+      </div>
+    </div>
+  </div>
+</div>
+<script>
+(()=>{
+const root=document.getElementById('vtdesk');
+const q=s=>root.querySelector(s);
+const decks=[{"id":"night","title":"Phố đêm","questions":[{"id":"night.phones","group":"Âm nhạc","text":"Có tai nghe choàng quanh cổ không?","cue":"Hai đệm tai lớn nằm hai bên cổ, nối bằng một vòng cong.","area":"neck","key":"headphones","values":[true]},{"id":"night.ear","group":"Trang sức","text":"Có đeo khuyên tai không?","cue":"Nhìn phần ngay dưới dái tai. Khuyên vòng và khuyên sao đều tính.","area":"ear","key":"earrings","values":[true]},{"id":"night.hoop","group":"Trang sức","text":"Khuyên tai có dạng vòng tròn không?","cue":"Vòng vàng rỗng giữa treo dưới tai.","area":"ear","key":"earringShape","values":["hoop"]},{"id":"night.star","group":"Trang sức","text":"Có khuyên tai hình sao không?","cue":"Mặt sao vàng bốn cánh thả dưới dái tai.","area":"ear","key":"earringShape","values":["star"]},{"id":"night.hat","group":"Mũ","text":"Nhân vật có đội mũ không?","cue":"Tính cả mũ len và mũ lưỡi trai. Búi tóc không tính.","area":"head","key":"head","values":["beanie","cap"]},{"id":"night.beanie","group":"Mũ","text":"Có đội mũ len gập vành không?","cue":"Mũ len ôm sát đầu, có dải gập dệt gân.","area":"head","key":"head","values":["beanie"]},{"id":"night.cap","group":"Mũ","text":"Mũ có lưỡi trai nhô ra trước không?","cue":"Phía trên trán có phần vành cứng cong nhô ra.","area":"head","key":"head","values":["cap"]},{"id":"night.bun","group":"Tóc","text":"Tóc có búi cao trên đỉnh đầu không?","cue":"Một búi tóc gọn nằm cao trên đỉnh, thấy rõ đường tóc quấn.","area":"head","key":"style","values":["bun"]},{"id":"night.pin","group":"Huy hiệu","text":"Trước áo có cài huy hiệu không?","cue":"Huy hiệu tròn nền sẫm, viền vàng ở phía trái ảnh.","area":"badge","key":"badge","values":["bolt","note"]},{"id":"night.bolt","group":"Huy hiệu","text":"Huy hiệu có hình tia chớp không?","cue":"Tia chớp màu vàng, có hai góc gãy rõ.","area":"badge","key":"badge","values":["bolt"]},{"id":"night.note","group":"Huy hiệu","text":"Huy hiệu có hình nốt nhạc không?","cue":"Hai đầu nốt tròn nối với nhau bằng một thanh ngang.","area":"badge","key":"badge","values":["note"]},{"id":"night.stripes","group":"Áo khoác","text":"Vai áo có hai vạch sáng song song không?","cue":"Hai dải trắng chéo ở vai bên phải ảnh. Không tính đường may.","area":"shoulder","key":"shoulderStripes","values":[true]},{"id":"night.red","group":"Áo khoác","text":"Áo khoác có màu đỏ không?","cue":"Màu đỏ của thân áo ngoài. Bỏ qua cổ áo và màu nền.","area":"shoulder","key":"coat","values":["red"]},{"id":"night.glasses","group":"Kính mắt","text":"Nhân vật có đeo kính không?","cue":"Hai tròng trong suốt có gọng và cầu nối trên sống mũi.","area":"eyes","key":"glasses","values":["round","square"]},{"id":"night.round","group":"Kính mắt","text":"Gọng kính có hình tròn không?","cue":"Hai viền tròn khép kín. Gọng chữ nhật bo góc không tính.","area":"eyes","key":"glasses","values":["round"]},{"id":"night.square","group":"Kính mắt","text":"Kính có gọng chữ nhật không?","cue":"Mép trên và dưới mỗi tròng đều có đoạn thẳng dài.","area":"eyes","key":"glasses","values":["square"]},{"id":"night.copper","group":"Tóc","text":"Tóc có màu cam đồng không?","cue":"Nhìn mảng tóc ở thái dương. Không tính viền đèn hắt lên tóc.","area":"temple","key":"hair","values":["copper"]},{"id":"night.silver","group":"Tóc","text":"Tóc có màu bạc không?","cue":"Mảng tóc chính có màu xám bạc sáng, kể cả tóc mai dưới mũ.","area":"temple","key":"hair","values":["silver"]},{"id":"night.freckles","group":"Gương mặt","text":"Hai má có tàn nhang không?","cue":"Nhiều chấm nâu nhỏ nằm thành cụm ở cả hai bên mũi.","area":"cheeks","key":"freckles","values":[true]},{"id":"night.mustache","group":"Gương mặt","text":"Có ria mép phía trên môi không?","cue":"Dải lông mọc ngay dưới mũi. Có thể đi kèm râu cằm.","area":"mouth","key":"beard","values":["full","moustache"]},{"id":"night.chin","group":"Gương mặt","text":"Có râu phủ cả cằm không?","cue":"Mảng râu nối từ hai bên hàm xuống cằm. Chỉ có ria mép thì trả lời Không.","area":"mouth","key":"beard","values":["full"]},{"id":"night.teeth","group":"Gương mặt","text":"Khi cười có lộ răng không?","cue":"Có dải răng trắng nằm giữa hai môi.","area":"mouth","key":"teeth","values":[true]}],"cards":[{"id":"night-01","name":"Vy","art":{"head":"none","headphones":false,"earrings":true,"badge":"bolt","shoulderStripes":true,"glasses":"none","earringShape":"hoop","style":"bun","coat":"teal","hair":"copper","skin":0,"iris":"jade","shade":2,"freckles":false,"beard":"none","teeth":false,"face":21,"angular":false}},{"id":"night-02","name":"Linh","art":{"head":"none","headphones":false,"earrings":true,"badge":"none","shoulderStripes":false,"glasses":"square","earringShape":"hoop","style":"crop","coat":"plum","hair":"copper","skin":3,"iris":"hazel","shade":0,"freckles":true,"beard":"none","teeth":true,"face":7,"angular":false}},{"id":"night-03","name":"Minh","art":{"head":"none","headphones":false,"earrings":false,"badge":"none","shoulderStripes":false,"glasses":"none","earringShape":"none","style":"crop","coat":"plum","hair":"brown","skin":5,"iris":"hazel","shade":2,"freckles":false,"beard":"full","teeth":false,"face":0,"angular":true}},{"id":"night-04","name":"Long","art":{"head":"none","headphones":true,"earrings":false,"badge":"bolt","shoulderStripes":false,"glasses":"round","earringShape":"none","style":"part","coat":"plum","hair":"silver","skin":0,"iris":"jade","shade":2,"freckles":true,"beard":"full","teeth":false,"face":4,"angular":true}},{"id":"night-05","name":"Nhung","art":{"head":"cap","headphones":false,"earrings":false,"badge":"none","shoulderStripes":true,"glasses":"round","earringShape":"none","style":"bob","coat":"cream","hair":"ink","skin":4,"iris":"hazel","shade":1,"freckles":true,"beard":"none","teeth":true,"face":20,"angular":false}},{"id":"night-06","name":"Thu","art":{"head":"beanie","headphones":true,"earrings":true,"badge":"none","shoulderStripes":false,"glasses":"none","earringShape":"hoop","style":"waves","coat":"plum","hair":"brown","skin":2,"iris":"blue","shade":3,"freckles":false,"beard":"none","teeth":false,"face":11,"angular":false}},{"id":"night-07","name":"Thanh","art":{"head":"none","headphones":true,"earrings":true,"badge":"none","shoulderStripes":true,"glasses":"square","earringShape":"star","style":"curls","coat":"cream","hair":"ink","skin":1,"iris":"blue","shade":0,"freckles":true,"beard":"moustache","teeth":true,"face":6,"angular":true}},{"id":"night-08","name":"Nga","art":{"head":"none","headphones":false,"earrings":false,"badge":"bolt","shoulderStripes":true,"glasses":"square","earringShape":"none","style":"curls","coat":"plum","hair":"ink","skin":3,"iris":"blue","shade":2,"freckles":true,"beard":"none","teeth":false,"face":1,"angular":false}},{"id":"night-09","name":"Khánh","art":{"head":"none","headphones":true,"earrings":true,"badge":"bolt","shoulderStripes":false,"glasses":"none","earringShape":"star","style":"part","coat":"teal","hair":"silver","skin":1,"iris":"jade","shade":0,"freckles":false,"beard":"none","teeth":false,"face":8,"angular":false}},{"id":"night-10","name":"Vinh","art":{"head":"cap","headphones":true,"earrings":false,"badge":"bolt","shoulderStripes":true,"glasses":"none","earringShape":"none","style":"crop","coat":"plum","hair":"silver","skin":5,"iris":"jade","shade":3,"freckles":false,"beard":"full","teeth":true,"face":2,"angular":true}},{"id":"night-11","name":"Trang","art":{"head":"none","headphones":true,"earrings":false,"badge":"note","shoulderStripes":true,"glasses":"none","earringShape":"none","style":"waves","coat":"teal","hair":"brown","skin":5,"iris":"umber","shade":3,"freckles":true,"beard":"none","teeth":false,"face":22,"angular":false}},{"id":"night-12","name":"Giang","art":{"head":"beanie","headphones":false,"earrings":false,"badge":"bolt","shoulderStripes":false,"glasses":"none","earringShape":"none","style":"crop","coat":"teal","hair":"brown","skin":3,"iris":"umber","shade":3,"freckles":false,"beard":"none","teeth":false,"face":5,"angular":false}},{"id":"night-13","name":"Khoa","art":{"head":"cap","headphones":true,"earrings":false,"badge":"note","shoulderStripes":false,"glasses":"square","earringShape":"none","style":"crop","coat":"cream","hair":"ink","skin":0,"iris":"hazel","shade":0,"freckles":false,"beard":"none","teeth":false,"face":12,"angular":true}},{"id":"night-14","name":"Lâm","art":{"head":"none","headphones":false,"earrings":true,"badge":"note","shoulderStripes":false,"glasses":"square","earringShape":"star","style":"part","coat":"red","hair":"ink","skin":4,"iris":"umber","shade":1,"freckles":false,"beard":"none","teeth":true,"face":19,"angular":true}},{"id":"night-15","name":"Mai","art":{"head":"beanie","headphones":false,"earrings":true,"badge":"none","shoulderStripes":true,"glasses":"none","earringShape":"hoop","style":"waves","coat":"cream","hair":"brown","skin":1,"iris":"hazel","shade":3,"freckles":true,"beard":"none","teeth":true,"face":15,"angular":false}},{"id":"night-16","name":"Nam","art":{"head":"none","headphones":true,"earrings":false,"badge":"none","shoulderStripes":true,"glasses":"none","earringShape":"none","style":"crop","coat":"cream","hair":"ink","skin":3,"iris":"blue","shade":2,"freckles":false,"beard":"moustache","teeth":false,"face":14,"angular":true}},{"id":"night-17","name":"Oanh","art":{"head":"beanie","headphones":true,"earrings":false,"badge":"none","shoulderStripes":false,"glasses":"square","earringShape":"none","style":"part","coat":"red","hair":"silver","skin":2,"iris":"jade","shade":0,"freckles":false,"beard":"none","teeth":false,"face":16,"angular":false}},{"id":"night-18","name":"Phong","art":{"head":"beanie","headphones":true,"earrings":true,"badge":"bolt","shoulderStripes":true,"glasses":"round","earringShape":"star","style":"crop","coat":"red","hair":"brown","skin":2,"iris":"jade","shade":1,"freckles":false,"beard":"moustache","teeth":true,"face":23,"angular":true}},{"id":"night-19","name":"An","art":{"head":"beanie","headphones":false,"earrings":true,"badge":"bolt","shoulderStripes":false,"glasses":"round","earringShape":"star","style":"part","coat":"cream","hair":"copper","skin":4,"iris":"hazel","shade":0,"freckles":false,"beard":"none","teeth":false,"face":10,"angular":false}},{"id":"night-20","name":"Kim","art":{"head":"cap","headphones":false,"earrings":false,"badge":"note","shoulderStripes":true,"glasses":"round","earringShape":"none","style":"bob","coat":"teal","hair":"ink","skin":4,"iris":"umber","shade":1,"freckles":false,"beard":"none","teeth":false,"face":13,"angular":false}},{"id":"night-21","name":"Chi","art":{"head":"cap","headphones":true,"earrings":true,"badge":"note","shoulderStripes":false,"glasses":"none","earringShape":"hoop","style":"waves","coat":"red","hair":"copper","skin":5,"iris":"umber","shade":1,"freckles":false,"beard":"none","teeth":true,"face":3,"angular":false}},{"id":"night-22","name":"Huy","art":{"head":"none","headphones":false,"earrings":false,"badge":"note","shoulderStripes":false,"glasses":"none","earringShape":"none","style":"crop","coat":"teal","hair":"ink","skin":1,"iris":"blue","shade":2,"freckles":false,"beard":"none","teeth":false,"face":18,"angular":true}},{"id":"night-23","name":"Hoa","art":{"head":"none","headphones":true,"earrings":true,"badge":"note","shoulderStripes":true,"glasses":"round","earringShape":"star","style":"bun","coat":"red","hair":"copper","skin":0,"iris":"blue","shade":3,"freckles":false,"beard":"none","teeth":false,"face":9,"angular":false}},{"id":"night-24","name":"Lan","art":{"head":"cap","headphones":false,"earrings":true,"badge":"note","shoulderStripes":true,"glasses":"none","earringShape":"hoop","style":"part","coat":"red","hair":"copper","skin":2,"iris":"umber","shade":1,"freckles":true,"beard":"none","teeth":false,"face":17,"angular":false}}]},{"id":"trail","title":"Đoàn thám hiểm","questions":[{"id":"trail.pack","group":"Hành trang","text":"Có đeo ba lô không?","cue":"Hai quai bản lớn có khóa chữ nhật chạy từ vai xuống ngực.","area":"shoulder","key":"backpack","values":[true]},{"id":"trail.scarf","group":"Hành trang","text":"Có quấn khăn đỏ ở cổ không?","cue":"Khăn đỏ gấp nhiều lớp với vạt tam giác trước cổ.","area":"neck","key":"scarf","values":[true]},{"id":"trail.spots","group":"Hành trang","text":"Khăn cổ có chấm bi trắng không?","cue":"Nhiều chấm trắng trên nền khăn đỏ. Không tính cổ áo.","area":"neck","key":"scarfPattern","values":["spotted"]},{"id":"trail.plain","group":"Hành trang","text":"Khăn cổ có màu đỏ trơn không?","cue":"Có khăn đỏ, chỉ có nếp vải, không có chấm bi.","area":"neck","key":"scarfPattern","values":["plain"]},{"id":"trail.hat","group":"Mũ","text":"Nhân vật có đội mũ không?","cue":"Mũ rộng vành và mũ bảo hộ đều tính.","area":"head","key":"head","values":["safari","helmet"]},{"id":"trail.safari","group":"Mũ","text":"Mũ có vành rộng chìa ra hai bên không?","cue":"Vành mũ vải màu cát chìa ngang qua hai tai.","area":"head","key":"head","values":["safari"]},{"id":"trail.helmet","group":"Mũ","text":"Có đội mũ bảo hộ màu vàng không?","cue":"Vỏ cứng màu vàng với các khe thông gió tối.","area":"head","key":"head","values":["helmet"]},{"id":"trail.lamp","group":"Mũ","text":"Có đèn tròn ở phía trước mũ không?","cue":"Đèn có mặt kính sáng và đai đen ngang trán.","area":"head","key":"lamp","values":[true]},{"id":"trail.patch","group":"Phù hiệu","text":"Có phù hiệu tròn trên ngực không?","cue":"Miếng vá tròn viền chỉ phía trái ảnh. Không tính la bàn phía phải.","area":"badge","key":"patch","values":["mountain","tent"]},{"id":"trail.mountain","group":"Phù hiệu","text":"Phù hiệu có đỉnh núi phủ tuyết không?","cue":"Hai đỉnh nhọn có chóp trắng trên nền xanh.","area":"badge","key":"patch","values":["mountain"]},{"id":"trail.tent","group":"Phù hiệu","text":"Trên phù hiệu có lều trại không?","cue":"Một lều tam giác màu cam có cửa vào tối ở giữa.","area":"badge","key":"patch","values":["tent"]},{"id":"trail.compass","group":"Định hướng","text":"Trước ngực có gắn la bàn không?","cue":"Mặt tròn màu ngà có kim đỏ và đen ở phía phải ảnh.","area":"instrument","key":"compass","values":[true]},{"id":"trail.olive","group":"Trang phục","text":"Áo khoác có màu xanh rêu không?","cue":"Vải chính có màu xanh rêu, không tính màu quai đeo.","area":"jacket","key":"coat","values":["olive"]},{"id":"trail.glasses","group":"Kính mắt","text":"Nhân vật có đeo kính không?","cue":"Hai tròng trong suốt có gọng và cầu nối trên sống mũi.","area":"eyes","key":"glasses","values":["round","square"]},{"id":"trail.round","group":"Kính mắt","text":"Gọng kính có hình tròn không?","cue":"Hai viền tròn khép kín. Gọng chữ nhật bo góc không tính.","area":"eyes","key":"glasses","values":["round"]},{"id":"trail.square","group":"Kính mắt","text":"Kính có gọng chữ nhật không?","cue":"Mép trên và dưới mỗi tròng đều có đoạn thẳng dài.","area":"eyes","key":"glasses","values":["square"]},{"id":"trail.copper","group":"Tóc","text":"Tóc có màu cam đồng không?","cue":"Nhìn mảng tóc ở thái dương. Không tính viền đèn hắt lên tóc.","area":"temple","key":"hair","values":["copper"]},{"id":"trail.silver","group":"Tóc","text":"Tóc có màu bạc không?","cue":"Mảng tóc chính có màu xám bạc sáng, kể cả tóc mai dưới mũ.","area":"temple","key":"hair","values":["silver"]},{"id":"trail.freckles","group":"Gương mặt","text":"Hai má có tàn nhang không?","cue":"Nhiều chấm nâu nhỏ nằm thành cụm ở cả hai bên mũi.","area":"cheeks","key":"freckles","values":[true]},{"id":"trail.mustache","group":"Gương mặt","text":"Có ria mép phía trên môi không?","cue":"Dải lông mọc ngay dưới mũi. Có thể đi kèm râu cằm.","area":"mouth","key":"beard","values":["full","moustache"]},{"id":"trail.chin","group":"Gương mặt","text":"Có râu phủ cả cằm không?","cue":"Mảng râu nối từ hai bên hàm xuống cằm. Chỉ có ria mép thì trả lời Không.","area":"mouth","key":"beard","values":["full"]},{"id":"trail.teeth","group":"Gương mặt","text":"Khi cười có lộ răng không?","cue":"Có dải răng trắng nằm giữa hai môi.","area":"mouth","key":"teeth","values":[true]}],"cards":[{"id":"trail-01","name":"Khôi","art":{"head":"none","backpack":false,"scarf":true,"patch":"tent","compass":false,"glasses":"round","scarfPattern":"plain","lamp":false,"style":"crop","coat":"olive","hair":"brown","skin":0,"iris":"hazel","shade":1,"freckles":false,"beard":"moustache","teeth":false,"face":5,"angular":true}},{"id":"trail-02","name":"Quỳnh","art":{"head":"none","backpack":true,"scarf":false,"patch":"none","compass":true,"glasses":"none","scarfPattern":"none","lamp":false,"style":"part","coat":"blue","hair":"silver","skin":0,"iris":"hazel","shade":0,"freckles":true,"beard":"none","teeth":false,"face":12,"angular":false}},{"id":"trail-03","name":"Dũng","art":{"head":"none","backpack":false,"scarf":false,"patch":"tent","compass":false,"glasses":"none","scarfPattern":"none","lamp":false,"style":"part","coat":"olive","hair":"brown","skin":4,"iris":"hazel","shade":3,"freckles":false,"beard":"moustache","teeth":false,"face":19,"angular":true}},{"id":"trail-04","name":"Trúc","art":{"head":"none","backpack":true,"scarf":false,"patch":"tent","compass":true,"glasses":"none","scarfPattern":"none","lamp":false,"style":"curls","coat":"blue","hair":"brown","skin":0,"iris":"hazel","shade":2,"freckles":false,"beard":"none","teeth":true,"face":2,"angular":false}},{"id":"trail-05","name":"Hòa","art":{"head":"none","backpack":false,"scarf":true,"patch":"none","compass":false,"glasses":"square","scarfPattern":"plain","lamp":false,"style":"curls","coat":"tan","hair":"ink","skin":2,"iris":"umber","shade":1,"freckles":true,"beard":"none","teeth":false,"face":9,"angular":false}},{"id":"trail-06","name":"Hải","art":{"head":"safari","backpack":false,"scarf":false,"patch":"none","compass":true,"glasses":"round","scarfPattern":"none","lamp":true,"style":"part","coat":"olive","hair":"silver","skin":1,"iris":"blue","shade":1,"freckles":false,"beard":"none","teeth":false,"face":16,"angular":true}},{"id":"trail-07","name":"Châu","art":{"head":"none","backpack":false,"scarf":false,"patch":"none","compass":false,"glasses":"none","scarfPattern":"none","lamp":false,"style":"waves","coat":"clay","hair":"copper","skin":0,"iris":"umber","shade":3,"freckles":false,"beard":"none","teeth":false,"face":23,"angular":false}},{"id":"trail-08","name":"Bắc","art":{"head":"helmet","backpack":true,"scarf":true,"patch":"tent","compass":false,"glasses":"none","scarfPattern":"spotted","lamp":true,"style":"crop","coat":"tan","hair":"copper","skin":3,"iris":"jade","shade":2,"freckles":false,"beard":"full","teeth":false,"face":22,"angular":true}},{"id":"trail-09","name":"Diệp","art":{"head":"helmet","backpack":true,"scarf":false,"patch":"tent","compass":false,"glasses":"round","scarfPattern":"none","lamp":true,"style":"waves","coat":"clay","hair":"brown","skin":1,"iris":"blue","shade":2,"freckles":true,"beard":"none","teeth":false,"face":14,"angular":false}},{"id":"trail-10","name":"Hưng","art":{"head":"safari","backpack":true,"scarf":true,"patch":"none","compass":false,"glasses":"none","scarfPattern":"plain","lamp":true,"style":"part","coat":"blue","hair":"ink","skin":5,"iris":"blue","shade":1,"freckles":false,"beard":"full","teeth":true,"face":20,"angular":true}},{"id":"trail-11","name":"Ngọc","art":{"head":"none","backpack":true,"scarf":true,"patch":"mountain","compass":false,"glasses":"none","scarfPattern":"spotted","lamp":false,"style":"bob","coat":"olive","hair":"ink","skin":2,"iris":"jade","shade":0,"freckles":true,"beard":"none","teeth":false,"face":3,"angular":false}},{"id":"trail-12","name":"Liên","art":{"head":"helmet","backpack":true,"scarf":false,"patch":"none","compass":false,"glasses":"round","scarfPattern":"none","lamp":false,"style":"waves","coat":"clay","hair":"ink","skin":3,"iris":"jade","shade":0,"freckles":false,"beard":"none","teeth":true,"face":10,"angular":false}},{"id":"trail-13","name":"Phúc","art":{"head":"none","backpack":false,"scarf":false,"patch":"mountain","compass":true,"glasses":"round","scarfPattern":"none","lamp":false,"style":"bun","coat":"clay","hair":"silver","skin":4,"iris":"hazel","shade":0,"freckles":false,"beard":"none","teeth":true,"face":17,"angular":true}},{"id":"trail-14","name":"Uyên","art":{"head":"safari","backpack":true,"scarf":false,"patch":"mountain","compass":true,"glasses":"none","scarfPattern":"none","lamp":true,"style":"part","coat":"tan","hair":"ink","skin":1,"iris":"umber","shade":2,"freckles":true,"beard":"none","teeth":false,"face":0,"angular":false}},{"id":"trail-15","name":"Sơn","art":{"head":"none","backpack":true,"scarf":false,"patch":"mountain","compass":false,"glasses":"square","scarfPattern":"none","lamp":false,"style":"crop","coat":"tan","hair":"brown","skin":4,"iris":"jade","shade":1,"freckles":false,"beard":"full","teeth":false,"face":7,"angular":true}},{"id":"trail-16","name":"Đào","art":{"head":"none","backpack":true,"scarf":true,"patch":"tent","compass":true,"glasses":"square","scarfPattern":"plain","lamp":false,"style":"bun","coat":"blue","hair":"copper","skin":5,"iris":"jade","shade":2,"freckles":false,"beard":"none","teeth":false,"face":18,"angular":false}},{"id":"trail-17","name":"Cường","art":{"head":"safari","backpack":false,"scarf":false,"patch":"tent","compass":true,"glasses":"round","scarfPattern":"none","lamp":false,"style":"crop","coat":"tan","hair":"ink","skin":2,"iris":"jade","shade":1,"freckles":true,"beard":"none","teeth":false,"face":21,"angular":true}},{"id":"trail-18","name":"Tùng","art":{"head":"helmet","backpack":false,"scarf":true,"patch":"none","compass":true,"glasses":"none","scarfPattern":"plain","lamp":false,"style":"crop","coat":"clay","hair":"copper","skin":5,"iris":"blue","shade":3,"freckles":false,"beard":"none","teeth":false,"face":4,"angular":true}},{"id":"trail-19","name":"Miên","art":{"head":"helmet","backpack":false,"scarf":true,"patch":"mountain","compass":false,"glasses":"square","scarfPattern":"spotted","lamp":false,"style":"bob","coat":"olive","hair":"brown","skin":5,"iris":"umber","shade":3,"freckles":true,"beard":"none","teeth":true,"face":11,"angular":false}},{"id":"trail-20","name":"Thảo","art":{"head":"none","backpack":false,"scarf":true,"patch":"mountain","compass":true,"glasses":"none","scarfPattern":"plain","lamp":false,"style":"crop","coat":"olive","hair":"ink","skin":3,"iris":"blue","shade":3,"freckles":false,"beard":"none","teeth":true,"face":6,"angular":false}},{"id":"trail-21","name":"Tân","art":{"head":"none","backpack":true,"scarf":true,"patch":"none","compass":true,"glasses":"square","scarfPattern":"spotted","lamp":false,"style":"crop","coat":"blue","hair":"copper","skin":4,"iris":"umber","shade":3,"freckles":true,"beard":"none","teeth":true,"face":1,"angular":true}},{"id":"trail-22","name":"Lộc","art":{"head":"safari","backpack":false,"scarf":true,"patch":"tent","compass":true,"glasses":"none","scarfPattern":"spotted","lamp":true,"style":"part","coat":"tan","hair":"ink","skin":3,"iris":"umber","shade":0,"freckles":false,"beard":"moustache","teeth":true,"face":13,"angular":true}},{"id":"trail-23","name":"Bình","art":{"head":"safari","backpack":true,"scarf":true,"patch":"mountain","compass":true,"glasses":"square","scarfPattern":"spotted","lamp":false,"style":"crop","coat":"blue","hair":"silver","skin":2,"iris":"hazel","shade":0,"freckles":false,"beard":"none","teeth":false,"face":15,"angular":true}},{"id":"trail-24","name":"Hà","art":{"head":"helmet","backpack":false,"scarf":false,"patch":"mountain","compass":false,"glasses":"none","scarfPattern":"none","lamp":false,"style":"part","coat":"clay","hair":"copper","skin":1,"iris":"blue","shade":2,"freckles":false,"beard":"none","teeth":false,"face":8,"angular":false}}]},{"id":"studio","title":"Xưởng sáng tạo","questions":[{"id":"studio.apron","group":"Trang phục","text":"Có mặc tạp dề không?","cue":"Yếm vải xanh đậm, hai dây đeo có đinh tán đồng.","area":"neck","key":"apron","values":[true]},{"id":"studio.pencil","group":"Dụng cụ","text":"Có cài bút chì sau tai không?","cue":"Cây bút vàng có đầu tẩy hồng nằm cạnh tai bên phải ảnh.","area":"pencil","key":"pencil","values":[true]},{"id":"studio.head","group":"Phụ kiện đầu","text":"Trên đầu có mũ hoặc băng đô không?","cue":"Mũ nồi hay dải băng buộc nút đều tính.","area":"head","key":"head","values":["beret","band"]},{"id":"studio.beret","group":"Phụ kiện đầu","text":"Có đội mũ nồi không?","cue":"Mũ dẹt lệch sang một bên, có núm nhỏ trên đỉnh.","area":"head","key":"head","values":["beret"]},{"id":"studio.band","group":"Phụ kiện đầu","text":"Có băng đô buộc nơ không?","cue":"Dải băng ôm trán, buộc thành hai tai nơ.","area":"head","key":"head","values":["band"]},{"id":"studio.bun","group":"Tóc","text":"Tóc có búi cao trên đỉnh đầu không?","cue":"Búi tóc quấn tròn nhô lên trên đỉnh. Nơ vải không tính.","area":"head","key":"style","values":["bun"]},{"id":"studio.tools","group":"Dụng cụ","text":"Túi ngực có đựng dụng cụ không?","cue":"Cọ hoặc thước nhô ra khỏi túi phía trái ảnh. Bút sau tai không tính.","area":"badge","key":"pocketTool","values":["brush","ruler"]},{"id":"studio.brush","group":"Dụng cụ","text":"Có cọ vẽ trong túi ngực không?","cue":"Đầu lông cọ chấm màu và đai kim loại nhô lên khỏi túi.","area":"badge","key":"pocketTool","values":["brush"]},{"id":"studio.ruler","group":"Dụng cụ","text":"Có thước kẻ trong túi ngực không?","cue":"Thanh gỗ thẳng có vạch chia độ đen.","area":"badge","key":"pocketTool","values":["ruler"]},{"id":"studio.paint","group":"Vệt sơn","text":"Má có hai vệt sơn không?","cue":"Hai nét màu song song trên má bên trái ảnh. Tàn nhang không tính.","area":"paint","key":"paint","values":[true]},{"id":"studio.blue","group":"Vệt sơn","text":"Hai vệt sơn trên má có màu xanh lam không?","cue":"Cả hai nét sơn đều màu xanh lam.","area":"paint","key":"paintColor","values":["blue"]},{"id":"studio.pink","group":"Vệt sơn","text":"Hai vệt sơn trên má có màu hồng không?","cue":"Cả hai nét sơn đều màu hồng đậm.","area":"paint","key":"paintColor","values":["pink"]},{"id":"studio.yellow","group":"Trang phục","text":"Áo bên trong có màu vàng không?","cue":"Xem phần vai áo màu vàng mù tạt, bỏ qua yếm tạp dề.","area":"shoulder","key":"coat","values":["yellow"]},{"id":"studio.glasses","group":"Kính mắt","text":"Nhân vật có đeo kính không?","cue":"Hai tròng trong suốt có gọng và cầu nối trên sống mũi.","area":"eyes","key":"glasses","values":["round","square"]},{"id":"studio.round","group":"Kính mắt","text":"Gọng kính có hình tròn không?","cue":"Hai viền tròn khép kín. Gọng chữ nhật bo góc không tính.","area":"eyes","key":"glasses","values":["round"]},{"id":"studio.square","group":"Kính mắt","text":"Kính có gọng chữ nhật không?","cue":"Mép trên và dưới mỗi tròng đều có đoạn thẳng dài.","area":"eyes","key":"glasses","values":["square"]},{"id":"studio.copper","group":"Tóc","text":"Tóc có màu cam đồng không?","cue":"Nhìn mảng tóc ở thái dương. Không tính viền đèn hắt lên tóc.","area":"temple","key":"hair","values":["copper"]},{"id":"studio.silver","group":"Tóc","text":"Tóc có màu bạc không?","cue":"Mảng tóc chính có màu xám bạc sáng, kể cả tóc mai dưới mũ.","area":"temple","key":"hair","values":["silver"]},{"id":"studio.freckles","group":"Gương mặt","text":"Hai má có tàn nhang không?","cue":"Nhiều chấm nâu nhỏ nằm thành cụm ở cả hai bên mũi.","area":"cheeks","key":"freckles","values":[true]},{"id":"studio.mustache","group":"Gương mặt","text":"Có ria mép phía trên môi không?","cue":"Dải lông mọc ngay dưới mũi. Có thể đi kèm râu cằm.","area":"mouth","key":"beard","values":["full","moustache"]},{"id":"studio.chin","group":"Gương mặt","text":"Có râu phủ cả cằm không?","cue":"Mảng râu nối từ hai bên hàm xuống cằm. Chỉ có ria mép thì trả lời Không.","area":"mouth","key":"beard","values":["full"]},{"id":"studio.teeth","group":"Gương mặt","text":"Khi cười có lộ răng không?","cue":"Có dải răng trắng nằm giữa hai môi.","area":"mouth","key":"teeth","values":[true]}],"cards":[{"id":"studio-01","name":"Nhi","art":{"head":"none","apron":false,"pencil":true,"pocketTool":"brush","paint":true,"glasses":"none","paintColor":"blue","style":"bun","coat":"yellow","hair":"ink","skin":5,"iris":"jade","shade":2,"freckles":true,"beard":"none","teeth":false,"face":17,"angular":false}},{"id":"studio-02","name":"Lam","art":{"head":"beret","apron":true,"pencil":true,"pocketTool":"ruler","paint":false,"glasses":"none","paintColor":"none","style":"bob","coat":"green","hair":"brown","skin":4,"iris":"jade","shade":3,"freckles":false,"beard":"none","teeth":false,"face":19,"angular":false}},{"id":"studio-03","name":"Vân","art":{"head":"none","apron":false,"pencil":false,"pocketTool":"brush","paint":true,"glasses":"square","paintColor":"blue","style":"bob","coat":"yellow","hair":"ink","skin":1,"iris":"umber","shade":1,"freckles":false,"beard":"none","teeth":true,"face":0,"angular":false}},{"id":"studio-04","name":"Hạnh","art":{"head":"none","apron":false,"pencil":false,"pocketTool":"ruler","paint":false,"glasses":"none","paintColor":"none","style":"bun","coat":"peach","hair":"silver","skin":3,"iris":"blue","shade":1,"freckles":false,"beard":"none","teeth":false,"face":7,"angular":false}},{"id":"studio-05","name":"Lê","art":{"head":"none","apron":false,"pencil":false,"pocketTool":"none","paint":false,"glasses":"none","paintColor":"none","style":"curls","coat":"peach","hair":"ink","skin":1,"iris":"jade","shade":2,"freckles":true,"beard":"none","teeth":false,"face":14,"angular":false}},{"id":"studio-06","name":"Tâm","art":{"head":"beret","apron":false,"pencil":false,"pocketTool":"ruler","paint":true,"glasses":"square","paintColor":"pink","style":"crop","coat":"peach","hair":"ink","skin":0,"iris":"jade","shade":0,"freckles":true,"beard":"moustache","teeth":false,"face":20,"angular":true}},{"id":"studio-07","name":"Bảo","art":{"head":"none","apron":false,"pencil":true,"pocketTool":"none","paint":false,"glasses":"square","paintColor":"none","style":"curls","coat":"ink","hair":"ink","skin":3,"iris":"blue","shade":0,"freckles":false,"beard":"none","teeth":false,"face":4,"angular":true}},{"id":"studio-08","name":"Thiện","art":{"head":"band","apron":true,"pencil":true,"pocketTool":"brush","paint":true,"glasses":"round","paintColor":"blue","style":"crop","coat":"green","hair":"ink","skin":4,"iris":"blue","shade":0,"freckles":false,"beard":"none","teeth":false,"face":11,"angular":false}},{"id":"studio-09","name":"Hạ","art":{"head":"band","apron":false,"pencil":false,"pocketTool":"brush","paint":false,"glasses":"none","paintColor":"none","style":"crop","coat":"yellow","hair":"brown","skin":1,"iris":"umber","shade":3,"freckles":false,"beard":"none","teeth":true,"face":18,"angular":false}},{"id":"studio-10","name":"Bách","art":{"head":"band","apron":false,"pencil":true,"pocketTool":"ruler","paint":true,"glasses":"none","paintColor":"blue","style":"part","coat":"peach","hair":"copper","skin":2,"iris":"umber","shade":2,"freckles":false,"beard":"none","teeth":false,"face":1,"angular":true}},{"id":"studio-11","name":"Anh","art":{"head":"none","apron":true,"pencil":false,"pocketTool":"ruler","paint":true,"glasses":"none","paintColor":"pink","style":"bob","coat":"peach","hair":"brown","skin":4,"iris":"umber","shade":2,"freckles":true,"beard":"none","teeth":false,"face":8,"angular":false}},{"id":"studio-12","name":"Phương","art":{"head":"beret","apron":true,"pencil":false,"pocketTool":"brush","paint":true,"glasses":"none","paintColor":"pink","style":"waves","coat":"yellow","hair":"brown","skin":1,"iris":"hazel","shade":1,"freckles":true,"beard":"none","teeth":true,"face":6,"angular":false}},{"id":"studio-13","name":"Hiếu","art":{"head":"none","apron":true,"pencil":true,"pocketTool":"none","paint":true,"glasses":"square","paintColor":"blue","style":"crop","coat":"yellow","hair":"copper","skin":3,"iris":"umber","shade":0,"freckles":false,"beard":"full","teeth":false,"face":10,"angular":true}},{"id":"studio-14","name":"Tú","art":{"head":"none","apron":false,"pencil":true,"pocketTool":"ruler","paint":false,"glasses":"round","paintColor":"none","style":"part","coat":"ink","hair":"brown","skin":0,"iris":"hazel","shade":0,"freckles":false,"beard":"full","teeth":false,"face":5,"angular":true}},{"id":"studio-15","name":"Duy","art":{"head":"none","apron":true,"pencil":false,"pocketTool":"brush","paint":false,"glasses":"square","paintColor":"none","style":"part","coat":"yellow","hair":"copper","skin":2,"iris":"blue","shade":1,"freckles":false,"beard":"none","teeth":false,"face":12,"angular":true}},{"id":"studio-16","name":"My","art":{"head":"none","apron":true,"pencil":true,"pocketTool":"ruler","paint":true,"glasses":"round","paintColor":"pink","style":"waves","coat":"ink","hair":"ink","skin":4,"iris":"hazel","shade":3,"freckles":false,"beard":"none","teeth":false,"face":9,"angular":false}},{"id":"studio-17","name":"Kiên","art":{"head":"band","apron":true,"pencil":true,"pocketTool":"none","paint":false,"glasses":"none","paintColor":"none","style":"crop","coat":"peach","hair":"copper","skin":5,"iris":"blue","shade":1,"freckles":true,"beard":"none","teeth":true,"face":2,"angular":true}},{"id":"studio-18","name":"Yến","art":{"head":"beret","apron":false,"pencil":false,"pocketTool":"none","paint":true,"glasses":"round","paintColor":"pink","style":"part","coat":"green","hair":"silver","skin":0,"iris":"hazel","shade":3,"freckles":false,"beard":"none","teeth":false,"face":3,"angular":false}},{"id":"studio-19","name":"Đạt","art":{"head":"none","apron":true,"pencil":true,"pocketTool":"brush","paint":false,"glasses":"none","paintColor":"none","style":"crop","coat":"ink","hair":"copper","skin":2,"iris":"jade","shade":3,"freckles":false,"beard":"full","teeth":false,"face":16,"angular":true}},{"id":"studio-20","name":"Ánh","art":{"head":"band","apron":true,"pencil":false,"pocketTool":"none","paint":false,"glasses":"square","paintColor":"none","style":"crop","coat":"ink","hair":"copper","skin":0,"iris":"hazel","shade":0,"freckles":false,"beard":"none","teeth":true,"face":21,"angular":false}},{"id":"studio-21","name":"Đan","art":{"head":"beret","apron":true,"pencil":false,"pocketTool":"ruler","paint":false,"glasses":"round","paintColor":"none","style":"bob","coat":"green","hair":"ink","skin":2,"iris":"hazel","shade":3,"freckles":true,"beard":"none","teeth":true,"face":13,"angular":false}},{"id":"studio-22","name":"Đức","art":{"head":"band","apron":false,"pencil":true,"pocketTool":"none","paint":true,"glasses":"none","paintColor":"pink","style":"part","coat":"green","hair":"brown","skin":3,"iris":"jade","shade":2,"freckles":false,"beard":"moustache","teeth":false,"face":15,"angular":true}},{"id":"studio-23","name":"Trí","art":{"head":"beret","apron":false,"pencil":true,"pocketTool":"brush","paint":false,"glasses":"round","paintColor":"none","style":"part","coat":"green","hair":"silver","skin":5,"iris":"umber","shade":1,"freckles":false,"beard":"moustache","teeth":true,"face":23,"angular":true}},{"id":"studio-24","name":"Xuân","art":{"head":"none","apron":true,"pencil":false,"pocketTool":"none","paint":true,"glasses":"none","paintColor":"blue","style":"crop","coat":"ink","hair":"silver","skin":5,"iris":"blue","shade":2,"freckles":true,"beard":"none","teeth":true,"face":22,"angular":false}}]}];
+// Original illustration plates. The same viewBox is used for print, HUD and zoom.
+// Each image lives in its own SVG document so definition IDs remain private.
+function drawPortrait(theme,card) {
+  const a=card.art, seed=a.face, night=theme==='night', trail=theme==='trail';
+  const n=Number(card.id.slice(-2)), studio=!night&&!trail;
+  const {style,hair,head,glasses}=a;
+  const mark=night?a.badge:trail?a.patch:a.pocketTool;
+  const ink='#241829', gold='url(#gold)', H='url(#hair)', F='url(#flesh)', cloth='url(#coat)';
+  const tones=[
+   ['#ffe3c8','#fac299','#d78661','#964635','#ffb192'],
+   ['#ffd4a5','#eb9d6a','#bd6242','#743130','#e68766'],
+   ['#fbb780','#ce784e','#9e4734','#57242c','#d57351'],
+   ['#f3a474','#ad5939','#733129','#421a27','#be5c47'],
+   ['#ffe8c9','#f6b18a','#c26b51','#793638','#ff906d'],
+   ['#ffce95','#de9361','#aa5332','#642633','#ec855e']
+  ][a.skin];
+  const [hi,base,shade,deep,blush]=tones;
+  const [light,mid,dark,hDeep]={
+   ink:['#8086a4','#434560','#222139','#151326'],
+   brown:['#ac7660','#784033','#482436','#261627'],
+   copper:['#ffc471','#e97432','#a83624','#63202a'],
+   silver:['#fffbe4','#e3e6e4','#9998ad','#535775']
+  }[hair];
+  const [c1,c2,c3]={
+    red:['#ff826f','#ba2e48','#541d39'],teal:['#52c5c7','#146a78','#102b45'],plum:['#ac89ca','#694583','#321f49'],
+    cream:['#fff4db','#e5c497','#925a46'],clay:['#ec9450','#b55229','#61312d'],olive:['#a9b661','#607041','#2d4033'],
+    tan:['#f9d69a','#c7945a','#805133'],blue:['#7abccc','#3d7597','#233e62'],yellow:['#ffdb70','#e8a22a','#b35d22'],
+    ink:['#73859d','#3d4a68','#23233d'],peach:['#ffb19c','#ed785d','#9e4050'],green:['#80ccae','#419684','#205260']
+  }[a.coat];
+  const iris={umber:'#80462a',jade:'#367970',hazel:'#9d722a',blue:'#47799a'}[a.iris];
+  let html='',defs='';
+  const attr=(fill,stroke,w,o)=>`fill="${fill}" stroke="${stroke}" stroke-width="${w}" opacity="${o}"`;
+  function p(d,f='none',s='none',w=1,o=1){html+=`<path d="${d}" ${attr(f,s,w,o)}/>`}
+  function line(d,s,w=1,o=1){p(d,'none',s,w,o)}
+  function e(x,y,rx,ry,f,s='none',w=1,o=1){html+=`<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" ${attr(f,s,w,o)}/>`}
+  function box(x,y,width,height,r,fill,s='none',w=1,o=1){html+=`<rect x="${x}" y="${y}" width="${width}" height="${height}" rx="${r}" ${attr(fill,s,w,o)}/>`}
+  function g(t,fn,o=1){html+=`<g transform="${t}" opacity="${o}">`;fn();html+='</g>'}
+  function pair(fn){fn(-1);g('translate(400 0) scale(-1 1)',()=>fn(1))}
+  function grad(id,colors,radial=false,xy=''){
+    let type=radial?'radialGradient':'linearGradient';
+    defs+=`<${type} id="${id}" ${xy}>`+colors.map((c,k)=>`<stop offset="${k/(colors.length-1)}" stop-color="${c.split('/')[0]}" stop-opacity="${c.split('/')[1]||1}"/>`).join('')+`</${type}>`;
+  }
+  const diag='x1="0" x2=".8" y1="0" y2="1"',down='x1="0" y1="0" x2="0" y2="1"';
+  grad('flesh',[hi,base,shade,deep],true,'cx=".39" cy=".39" r=".71"');
+  grad('flush',[blush,blush+'/0'],true);
+  grad('light',[hi+'/.84',hi+'/0'],true);
+  grad('shadow',[deep+'/.64',deep+'/0'],true);
+  grad('coat',[c1,c2,c3],false,diag);
+  grad('hair',[light,mid,dark,hDeep],true,'cx=".32" cy=".18" r=".84"');
+  grad('gold',['#9e5526','#ffe99a','#f1af48','#fff6b3','#b46625'],false,diag);
+  grad('metal',['#effffb','#9cabc1','#e8f6fd','#617088'],false,diag);
+  grad('glass',['#f7fffe/.4','#7cd8ec/.04','#80e8fb/.19'],false,diag);
+  grad('flare',['#ffdf83','#ffd787/0'],true);
+  grad('shirt',['#fff4d8','#d5b088','#945545'],false,diag);
+  grad('denim',['#3e7187','#25475e','#182943'],false,diag);
+  grad('red',['#ff8261','#dc3732','#7c1f30'],false,diag);
+  grad('silk',['#7af4ed','#327788','#193849'],false,diag);
+  grad('lip',[deep,blush,shade],false,down);
+  const bgs=night?[
+    ['#25244e','#84519a','#ea7772'],['#0e3551','#237f9a','#5dd2bc'],['#222753','#4259a5','#d493bd'],['#3a2046','#a04b74','#ffa04e']
+  ]:trail?[
+    ['#2b7581','#b8e4cd','#efd198'],['#889988','#fff2b0','#c07647'],['#443e66','#dc806b','#fbc55f'],['#2d627b','#88d2e3','#e7efcc']
+  ]:[
+    ['#ac6767','#e7a783','#f9deae'],['#57938c','#9ac9ac','#f5deaa'],['#966397','#c997ad','#fcd6b1'],['#ba8949','#efc46f','#ffead0']
+  ];
+  const bg=bgs[a.shade],rim=night?'#92f7fa':trail?'#fff3ae':'#fff1c0';
+  grad('bg',bg,false,down);
+  box(0,0,400,450,0,'url(#bg)');
+  if(night){
+    e(308,115,113,113,'url(#flare)','none',0,.4);
+    for(let i=0;i<10;i++){
+      const x=i*46-24,y=90+((i*37+seed*27)%165);
+      box(x,y,44,400,2,'#142043','none',0,.49);
+      for(let j=0;j<10;j++) for(let k=0;k<2;k++)
+        if((i*j+k+seed+j)%3)box(x+6+k*20,y+10+j*19,10,6,1,(k+i+j)%2?'#ffcf87':'#80edf9','none',1,.52);
+    }
+    for(const x of [18,368]){
+      box(x,95,11,121,5,x===18?'#68faff':'#ff87b8','none',0,.74);
+      box(x+4,97,3,116,2,'#ffefd6','none',0,.8);
+    }
+    for(let i=0;i<20;i++){
+      const x=(i*43+n*11)%410,y=34+(i*87+n*13)%326,r=3+(17*i)%13;
+      e(x,y,r,r,[rim,'#ffd79f','#ff81ab'][i%3],'none',0,.24);
+    }
+  }else if(trail){
+    e(315,78,44,44,'#ffefaf','none',1,.8);
+    p('M0 254L68 110L154 234L222 189L337 109L400 215V450H0Z','#53687a','none',0,.76);
+    p('M34 182L68 110L105 163L83 156L75 177L61 150Z M276 151L337 109L375 173L334 144L328 157L315 139Z','#fff5d9');
+    p('M0 155L120 288L246 298L401 189V450H0Z','#234749','none',0,.8);
+    for(let i=0;i<17;i++){
+      const x=i*27-12,y=201+(67*i+n*13)%112;
+      p(`M${x} ${y}l-18 61h9l-17 43h13l-22 60h70l-22-60h13l-17-43h9Z`,'#163737','none',1,.66);
+    }
+  }else{
+    p('M0 105L277 0H400L0 244Z','#fff1cc','none',0,.32);
+    p('M235 0H400V358L328 269Z',bg[0],'none',0,.31);
+    for(let i=0;i<6;i++)line(`M${328+i*16} 60l-92 322`,'#fce3bc',1.6,.5);
+    e(66,137,59,59,'none','#fceccb',3,.55);
+    p('M0 237L156 260L128 450H0Z','#332942','none',1,.35);
+    p('M0 255L144 277L140 298L0 280Z','#fff0c6','none',1,.41);
+  }
+  // Hair masses behind the ears. The silhouette stays visible in the small print.
+  const long=style==='waves'||style==='bob',masc=a.angular;
+  if(long){
+    p(style==='bob'?'M72 321Q89 281 82 182Q78 66 195 57Q318 46 320 181Q314 309 335 319Q210 383 72 321Z':
+      'M80 349C2 284 110 261 71 189C64 91 110 45 197 52C289 41 348 114 328 195C305 270 386 272 333 353Q208 406 80 349Z',H,hDeep,3);
+    pair(()=>{for(let i=0;i<8;i++)line(`M${90+i*5} 166Q${108+i*4} 245 ${73+i*7} 315`,light,1+i%2,.25)});
+  }
+  // Outer coat and inner shirt, under the neck and jaw.
+  const shoulder='M-13 459Q1 370 63 354L142 321L258 321L337 354Q399 372 413 459Z';
+  p(shoulder,cloth,ink,3);
+  pair(()=>{
+    p('M9 445L35 399L49 379L21 450H5M49 450L81 403L64 450Z',c3,'none',0,.55);
+    line('M28 389Q60 349 135 334',c1,4);
+    line('M24 402Q46 369 80 366',c3,2);
+    line('M29 402Q47 372 80 370',c1,1.4);
+  });
+  p('M139 323Q190 297 261 324L245 450H152Z',night?'url(#denim)':'url(#shirt)',ink,2);
+  p('M155 256L245 256L249 313Q250 330 268 337Q205 418 132 337Q151 335 153 315Z','url(#flesh)',deep,2);
+  p('M152 263H246L247 322L173 355L151 333Z',deep,'none',1,.58);
+  line('M169 329Q179 352 201 365Q222 354 238 329',shade,3,.7);
+  pair(()=>{
+    p('M149 302L102 330L124 374L109 385L174 455H192L155 337Z',cloth,c3,2);
+    line('M149 311L113 332L164 423',c1,3.5);
+    line('M112 345L142 399M124 385L169 439',c1,1.5);
+    line('M156 347L189 450',night?'#eeb570':c3,4);
+    for(let j=0;j<17;j++)line(`M${153+2*j} ${351+6*j}l6 -2`,night?'#fcdaa1':c1,1.4);
+  });
+// Hairline and ears are drawn separately so frames never erase an accessory.
+  e(200,168,112,121,H,hDeep,3);
+  pair(()=>{
+    p('M110 185C72 159 68 210 89 238Q98 254 117 243Z',F,deep,2);
+    p('M100 198C76 171 82 227 96 228Q95 210 104 219Z',deep,'none',0,.55);
+    line('M85 207Q81 188 94 192',hi,3);
+  });
+  const jaw=masc?16+(seed%4)*3:(seed%4)*4-4;
+  const chin=(masc?311:298)+(seed%3)*6, brow=seed%5, faceW=(masc?.976:.937)+.02*(seed%6);
+  const facepath=`M200 76Q310 71 300 185L293 232Q${288+jaw*.3} 260 ${245+jaw} 287Q224 ${chin+3} 200 ${chin}Q176 ${chin+3} ${155-jaw} 287Q${112-jaw*.3} 260 107 232L100 185Q90 71 200 76Z`;
+  g(`translate(200 0) scale(${faceW} 1) translate(-200 0)`,()=>{
+    p(facepath,F,deep,2.6);
+    defs+=`<clipPath id="jaw"><path d="${facepath}"/></clipPath>`;
+    html+='<g clip-path="url(#jaw)">';
+    p('M242 87Q291 119 267 174Q284 208 265 239L240 254L237 280L196 310L296 312L330 73Z',deep,'none',1,.19);
+    p('M99 111Q163 165 255 123Q222 137 111 207L93 157Z',deep,'none',1,.15);
+    p('M136 261Q150 290 202 300L199 332L97 288Z',deep,'none',0,.19);
+    e(175,145,74,55,'url(#light)');
+    e(200,284,27,17,'url(#light)');
+    pair(()=>{
+      e(143,225,40,30,'url(#flush)','none',0,.95);
+      e(148,216,21,11,'url(#light)','none',0,.64);
+      e(157,187,51,33,'url(#shadow)','none',0,.67);
+      line('M105 199L113 236Q117 254 132 266',rim,4,.55);
+      p('M105 146L130 179L114 196L102 194Z',deep,'none',0,.23);
+      if(a.freckles)for(const [x,y,r] of [[129,224,3],[138,218,2],[145,225,2.8],[152,220,2.3],[161,224,3],[169,218,2],[177,223,1.6],[155,232,1.8],[134,232,2.1]])
+        e(x,y,r,r,deep,'none',1,.89);
+      if(hair==='silver'){
+        line('M117 198L129 195M121 204L130 199M172 239Q155 256 158 268',deep,1.5,.5);
+        line('M142 212Q153 217 169 211',deep,1.3,.46);
+      }
+    });
+    // The five eye shapes vary both lid angle and aperture.
+    const wide=masc?.61+seed%3*.096:.8+seed%4*.1;
+    const gap=(seed%3-1)*3;
+    pair(side=>g(`translate(${gap} 0) rotate(${(seed%5-2)*2} 155 192)`,()=>{
+      const shape=`M128 193Q151 ${193-24*wide} 177 194Q152 ${194+20*wide} 128 193Z`;
+      const eyeID=side<0?'eyeL':'eyeR';
+      defs+=`<clipPath id="${eyeID}"><path d="${shape}"/></clipPath>`;
+      p(shape,'#ffebd0',deep,1.5);
+      html+=`<g clip-path="url(#${eyeID})">`;
+      e(154,192,masc?9.4:11.8,masc?10:12.8,iris,ink,2.1);
+      for(let j=0;j<16;j++)g(`rotate(${22.5*j} 154 192)`,()=>line('M154 199V202','#ffe78c',1,.43));
+      e(154,192,6.9,7.6,ink);
+      p('M126 176H187V196Q154 183 125 195Z',ink,'none',0,.32);
+      e(154+side*4.2,187,3.5,3.5,'#fffff4');
+      e(154-side*4.5,196,1.5,1.3,'#fff2db');
+      html+='</g>';
+      p(`M${masc?124:118} ${masc?191:187}Q127 190 135 ${193-7*wide}Q158 ${190-26*wide} 178 194Q153 ${193-24*wide} 129 195Z`,ink);
+      line(`M130 180Q150 ${160+2*brow} 172 181`,deep,1.6,.64);
+      line('M139 203Q154 207 166 203',hi,1.5,.74);
+      if(!masc)line('M132 190L125 184M137 186L132 180',ink,2);
+      const y=(masc?165:157)+brow*2+(side===1?seed%4:0),ht=masc?12:8;
+      p(`M120 ${y+10}Q136 ${y-ht} 151 ${y-ht+3}L179 ${y}Q182 ${y+ht} 172 ${y+ht-3}Q139 ${y-4} 120 ${y+10}Z`,hair==='silver'?hDeep:dark);
+      line(`M124 ${y+5}Q137 ${y-ht-4} 153 ${y-ht+4}L176 ${y-1}`,hDeep,2,.86);
+      for(let j=0;j<5;j++)line(`M${176-j*3} ${y+ht-4-j}l-4 -6`,mid,.9,.8);
+    }));
+    const w=seed%5+(masc?3:0);
+    p(`M201 179Q210 210 ${214+w} 222L222 231L202 240L187 236L198 231Z`,deep,'none',0,.32);
+    p('M199 184L189 222L182 227L196 231L205 225Z',hi,'none',1,.66);
+    line(`M${184-w} 225Q${177-w} 232 189 234L198 238Q201 240 207 236Q${226+w} 234 ${216+w} 225`,deep,1.6,.8);
+    pair(()=>{e(188-w,233,4.7,2.1,deep);line('M184 240L193 243',hi,1.6,.6)});
+    e(199,226,7,3.5,hi,'none',1,.85);
+    if(a.beard==='full'){
+      p(`M97 193L116 220Q118 245 157 256Q199 275 240 256Q278 248 284 220L302 193L310 315H83Z`,H);
+      p('M160 250Q201 233 240 250L225 281Q201 291 176 281Z',shade);
+      for(let j=0;j<26;j++){
+        const y=238+Math.sin(j/25*Math.PI)*50;
+        line(`M${112+j*7} ${y}l${(13-j)*.8} 19`,light,1.4,.36);
+      }
+    }
+    const smile=a.teeth?8:seed%4*4-2;
+    g(`translate(200 0) scale(${.88+seed%5*.055} 1) translate(-200 0)`,()=>{
+      e(200,277,22,5,'url(#shadow)');
+      p(`M167 ${261-smile}Q193 249 200 255Q207 249 233 ${261-smile}Q201 ${288+smile*.5} 167 ${261-smile}Z`,masc?deep:'#aa3940','none',0,.9);
+      p(`M170 ${262-smile}Q201 268 230 ${262-smile}Q201 ${(masc?280:285)+smile*.5} 170 ${262-smile}Z`,masc?shade:'#e46a62');
+      if(a.teeth){
+        p('M166 253Q200 263 234 253Q201 288 166 253Z',deep);
+        p('M173 256Q200 263 227 256L221 264Q200 273 179 264Z','#fffae3');
+      }else line(`M167 ${261-smile}Q184 260 200 261Q220 261 233 ${261-smile}`,deep,2.4);
+      if(!masc)line('M192 271Q202 274 212 270','#ffe1be',2,.62);
+      pair(()=>line(`M163 ${263-smile}l5 -4`,deep,1.8,.77));
+    });
+    if(a.beard!=='none')pair(()=>{
+      p('M200 246C186 235 171 251 156 248Q167 266 199 253Z',dark,hDeep,1.4);
+      line('M194 246L178 251L168 252',light,1.4,.64);
+    });
+    if(studio&&a.paint){
+      const pigment=a.paintColor==='blue'?'#085bce':'#ed1365';
+      p('M111 234L145 226L138 231L151 229L115 242ZM121 246L151 238L144 243L155 241L126 254Z',pigment);
+      line('M114 236L134 231M124 248L145 243','#fff',1,.5);
+    }
+    html+='</g>';
+  });
+// The temples are left clear so the hair colour reads under every hat.
+  pair(()=>{
+    p('M93 195Q78 113 127 92Q117 116 115 164L108 213L98 187Z',H,hDeep,1.4);
+    for(let j=0;j<4;j++)line(`M${94+j*5} 145l4 ${35-j*4}`,light,2,.56);
+  });
+  if(style==='bun'){
+    e(200,72,68,48,hDeep);
+    e(200,52,62,48,H,hDeep,3);
+    for(let j=0;j<6;j++)line(`M${148+5*j} 66C${127+13*j} 6 ${237-9*j} 2 ${257-9*j} 47`,light,2.5,.65);
+    line('M162 82Q202 63 242 82',gold,8);
+    p('M89 177Q64 94 155 77Q201 65 251 79Q324 95 309 175Q277 103 204 129Q139 101 89 177Z',H,hDeep,2);
+    pair(()=>{for(let k=0;k<6;k++)line(`M${96+15*k} ${154-8*k}Q${101+13*k} 103 ${168+6*k} 79`,light,2,.46)});
+  }else if(style==='curls'){
+    for(let j=0;j<11;j++){
+      const x=200+105*Math.cos(piFor(j)), y=161-88*Math.sin(piFor(j));
+      g(`translate(${x} ${y}) rotate(${j*42})`,()=>{
+        e(0,0,31+j%3*4,33,H);
+        line('M-24 5Q-30 -22 -1 -25Q18 -25 21 -9',light,3,.61);
+        line('M-14 14Q-3 23 11 5Q14 -3 4 -8',mid,3);
+      });
+    }
+    function piFor(i){return i*Math.PI/10}
+  }else if(style==='bob'){
+    p('M86 187Q63 41 195 47Q334 43 314 179L287 145L261 149L249 117L251 150L180 145L175 125L168 146L108 150L104 198Z',H,hDeep,2);
+    for(let j=0;j<17;j++){
+      const x=108+11*j;
+      line(`M${182+j*2} 55Q${x} 68 ${x} 142`,j%3?light:mid,j%3?1.5:4,.54);
+    }
+  }else if(style==='crop'){
+    p('M91 175Q74 161 86 115L71 119L96 88L79 86L132 60L119 54L176 48L171 34L217 47L241 36L237 53Q314 64 312 171L280 127L243 112L258 130L208 110L215 132L169 116L130 134L136 118Z',H,hDeep,2);
+    for(let j=0;j<12;j++)line(`M${102+j*13} ${112-j%3*10}l${35-5*j} -34`,light,3,.4);
+  }else{
+    const wave=style==='waves';
+    p(wave?'M82 185C33 174 92 129 66 103Q98 28 215 50Q260 44 270 75Q336 74 311 183L279 152Q273 112 247 108Q165 170 114 129Q84 159 106 202Z':
+      'M89 178Q67 88 151 55Q230 28 251 71Q297 48 315 170Q288 157 252 105Q210 155 110 140L104 188Z',H,hDeep,2);
+    for(let j=0;j<10;j++)
+      line(`M${247-3*j} ${100-4*j}Q${164-j*5} ${174-j*12} ${97+j*6} ${110-j*6}`,j%3?light:dark,j%3?1.6:3.9,.54);
+    for(let j=0;j<5;j++)line(`M${253+4*j} ${90-j*3}Q${283+5*j} 100 ${300+3*j} ${149-j*6}`,light,2,.58);
+    if(wave)line('M241 104Q191 157 152 141Q98 115 104 174Q100 204 84 212',mid,5);
+  }
+  if(glasses!=='none'){
+    const round=glasses==='round';
+    line('M89 179L122 188M278 188L311 179',ink,7);
+    line('M176 191Q200 177 224 191',ink,6.5);
+    line('M186 186Q200 179 214 186',gold,1.8);
+    pair(()=>{
+      if(round)e(152,192,33,33,'url(#glass)',ink,6.3);
+      else box(114,168,73,47,9,'url(#glass)',ink,6.3);
+      line(round?'M125 184Q130 167 146 165':'M120 186V176Q120 174 130 174H147','#fff',3,.72);
+      line(round?'M138 220Q159 230 177 211':'M126 214H177',gold,1.8);
+      e(116,184,3.4,3.4,gold);
+    });
+  }
+  if(head==='beanie'){
+    p('M72 136Q66 20 192 16Q319 12 327 133Z',cloth,ink,3);
+    for(let j=-7;j<=7;j++)line(`M${200+j*17} 107Q${200+j*16} 51 ${200+j*8} 33`,c3,2,.73);
+    p('M73 101Q210 61 326 100Q333 104 333 146Q210 110 68 147Q63 110 73 101Z',cloth,ink,3);
+    for(let j=-10;j<=10;j++){
+      const y=87+j*j*.19;
+      line(`M${200+j*12} ${y}l${j*.44} 33`,c1,2.6,.65);
+    }
+    box(180,88,40,29,4,'#efcf90',c3,2);
+    line('M192 102L200 111L208 96',c3,4);
+  }
+  if(head==='cap'){
+    p('M76 145Q72 26 197 24Q312 26 320 141Z',cloth,ink,3);
+    line('M82 133Q123 113 193 113L296 127M204 29Q263 40 263 119M197 25Q141 44 132 118',c1,2);
+    e(199,25,13,6,c1,c3,2);
+    p('M179 65L198 90L220 57L209 55L198 74L190 62Z','#ffedc9');
+    p('M77 142Q170 74 317 127Q345 130 360 149Q350 173 239 143Q163 127 77 150Z',c3,ink,3);
+    p('M77 138Q185 69 317 122L359 146Q270 126 164 131Z',cloth,c3,2);
+    line('M96 134Q208 84 339 138',c1,3);
+  }
+  if(head==='safari'||head==='helmet'){
+    if(head==='safari'){
+      p('M90 124L117 45Q123 34 157 42L202 49L259 38Q299 34 307 127Z','url(#shirt)',ink,3);
+      p('M95 81Q216 114 299 82L311 127H84Z','#714535',ink,2);
+      p('M17 124Q51 104 104 109Q215 128 294 106Q389 99 384 137Q373 169 310 160Q220 114 88 161Q31 169 17 124Z','#a97448',ink,3);
+      p('M17 124Q51 101 111 106Q215 126 294 104Q372 91 384 129Q230 122 156 135Q35 157 17 124Z','url(#shirt)',ink,2);
+      line('M24 124Q46 145 153 130Q230 116 373 125','#fff2bc',3);
+    }else{
+      p('M78 150Q68 24 200 22Q330 24 322 150Q186 101 78 150Z',gold,ink,3);
+      p('M87 121Q200 89 310 121L327 147Q202 122 73 147Z','#ffc43f',ink,3);
+      line('M82 140Q193 115 314 139','#fff0a8',4);
+      pair(()=>{
+        line('M153 47L145 76M126 60L120 77',ink,10);
+        line('M181 33L177 87','#fff2ae',6);
+      });
+    }
+    if(a.lamp){
+      line('M96 100Q221 78 303 100',ink,21);
+      box(162,65,76,57,12,ink);
+      e(200,94,31,31,'url(#metal)',ink,4);
+      e(200,94,23,23,'#ffeea4',ink,4);
+      e(196,90,15,15,'#fffef0');
+    }
+  }
+  if(head==='beret'){
+    p('M65 135Q20 99 82 62Q150 14 256 36Q347 58 323 115L289 132Z','url(#red)',ink,3);
+    line('M200 39L193 19',ink,12);
+    p('M73 123Q148 91 311 106L302 135Q151 117 83 152Z','#822038',ink,2);
+    line('M93 78Q188 21 270 51M68 104Q109 97 136 81','#ffb080',4,.71);
+  }
+  if(head==='band'){
+    p('M83 110Q189 74 315 108L317 149Q212 113 81 149Z','url(#silk)',ink,3);
+    line('M90 130Q191 95 310 127',rim,4);
+    p('M124 112Q46 109 42 47Q109 48 132 94Q109 12 180 18Q190 66 138 112Z','url(#silk)',ink,3);
+    line('M59 61L121 104L159 38',rim,3);
+    e(128,105,17,18,'url(#silk)',ink,3);
+  }
+if(night){
+    if(a.earrings)pair(()=>{
+      e(89,244,6,6,gold,deep,1.5);
+      if(a.earringShape==='hoop'){
+        e(85,265,16,19,'none',ink,8);
+        e(85,265,16,19,'none',gold,5.5);
+      }else{
+        line('M89 248V256',gold,4);
+        p('M89 248L95 262L109 268L95 273L89 292L83 273L69 268L83 262Z',gold,ink,1.8);
+        line('M89 255V282','#fff7c5',1.6);
+      }
+    });
+    if(a.shoulderStripes)pair(()=>{
+      p('M25 389L47 367L68 359L47 389L26 420L6 427Z','#fff0c9',c3,1);
+      p('M89 352L101 346L53 432L41 430Z','#fff0c9',c3,1);
+    });
+    if(a.headphones){
+      line('M128 347C134 445 266 445 272 347',ink,23);
+      line('M127 347C137 433 263 433 273 347','url(#metal)',7);
+      pair(()=>g('rotate(-19 133 370)',()=>{
+        box(108,319,56,88,21,ink,hDeep,3);
+        box(129,324,30,78,14,'url(#metal)',ink,3);
+        box(111,323,26,81,12,'url(#denim)',ink,3);
+        e(118,364,20,33,'url(#metal)',ink,4);
+        e(118,364,15,26,'url(#denim)',ink,2);
+        line('M114 348L114 377M120 354V372',rim,3);
+      }));
+    }
+  }
+  if(trail){
+    if(a.backpack)pair(()=>{
+      p('M27 365L66 348L84 450H34Z','#614431',ink,3);
+      line('M36 365L44 453M60 360L73 451','#dca466',3);
+      box(24,380,50,34,6,'url(#metal)',ink,3);
+      box(31,387,36,20,3,'#373137');
+      line('M32 396L66 396','#ce9759',4);
+    });
+    if(a.scarf){
+      p('M128 308Q186 341 271 304L279 350L199 429L122 350Z','url(#red)','#78232a',3);
+      p('M128 308Q206 351 271 304L279 331Q218 394 121 342Z','url(#red)','#8e2b28',2);
+      line('M134 328Q156 354 209 356M247 359L191 391','#ffb074',3);
+      if(a.scarfPattern==='spotted')for(const [x,y] of [[144,338],[170,345],[196,347],[223,339],[247,330],[162,368],[190,372],[218,370],[240,357],[202,397]])
+        e(x,y,5.3,5.3,'#fff8da');
+    }
+    if(a.compass)g('translate(293 405)',()=>{
+      e(0,-35,9,8,'none',ink,4);
+      e(0,0,34,34,gold,ink,3);e(0,0,27,27,'#fff1bc',ink,2);
+      for(let j=0;j<12;j++)g(`rotate(${j*30})`,()=>line('M0 -22V-25',ink,2.4));
+      p('M-7 -4L13 -23L7 4L-13 23Z',ink);
+      p('M-7 -4L13 -23L7 4Z','#db3032');
+      e(0,0,4,4,gold);
+    });
+  }
+  if(!studio&&mark!=='none'){
+    g(trail?'translate(107 407)':'translate(86 408)',()=>{
+      e(0,0,32,32,gold,ink,3);
+      e(0,0,27,27,trail?'#195465':'#252039',ink,1);
+      if(mark==='note'){
+        line('M-9 9V-12L13 -17V5','#fff1af',5);
+        line('M-9 -6L13 -11','#fff1af',3);
+        e(-14,10,7.5,6,'#fff1af');e(8,6,7.5,6,'#fff1af');
+      }
+      if(mark==='bolt')p('M1 -21H16L3 -4H16L-9 23L-4 5H-16Z','#ffe04b');
+      if(mark==='mountain'){
+        p('M-23 11L-8 -17L0 -1L8 -13L23 11Z','#b1c8cf');
+        p('M-16 -2L-8 -17L-2 -6L-8 -9L-9 -4L-12 -7Z M2 -4L8 -13L16 0L10 -3L7 -1Z','#fffbee');
+        line('M-16 15H15','#fcdda1',2);
+      }
+      if(mark==='tent'){
+        p('M-22 13L-2 -17L22 13Z','#ff982e','#ffdf80',2);
+        p('M-10 13L-2 -7L6 13Z',ink);
+        line('M-8 -22L1 -12L7 -21','#ffcf9e',2);
+      }
+    });
+  }
+  if(studio){
+    if(a.pencil)g('rotate(18 316 177)',()=>{
+      box(309,74,16,148,1,'#ffb832',ink,2);
+      box(308,73,18,23,4,'#ff8293',ink,2.4);
+      box(307,93,20,15,1,'url(#metal)',ink,2);
+      line('M313 111V212','#fff095',3.5);
+      p('M309 222L317 242L325 222Z','#f4c487',ink,1.6);
+      p('M313 233L317 242L321 233Z',ink);
+    });
+    if(a.apron){
+      pair(()=>{
+        p('M112 321L133 306L161 391H131Z','url(#denim)',ink,2);
+        line('M120 322L143 389','#f4c796',2);
+      });
+      p('M107 362Q200 387 293 362L322 450H78Z','url(#denim)',ink,3);
+      line('M112 370Q200 396 288 370','#edc790',2);
+      pair(()=>e(138,384,8,8,gold,ink,2));
+      line('M154 443L158 416H242L247 443','#bbab84',2.3);
+    }
+    if(mark==='brush')g('rotate(-12 75 408)',()=>{
+      box(69,374,13,65,3,'#c77936',ink,2);
+      p('M62 380Q51 367 73 341Q98 364 88 380Z','#90462e',ink,2.6);
+      p('M58 367Q58 358 73 341Q90 354 91 368L82 363L77 370L69 364Z','#13dae3',ink,1.5);
+      box(61,375,27,22,3,'url(#metal)',ink,2);
+      line('M62 383H88M62 389H88',ink,1.3);
+    });
+    if(mark==='ruler')g('rotate(12 75 409)',()=>{
+      box(57,348,35,80,2,'#ffce6c',ink,2.3);
+      for(let j=0;j<9;j++)line(`M59 ${354+j*6}h${j%3?9:18}`,ink,2);
+    });
+    p('M32 402L111 407L103 450H24Z',cloth,c3,3);
+    line('M36 410L107 415',hi,2.1);
+    e(42,420,3,3,gold);e(100,423,3,3,gold);
+  }
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 450" width="800" height="900" stroke-linejoin="round" stroke-linecap="round"><defs>${defs}</defs>${html}</svg>`;
+}
+
+const colors=[['#142c2a','#25534c'],['#242d24','#43583a'],['#34232e','#60364b']];
+const picks=['Hoa','Bắc','Thiện'];
+const crops={eyes:[200,189,206],temple:[129,141,144],cheeks:[198,218,218],mouth:[200,263,165],neck:[200,355,218],ear:[89,244,127],head:[200,94,322],badge:[93,390,148],shoulder:[338,382,140],instrument:[294,402,132],pencil:[332,149,158],paint:[132,239,108],jacket:[174,391,316]};
+const answer=(card,question)=>question.values.includes(card.art[question.key]);
+function actual(card,current){
+  const a=card.art,key=current.key;
+  const text={
+    glasses:{round:'Gọng tròn khép kín, có cầu nối trên sống mũi.',square:'Gọng chữ nhật có góc bo nhẹ và hai cạnh dài thẳng.',none:'Không đeo kính.'},
+    hair:{copper:'Tóc màu cam đồng.',silver:'Tóc bạc sáng.',ink:'Tóc đen ánh xanh.',brown:'Tóc màu nâu.'},
+    beard:{full:'Có cả ria mép và râu phủ cằm.',moustache:'Chỉ có ria mép phía trên môi, cằm không có râu.',none:'Không có ria mép hay râu cằm.'},
+    head:{none:'Không đội mũ hoặc đeo băng đô.',cap:'Đội mũ lưỡi trai, vành cứng nhô ra phía trước.',beanie:'Đội mũ len có vành gập dệt gân.',safari:'Đội mũ vải màu cát, vành rộng che hai bên.',helmet:'Đội mũ bảo hộ vàng có khe thông gió.',band:'Có băng đô buộc nơ, không đội mũ nồi.',beret:'Đội mũ nồi đỏ có núm nhỏ trên đỉnh.'},
+    badge:{none:'Không có huy hiệu tròn trên áo.',bolt:'Huy hiệu có tia chớp vàng.',note:'Huy hiệu có hai nốt nhạc nối nhau.'},
+    patch:{none:'Không có phù hiệu vải bên trái ảnh.',mountain:'Phù hiệu thêu hai đỉnh núi phủ tuyết.',tent:'Phù hiệu thêu lều cam có cửa tối màu.'},
+    scarfPattern:{none:'Không quấn khăn cổ.',plain:'Khăn cổ đỏ trơn, chỉ có nếp gấp.',spotted:'Khăn cổ đỏ có nhiều chấm bi trắng.'},
+    earringShape:{none:'Không có khuyên dưới dái tai.',star:'Khuyên tai vàng hình sao bốn cánh.',hoop:'Khuyên vàng dạng vòng tròn rỗng giữa.'},
+    paintColor:{none:'Trên má không có vệt sơn.',pink:'Hai vệt sơn màu hồng ở má bên trái ảnh.',blue:'Hai vệt sơn màu xanh lam ở má bên trái ảnh.'},
+    pocketTool:{none:'Túi ngực trống. Bút chì sau tai không tính.',brush:'Có cọ vẽ đầu xanh, có đai kim loại.',ruler:'Có thước gỗ với vạch chia màu đen.'}
+  };
+  const coat={teal:'xanh cổ vịt',red:'đỏ',cream:'kem',plum:'tím',olive:'xanh rêu',clay:'cam đất',tan:'nâu cát',blue:'xanh lam',yellow:'vàng',ink:'xanh mực',green:'xanh lục',peach:'hồng đào'};
+  const no={
+    headphones:'Không có hai đệm tai lớn choàng quanh cổ.',earrings:'Không đeo khuyên tai.',
+    shoulderStripes:'Vai áo không có hai vạch sáng song song.',style:'Không có búi tóc cao trên đỉnh đầu.',
+    backpack:'Không có hai quai ba lô kèm khóa chữ nhật.',scarf:'Không quấn khăn đỏ.',
+    lamp:a.head==='none'?'Không đội mũ nên cũng không có đèn trên mũ.':'Mũ không gắn đèn tròn.',
+    compass:'Không có la bàn ở phía phải ảnh. Phù hiệu bên trái không tính.',
+    apron:'Không có yếm và hai dây tạp dề.',pencil:'Không có bút chì cài sau tai bên phải ảnh.',
+    paint:'Không có hai vệt sơn trên má.',teeth:'Hai môi khép, không lộ răng.',
+    freckles:'Không có cụm chấm nâu ở hai má.'
+  };
+  if(key==='coat')return 'Áo màu '+coat[a.coat]+'.';
+  return text[key]?.[a[key]]||no[key];
+}
+const url=svg=>'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg);
+const valid=(x,max)=>Number.isInteger(x)&&x>=0&&x<max;
+let di=0,ci=22,qi=0,match=0,zoom=false,tiles=[],sources=[];
+const deck=()=>decks[di],item=()=>deck().cards[ci],question=()=>deck().questions[qi];
+function save(){
+  if(window.openai?.setWidgetState)window.openai.setWidgetState({modelContent:null,privateContent:{di,ci,qi,match,zoom}}).catch(()=>{});
+}
+function make(parent,label,run){
+  const b=document.createElement('button');
+  b.type='button';b.textContent=label;b.addEventListener('click',run);parent.append(b);
+  return b;
+}
+const tabs=decks.map((d,i)=>make(q('.tabs'),d.title,()=>{
+  di=i;ci=deck().cards.findIndex(c=>c.name===picks[i]);qi=0;match=0;zoom=false;rebuild();save();
+}));
+const counts=['Tất cả','Có','Không'].map((label,i)=>{
+  const b=make(q('.counts'),label,()=>{
+    match=i;
+    if(i&&answer(item(),question())!==(i===1))ci=deck().cards.findIndex(c=>answer(c,question())===(i===1));
+    highlight();save();
+  });
+  b.appendChild(document.createElement('b'));
+  return b;
+});
+function highlight(){
+  const current=question(),cards=deck().cards,card=item();
+  const yes=cards.filter(c=>answer(c,current)).length;
+  counts.forEach((b,i)=>{
+    b.setAttribute('aria-pressed',String(i===match));
+    b.lastElementChild.textContent=[24,yes,24-yes][i];
+  });
+  q('.num').textContent=String(qi+1).padStart(2,'0')+' / '+deck().questions.length;
+  q('.prompt').textContent=current.text;
+  q('select').value=String(qi);
+  tiles.forEach((tile,i)=>{
+    const on=answer(cards[i],current);
+    tile.setAttribute('aria-current',String(ci===i));
+    tile.setAttribute('aria-label',cards[i].name+' · '+(on?'Có':'Không'));
+    tile.classList.toggle('dim',match!==0&&(match===1)!==on);
+  });
+  const ok=answer(card,current);
+  q('.plate').textContent=card.name;
+  q('.result').textContent=ok?'✓ Có':'× Không';
+  q('.result').classList.toggle('ok',ok);
+  q('.category').textContent=current.group;
+  q('.cue').textContent=ok?current.cue:actual(card,current);
+  const view=q('.hero img');
+  if(zoom){
+    let [x,y,w]=crops[current.area];
+    const h=w*1.125;
+    const area=[Math.max(0,Math.min(x-w/2,400-w)),Math.max(0,Math.min(y-h/2,450-h)),w,h].join(' ');
+    view.src=url(sources[ci].replace('0 0 400 450',area));
+  }else view.src=tiles[ci].firstChild.src;
+  view.alt=card.name+' · '+(zoom?'Chi tiết ':'')+current.group;
+  const zoomName=zoom?'Xem toàn thẻ':'Soi chi tiết';
+  q('.hero').setAttribute('aria-pressed',String(zoom));
+  q('.hero').setAttribute('aria-label',zoomName);
+  q('.more').textContent=zoomName;
+}
+function rebuild(){
+  const d=deck();
+  root.style.setProperty('--dark',colors[di][0]);root.style.setProperty('--glow',colors[di][1]);
+  tabs.forEach((t,i)=>t.setAttribute('aria-pressed',String(i===di)));
+  q('.tray').replaceChildren();
+  sources=d.cards.map(c=>drawPortrait(d.id,c));
+  tiles=d.cards.map((c,i)=>{
+    const b=make(q('.tray'),'',()=>{ci=i;highlight();save()});
+    b.className='tile';
+    const img=new Image();img.alt='';img.src=url(sources[i]);
+    const name=document.createElement('span');name.textContent=c.name;
+    b.append(img,name);return b;
+  });
+  const sel=q('select');
+  sel.replaceChildren();
+  let group;
+  d.questions.forEach((question,i)=>{
+    if(!group||group.label!==question.group){
+      group=document.createElement('optgroup');group.label=question.group;sel.append(group);
+    }
+    group.appendChild(new Option(String(i+1).padStart(2,'0')+' · '+question.text,i));
+  });
+  highlight();
+}
+function restore(w){
+  const s=w?.privateContent;
+  if(s&&valid(s.di,3)&&valid(s.ci,24)&&valid(s.qi,22)&&valid(s.match,3)){
+    di=s.di;ci=s.ci;qi=s.qi;match=s.match;zoom=s.zoom===true;
+  }
+  rebuild();
+}
+function ask(index){
+  qi=(index+deck().questions.length)%deck().questions.length;
+  match=0;highlight();save();
+}
+q('select').onchange=e=>ask(Number(e.target.value));
+q('.prev').onclick=()=>ask(qi-1);
+q('.next').onclick=()=>ask(qi+1);
+q('.hero').onclick=q('.more').onclick=()=>{zoom=!zoom;highlight();save()};
+const fromLink=decks.findIndex(d=>location.hash==='#'+d.id);
+if(fromLink>=0){di=fromLink;ci=deck().cards.findIndex(c=>c.name===picks[di])}
+restore(window.openai?.widgetState);
+window.addEventListener('openai:set_globals',e=>{if(e.detail?.globals?.widgetState)restore(e.detail.globals.widgetState)});
+if(globalThis.Tweak){
+  const style={gold:'#f5ce8b'};
+  const tweak=new Tweak({container:q('.room'),onChange:()=>root.style.setProperty('--g',style.gold)});
+  tweak.addColorPicker(style,'gold',{label:'Màu đồng'});
+}
+})();
+</script>
+</div>
+
+</body></html>
