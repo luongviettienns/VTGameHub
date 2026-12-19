@@ -56,24 +56,6 @@ function eventCard(k) {
 }
 function card(k, a = 'info') {
   const [title, , mark] = cards[k]
-  const cues = {
-    coal: 'BÙM!',
-    ice: 'Tự động cứu',
-    look: 'Xem 3 lá',
-    skip: 'Bớt 1 lần rút',
-    push: 'Chuyển lượt +1',
-    hook: 'Lấy 1 lá',
-    wind: 'Xáo bài',
-    wall: 'Chặn móc',
-    back: 'Đảo chiều',
-    deep: 'Rút đáy',
-    spark: 'Mở sự kiện',
-    chill: 'Đặt lại về 0',
-    aim: 'Chọn đối thủ',
-    clear: 'Bỏ mọi lần rút',
-    sort: 'Xếp lại 3 lá',
-    swap: 'Đổi đỉnh đáy',
-  }
   return button(
     a + ':' + k,
     '<strong>' +
@@ -81,7 +63,16 @@ function card(k, a = 'info') {
       '</strong>' +
       printArt(k) +
       '<small>' +
-      cues[k] +
+      Ember.cues[k]
+        .map(
+          (line) =>
+            '<span class="' +
+            (line.length > 16 ? 'long' : '') +
+            '">' +
+            line +
+            '</span>',
+        )
+        .join('') +
       '</small>',
     'card ' + mark,
   )
@@ -89,10 +80,38 @@ function card(k, a = 'info') {
 const online = location.protocol.startsWith('http')
 let game,
   v,
+  prevV = null,
+  currentSortOrder = '',
   room,
   busy = false,
   timer,
   epoch = 0
+window.onDeckClick3D = () => {
+  if (v && v.actions?.includes('draw') && !modal.open && !$('.in-flight'))
+    act('draw')
+}
+window.onSortOrderChange = (perm) => {
+  currentSortOrder = perm
+  const btn = document.getElementById('confirm-sort')
+  if ($('.peek-meter')) {
+    $('.peek-meter').innerHTML = meter()
+    syncRisk()
+  }
+  if (btn) btn.dataset.a = 'do:order:' + perm
+  document.querySelectorAll('.peek-anchor').forEach((el, i) => {
+    el.classList.remove('chosen')
+    const k = v.peek[+perm[i]]
+    el.setAttribute('aria-label', cards[k][0])
+    el.innerHTML = printArt(k) + '<b>' + (i + 1) + '</b>'
+  })
+}
+function slotOf(i, me, n) {
+  const r = (i - me + n) % n
+  if (r === 0) return 'self'
+  if (n === 2) return 'across'
+  if (n === 3) return r === 1 ? 'right' : 'left'
+  return ['self', 'right', 'across', 'left'][r]
+}
 function alertText(s) {
   $('[role=alert]').textContent = s
   clearTimeout(timer)
@@ -103,11 +122,111 @@ function show(html) {
   modal.showModal()
   modal.scrollTop = 0
 }
-function home() {
+let pace = 'normal'
+const paceTitles = {
+  fast: 'Nhanh · 1,2 s',
+  normal: 'Chuẩn · 2,5 s',
+  relaxed: 'Chậm · 4 s',
+}
+function paceChoice(value, host) {
+  return (
+    '<div class="pace">Đọc thẻ ' +
+    (host
+      ? '<select id="pace" aria-label="Tốc độ đọc thẻ">' +
+        Object.entries(paceTitles)
+          .map(
+            ([p, label]) =>
+              '<option value="' +
+              p +
+              '" ' +
+              (p === value ? 'selected' : '') +
+              '>' +
+              label +
+              '</option>',
+          )
+          .join('') +
+        '</select>'
+      : paceTitles[value]) +
+    '</div>'
+  )
+}
+function lobby(data) {
+  main.innerHTML =
+    '<section class="hero"><div class="waiting"><label>MÃ PHÒNG</label><h2>' +
+    data.code +
+    '</h2>' +
+    '<div class="players">' +
+    data.names
+      .map(
+        (n, i) =>
+          '<span><img src="cast-' +
+          data.cast[i] +
+          '.png" alt="">' +
+          esc(n) +
+          (i === data.i ? ' · Bạn' : '') + ' · ' + Live.label(data,i) +
+          '</span>',
+      )
+      .join('') +
+    '</div>' +
+    '<label>NHÂN VẬT CỦA BẠN</label>' +
+    VT.picker('', data.cast[data.i]) +
+    paceChoice(data.pace, data.i === 0) +
+    (data.i === 0
+      ? button(
+          'start',
+          'Bắt đầu · ' + data.names.length + '/4',
+          'gold',
+          !Live.canStart(data),
+        )
+      : 'Đang đợi chủ phòng…') +
+    '</div></section>'
+}
+document.addEventListener('change', (e) => {
+  if (e.target.id !== 'pace') return
+  if (room) request('pace', e.target.value)
+  else pace = e.target.value
+})
+document.addEventListener('click', (e) => {
+  const el = e.target.closest('[data-cast]')
+  if (!el) return
+  if (room) return request('character', +el.dataset.cast)
+  VT.select(+el.dataset.cast)
+  el.parentNode.outerHTML = VT.picker('')
+})
+$('#switch-game').onclick = () => VT.switchGame(room, request)
+function watchRoom() {
+  Live.watch('ember', () => room, () => {
+    if (busy) return false
+    request('sync')
+    return true
+  })
+}
+function disconnect() {
+  Live.close()
+  $('#switch-game').hidden = true
   epoch++
-  game = v = room = null
+  busy = false
+  polling = null
+  VT.leaveLobby('/api', room)
+  room = null
+  if (online) sessionStorage.removeItem('vt.room')
+}
+function home() {
+  resetPresentation()
+  clearDrag()
+  cancelTarget()
+  closeMenu()
+  clearTimeout(turnTimer)
+  document.body.classList.remove('playing')
+  document.body.dataset.hand = ''
+  game = v = prevV = room = null
+  currentSortOrder = ''
   modal.close()
   $('#exit').hidden = true
+  document.body.dataset.seats = '4'
+  document.body.dataset.phase = 'home'
+  if (typeof Stage3D !== 'undefined') Stage3D.clearTablePiles()
+  if (typeof EmberFX !== 'undefined') EmberFX.setSeats(4)
   main.innerHTML =
     '<section class="hero"><div class="fan">' +
     card('ice') +
@@ -117,7 +236,23 @@ function home() {
     button('solo', 'Chơi với máy', 'gold') +
     '</div>' +
     button('friends', 'Chơi cùng bạn &nbsp; ↗', 'link') +
+    '<div class="preferences">' +
+    button(
+      'options',
+      'Nhân vật · ' + VT.roster[VT.cast] + ' / ' + paceTitles[pace],
+    ) +
+    '</div>' +
     '</section>'
+  modal.onclose = () => {
+    const opt = $('[data-a="options"]')
+    if (opt)
+      opt.textContent =
+        'Nhân vật · ' + VT.roster[VT.cast] + ' / ' + paceTitles[pace]
+  }
+  $('.hero select')?.addEventListener('change', (e) => {
+    document.body.dataset.seats = e.target.value
+    if (typeof EmberFX !== 'undefined') EmberFX.setSeats(+e.target.value)
+  })
 }
 function friends() {
   if (!online)
@@ -125,288 +260,1563 @@ function friends() {
       '<h2>Chơi cùng bạn</h2><p>Chạy <code>node games/ember/server.cjs</code> từ thư mục VTGameHub và mở <a href="http://127.0.0.1:4173">bàn chơi</a>. Để bạn bè trong cùng mạng tham gia, xem hướng dẫn LAN trong README.</p>',
     )
   show(
-    '<h2>Chơi cùng bạn</h2><input id="name" maxlength="16" placeholder="Biệt danh">' +
+    '<h2>Chơi cùng bạn</h2><input id="name" maxlength="16" value="' +
+      esc(VT.name) +
+      '" placeholder="Biệt danh">' +
       button('create', 'Tạo phòng', 'gold') +
       '<hr><input id="code" maxlength="6" placeholder="Mã phòng">' +
       button('join', 'Vào phòng'),
   )
 }
+// A click may coincide with a background poll. Keep the click only if the
+// poll leaves the player on the same turn and in the same room.
+let polling = null
 async function request(op, action) {
-  if (busy) return
+  if (op === 'sync') {
+    if (busy || $('.in-flight')) return
+    const current = sendRequest(op)
+    polling = current
+    await current
+    if (polling === current) polling = null
+    return
+  }
+  if (polling) {
+    const state = v,
+      id = epoch
+    await polling
+    if (v !== state || id !== epoch) return
+  }
+  if (!busy) return sendRequest(op, action)
+}
+async function sendRequest(op, action) {
   const id = epoch
   busy = true
   try {
-    const data = await fetch('/api', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        op,
-        action,
-        rev: v?.rev,
-        match: room?.match,
-        key: room?.key,
-        code: room?.code || $('#code')?.value.trim().toUpperCase(),
-        name: $('#name')?.value,
-      }),
-    }).then((r) => r.json())
-    if (id !== epoch) return
-    if (data.error) throw Error(data.error)
+    const data = await Live.rpc('/api', {
+      op,
+      action,
+      rev: v?.rev,
+      match: room?.match,
+      ...(op === 'switch' ? action : {}),
+      key: room?.key,
+      code: room?.code || $('#code')?.value.trim().toUpperCase(),
+      name: $('#name')?.value || VT.name,
+      character:
+        op === 'character'
+          ? action
+          : op === 'join' && !VT.chosen
+            ? null
+            : VT.cast,
+      pace: op === 'pace' ? action : pace,
+      ...(['kick','lock','lobby'].includes(op) ? action : {}),
+    })
+    if (id !== epoch) {
+      if (op === 'create' || op === 'join') VT.leaveLobby('/api', data)
+      return
+    }
+    if (data.error) {
+      if (op === 'sync') {
+        disconnect()
+        home()
+      }
+      return alertText(data.error)
+    }
+    if (VT.followRoom(data, 'ember')) return
+    const statusChanged = Live.changed(room,data)
     const changed =
+      ((!data.state || data.state.phase === 'end') && statusChanged) ||
       data.match !== room?.match ||
       data.state?.rev !== v?.rev ||
-      data.names.length !== room?.names.length
+      data.i !== room?.i ||
+      JSON.stringify(data.names) !== JSON.stringify(room?.names) ||
+      data.pace !== room?.pace ||
+      data.cast.join() !== room?.cast?.join()
+    if (room?.match !== data.match) {
+      resetPresentation()
+      Stage3D.clearTablePiles()
+      v = null
+      prevV = null
+    }
     room = data
+    watchRoom()
+    if (changed || statusChanged) Live.tools(data, request)
+    if (op === 'character') VT.select(data.cast[data.i])
+    if (['join', 'create'].includes(op) && $('#name')?.value.trim())
+      VT.rename($('#name').value)
+    if (data.i === 0) pace = data.pace
+    room.clockEnd = performance.now() + data.clockMs
     if (!changed) return
-    sessionStorage.setItem(
-      'ember',
-      JSON.stringify({ code: data.code, key: data.key }),
-    )
     modal.close()
     $('#exit').hidden = false
     if (data.state) {
       v = data.state
       render()
-    } else
-      main.innerHTML =
-        '<section class="hero"><label>MÃ PHÒNG</label><h2>' +
-        data.code +
-        '</h2><p>' +
-        data.names.map(esc).join(' · ') +
-        '</p>' +
-        (data.i === 0
-          ? button(
-              'start',
-              'Bắt đầu · ' + data.names.length + '/4',
-              'gold',
-              data.names.length < 2,
-            )
-          : 'Đang đợi chủ phòng…') +
-        '</section>'
+    } else {
+      document.body.classList.remove('playing')
+      document.body.dataset.phase = 'lobby'
+      closeMenu()
+      lobby(data)
+    }
   } catch (e) {
+    if (id !== epoch) return
     if (op !== 'sync') alertText(e.message)
-    else if (!room?.names) room = null
     else alertText('Đang thử kết nối lại…')
   } finally {
-    busy = false
+    if (id === epoch) busy = false
   }
 }
 function solo(n) {
-  game = Ember.start(['Bạn', 'Linh', 'Minh', 'Long'].slice(0, n))
+  disconnect()
+  modal.close()
+  resetPresentation()
+  if (typeof Stage3D !== 'undefined') Stage3D.clearTablePiles()
+  localBudget = Ember.playMs
+  game = Ember.start([VT.name || 'Bạn', 'Linh', 'Minh', 'Long'].slice(0, n))
+  game.pace = pace
+  game.cast = [VT.cast, ...[1, 2, 3, 4].filter((i) => i !== VT.cast)].slice(
+    0,
+    n,
+  )
+  prevV = null
   v = Ember.view(game, 0)
   render()
 }
+let localBudget = Ember.playMs,
+  localEnd = 0
+function startClock() {
+  if (game) localEnd = performance.now() + Ember.phaseMs(v.phase, localBudget)
+  tickClock()
+}
+function tickClock() {
+  const el = $('.timer')
+  if (!el || !v || $('.in-flight') || v.phase === 'end') return
+  const remaining = (room ? room.clockEnd : localEnd) - performance.now()
+  const secs = Math.max(0, Math.ceil(remaining / 1000))
+  if (el.dataset.sec !== String(secs)) {
+    el.dataset.sec = secs
+    el.querySelector('b').textContent = secs + 's'
+    el.classList.toggle('urgent', secs <= 5)
+  }
+  if (remaining <= 0 && game && v.actor === v.me) {
+    closeMenu()
+    act(Ember.timeoutAction(game))
+  }
+}
+setInterval(tickClock, 100)
 function act(a) {
+  if ($('.in-flight')) return
   modal.close()
   if (room) return request('act', a)
+  if (!game) return
+  const left = localEnd - performance.now()
+  if (left <= 0) a = Ember.timeoutAction(game)
   if (Ember.act(game, 0, a)) {
+    localBudget = Ember.nextBudget(game, v.phase, left, localBudget)
     v = Ember.view(game, 0)
     render()
   }
 }
-function render() {
-  $('#exit').hidden = false
-  const mine = v.actor === v.me,
-    p = v.players[v.actor],
-    name = esc(p.name),
-    can = (a) => v.actions.includes(a)
-  const seats = v.players
-    .map(
-      (x, i) =>
-        '<div class="seat ' +
-        (i === v.actor ? 'hot ' : '') +
-        (x.alive ? '' : 'out') +
-        '"><img src="' +
-        i +
-        '.svg" alt=""><div>' +
-        esc(x.name) +
-        (i === v.me && room ? ' • Bạn' : '') +
-        '<small>' +
-        (x.alive ? x.count + ' lá' : 'Đã loại') +
-        '</small></div></div>',
-    )
-    .join('')
-  let title = mine ? 'Lượt của bạn' : 'Lượt của ' + name
-  let control = button('do:draw', 'Rút bài', 'gold', !can('draw'))
-  if (v.phase === 'end') {
-    title = v.turn === v.me ? 'Bạn thắng!' : name + ' thắng!'
-    control = !room
-      ? button('again', 'Chơi lại', 'gold')
-      : room.i === 0
-        ? button('start', 'Chơi lại', 'gold')
-        : 'Chờ chủ phòng'
-  } else if (v.phase === 'block') {
-    title = mine ? 'Có người định lấy bài của bạn!' : name + ' đang phản ứng'
-    control = mine
-      ? button('do:block', 'Chặn', 'gold', !can('block')) +
-        button('do:allow', 'Cho lấy 1 lá')
-      : ''
-  } else if (v.phase === 'hide') {
-    title = mine ? 'Đặt lại Lá Bom Nổ' : name + ' đang giấu bom'
-    control = mine
-      ? '<select aria-label="Vị trí đặt lại Lá Bom Nổ">' +
-        v.actions
-          .map(
-            (a, i) =>
-              '<option value="' +
-              a +
-              '">' +
-              (i === 0
-                ? 'Trên cùng'
-                : i === v.left
-                  ? 'Dưới đáy'
-                  : 'Vị trí ' + (i + 1)) +
-              '</option>',
-          )
-          .join('') +
-        '</select>' +
-        button('hide', 'Xác nhận', 'gold')
-      : ''
-  } else if (v.phase === 'sort') {
-    title = mine ? 'Chọn thứ tự rút' : name + ' đang xếp bài'
-    control = mine ? button('reorder', 'Xếp bài', 'gold') : ''
-  } else if (v.phase === 'peek') {
-    title = mine ? 'Từ trên xuống' : name + ' đang xem bài'
-    control = mine
-      ? '<p>' +
-        v.peek.map((k) => cards[k][0]).join(' → ') +
-        '</p>' +
-        button('do:ok', 'Đã xem', 'gold')
-      : ''
+const glyphs = {
+  skull:
+    'M9 24Q3 21 3 14A13 12 0 1 1 29 14Q29 21 23 24V29H9ZM13 29V25M19 29V25M13 14A3 3 0 1 1 7 14A3 3 0 1 1 13 14M25 14A3 3 0 1 1 19 14A3 3 0 1 1 25 14M14 21L16 18L18 21',
+  menu: 'M5 6H27M5 16H23M5 26H27',
+  clock: 'M16 6a12 12 0 1 0 .01 0M16 10V18L21 21M12 2H20',
+  cards: 'M12 6H25V25H12ZM8 10H6V29H20V28',
+  fan: 'M11 7H21V25H11ZM10 10L3 13L9 28L15 26M22 10L29 13L23 28L17 26',
+  siren:
+    'M4 26H28M7 23V16A9 9 0 0 1 25 16V23ZM11 17Q11 12 15 12M16 1V4M3 6L6 9M29 6L26 9',
+  draw: 'M16 4V24M8 17L16 25L24 17',
+  target: 'M16 5A11 11 0 1 0 16.01 5M16 1V10M16 22V31M1 16H10M22 16H31',
+  check: 'M4 16L12 24L28 7',
+  close: 'M7 7L25 25M25 7L7 25',
+  arrow: 'M5 20A12 12 0 1 1 25 24M25 15V24H16',
+  star: 'M16 2L20 12L30 16L20 20L16 30L12 20L2 16L12 12Z',
+  trophy:
+    'M8 4H24V12Q24 21 16 21Q8 21 8 12ZM8 7H3Q3 17 9 16M24 7H29Q29 17 23 16M16 21V28M10 28H22',
+  sound: 'M3 12H9L16 5V27L9 20H3ZM21 11Q26 16 21 21M25 7Q34 16 25 25',
+  mute: 'M3 12H9L16 5V27L9 20H3ZM21 12L29 20M29 12L21 20',
+}
+function glyph(k) {
+  if (!glyphs[k]) return icon(k)
+  return (
+    '<svg aria-hidden="true" class="icon" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="' +
+    glyphs[k] +
+    '"/></svg>'
+  )
+}
+function tool(action, key, label, cls = '') {
+  return (
+    '<button class="tool ' +
+    cls +
+    '" data-a="' +
+    action +
+    '" aria-label="' +
+    esc(label) +
+    '" title="' +
+    esc(label) +
+    '">' +
+    glyph(key) +
+    '</button>'
+  )
+}
+$('#menu').innerHTML = glyph('menu')
+$('header nav').addEventListener('toggle', (event) => {
+  const details = event.target
+  if (details.id !== 'room-tools' || !details.closest('.playing header.open')) return
+  event.currentTarget.scrollTop = details.open ? details.offsetTop - 10 : 0
+}, true)
+let targeting = '',
+  picked = -1,
+  drag = null,
+  turnTimer
+let sound = false,
+  audioCtx
+function chime(notes) {
+  if (!sound || !audioCtx) return
+  notes.forEach((hz, i) => {
+    const osc = audioCtx.createOscillator(),
+      gain = audioCtx.createGain(),
+      at = audioCtx.currentTime + 0.09 * i
+    osc.frequency.value = hz
+    gain.gain.setValueAtTime(0.035, at)
+    gain.gain.exponentialRampToValueAtTime(0.0001, at + 0.25)
+    osc.connect(gain).connect(audioCtx.destination)
+    osc.start(at)
+    osc.stop(at + 0.26)
+  })
+}
+function closeMenu() {
+  $('header').classList.remove('open')
+  $('#menu').setAttribute('aria-expanded', 'false')
+}
+function moveAnchor(el, pos) {
+  if (!el || !pos) return
+  const x = Math.round(pos.x) + 'px',
+    y = Math.round(pos.y) + 'px'
+  if (el.style.left !== x) el.style.left = x
+  if (el.style.top !== y) el.style.top = y
+}
+window.alignTableHUD = () => {
+  if (!v) return
+  const table = $('.table')
+  if (!table) return
+  const layout = Stage3D.anchors()
+  table.classList.toggle('physical', !!layout)
+  if (!layout) return
+  moveAnchor($('.deck-window'), layout.deck)
+  moveAnchor($('.meter-anchor'), layout.deck)
+  moveAnchor($('.discard'), layout.discard)
+  for (const [slot, pos] of Object.entries(layout.seats)) {
+    const el = $('.seat[data-slot="' + slot + '"]')
+    if (!el) continue
+    el.classList.toggle('offscreen', pos.x < 0 || pos.x > innerWidth)
+    const margin = Math.min(102, innerWidth * 0.16)
+    moveAnchor(el, {
+      x: Math.min(innerWidth - margin, Math.max(margin, pos.x)),
+      y: Math.max(
+        innerHeight < 480 ? 28 : 85,
+        Math.min(innerHeight * 0.15, pos.y - 18),
+      ),
+    })
   }
-  const ev = events[v.event]
-  const risk =
+  layout.peek.forEach((pos, i) =>
+    moveAnchor($('.peek-anchor[data-pos="' + i + '"]'), pos),
+  )
+}
+function seatMarkup(x, i) {
+  const slot = slotOf(i, v.me, v.players.length)
+  const cls = 'seat ' + (v.phase !== 'end' && v.actor === i ? 'hot ' : '') + (x.alive ? '' : 'out')
+  return (
+    '<button type="button" class="' +
+    cls +
+    '" data-slot="' +
+    slot +
+    '" data-seat="' +
+    i +
+    '" tabindex="-1" data-a="seat:' +
+    i +
+    '" title="' +
+    esc(x.name) +
+    (x.alive ? ' · ' + x.count + ' lá' : '') +
+    '"><img src="cast-' +
+    v.cast[i] +
+    '.png" alt=""><span>' +
+    (game && i !== 0 ? 'BOT · ' : '') + esc(x.name) +
+    '</span>' +
+    glyph(x.alive ? 'cards' : 'skull') +
+    (x.alive
+      ? x.count +
+        (x.held ? glyph('bomb') : '') +
+        (x.marked || x.blind ? glyph('eye') : '')
+      : '') +
+    '</button>'
+  )
+}
+function privateAction() {
+  const mine = v.actor === v.me
+  if (v.phase === 'end')
+    return (
+      '<div class="winner">' +
+      glyph('trophy') +
+      '<h2>' +
+      (mine ? 'Bạn' : esc(v.players[v.actor].name)) +
+      ' thắng!</h2>' +
+      (!room || room.i === room.host
+        ? room && !Live.canStart(room) ? button('lobby', 'Về sảnh', 'gold')
+          : button(room ? 'start' : 'again', 'Chơi lại', 'gold')
+        : 'Chờ chủ phòng') +
+      '</div>'
+    )
+  if (v.phase === 'pool')
+    return (
+      '<div class="prompt notice">' +
+      glyph('cards') +
+      (mine
+        ? 'Chạm 1 lá để góp'
+        : esc(v.players[v.actor].name) + ' đang chọn') +
+      ' · ' +
+      v.contributed +
+      ' lá úp</div>'
+    )
+  if (!mine) return ''
+  if (v.phase === 'pick')
+    return (
+      '<div class="pick-label">' +
+      glyph('hook') +
+      ' Chọn 1 lá của <b>' +
+      esc(v.players[v.target].name) +
+      '</b></div>'
+    )
+  if (v.phase === 'defuse')
+    return (
+      '<div class="prompt fuse">' +
+      glyph('bomb') +
+      (v.blind
+        ? 'Chọn đúng Gỡ Bom · 1 lần'
+        : v.actions.includes('hold')
+          ? v.actions.includes('ice')
+            ? 'Đánh Gỡ Bom hoặc Giữ bom'
+            : 'Đánh Giữ bom'
+          : 'Đánh Gỡ Bom') +
+      '</div>'
+    )
+  if (v.blind && v.phase === 'play')
+    return '<div class="prompt notice">Mù · Chạm lá úp để đánh hoặc rút bài</div>'
+  if (v.phase === 'block')
+    return (
+      '<div class="prompt">' +
+      printArt('hook') +
+      button(
+        'do:block',
+        glyph('shield') + ' Chặn',
+        'gold',
+        !v.actions.includes('block'),
+      ) +
+      button('do:allow', 'Cho lấy 1 lá') +
+      '</div>'
+    )
+  if (v.phase === 'plant') {
+    const slot = Math.min(v.due, v.left)
+    const choices = v.actions
+      .map(
+        (a, i) =>
+          '<option value="' +
+          a +
+          '"' +
+          (i === slot ? ' selected' : '') +
+          '>' +
+          (i + 1) +
+          ' – ' +
+          (i + 3) +
+          (i === 0 ? ' · Đầu' : i === v.left ? ' · Đáy' : '') +
+          '</option>',
+      )
+      .join('')
+    return (
+      '<div class="prompt plant">' +
+      glyph('bomb') +
+      '<select aria-label="Vị trí ba quả bom tính từ trên cùng">' +
+      choices +
+      '</select>' +
+      button('plant', 'Chèn 3 bom', 'gold') +
+      '</div>'
+    )
+  }
+  if (v.phase === 'hide')
+    return (
+      '<div class="prompt">' +
+      glyph('bomb') +
+      '<select aria-label="Vị trí đặt lại Lá Bom Nổ">' +
+      v.actions
+        .map(
+          (a, i) =>
+            '<option value="' +
+            a +
+            '">' +
+            (i === 0
+              ? 'Trên cùng'
+              : i === v.left
+                ? 'Dưới đáy'
+                : 'Vị trí ' + (i + 1)) +
+            '</option>',
+        )
+        .join('') +
+      '</select>' +
+      button('hide', 'Đặt bom', 'gold') +
+      '</div>'
+    )
+  if (v.phase === 'peek' || v.phase === 'sort') {
+    const sort = v.phase === 'sort'
+    picked = -1
+    return (
+      '<div class="inspection">' +
+      v.peek
+        .map(
+          (k, i) =>
+            '<button class="peek-anchor" style="left:' +
+            (50 + (i - (v.peek.length - 1) / 2) * 26) +
+            '%" data-a="swap:' +
+            i +
+            '" data-pos="' +
+            i +
+            '" aria-label="' +
+            esc(cards[k][0]) +
+            '">' +
+            printArt(k) +
+            '<b>' +
+            (i + 1) +
+            '</b></button>',
+        )
+        .join('') +
+      '</div><div class="prompt">' +
+      (sort && v.peek.length > 1 ? '<span>Chọn 2 lá để đổi chỗ</span>' : '') +
+      (sort
+        ? '<button id="confirm-sort" class="gold" data-a="do:order:' +
+          currentSortOrder +
+          '">Xác nhận</button>'
+        : button('do:ok', 'Đã xem', 'gold')) +
+      '</div>'
+    )
+  }
+  return ''
+}
+let lastRisk = null,
+  reading = null,
+  noticeTimer,
+  lockUntil = 0,
+  unlockTimer
+function meter() {
+  const top =
+    v.phase === 'sort' && v.peek.length
+      ? v.peek[+currentSortOrder[0] || 0] === 'coal'
+      : v.knownTop
+  const info = Ember.danger(v, top)
+  if (!info) return ''
+  const { percent, level, position, exact } = info
+  const amount =
+    percent.toLocaleString('vi-VN', { maximumFractionDigits: 1 }) + '%'
+  const label =
+    (exact ? 'Đã biết lá đầu' : v.bombs + ' bom trong ' + v.left + ' lá') +
+    ' · ' +
+    amount
+  return (
+    '<button type="button" data-a="risk" class="meter" data-level="' +
+    level +
+    '" title="' +
+    label +
+    '" aria-label="' +
+    label +
+    '" style="--needle:' +
+    position +
+    '%;--was:' +
+    (lastRisk?.position ?? position) +
+    '%"><span class="risk-count">' +
+    glyph('cards') +
+    v.left +
+    '</span><span class="scale"><i></i></span><em>' +
+    glyph(level === 5 ? 'skull' : exact ? 'eye' : 'bomb') +
+    amount +
+    '</em></button>'
+  )
+}
+function syncRisk() {
+  const el = $('.meter')
+  if (!el) return
+  const level = Number(el.dataset.level)
+  if (level >= 3 && lastRisk?.level < 3) chime([330, 247])
+  lastRisk = {
+    level,
+    position: parseFloat(el.style.getPropertyValue('--needle')),
+  }
+  $('.deck-window').dataset.level = level
+}
+function badges() {
+  const n = v.hand.filter((k) => k === 'ice').length
+  const targeted = v.actor === v.me && v.phase === 'block'
+  return (
+    (n
+      ? '<span class="protection" title="' +
+        n +
+        ' lá Gỡ Bom">' +
+        glyph('shield') +
+        n +
+        '</span>'
+      : '') +
+    (v.players[v.me].held
+      ? '<span class="held" title="Bạn đang giữ bom">' +
+        glyph('bomb') +
+        '</span>'
+      : '') +
+    (targeted ? '<span class="aimed">' + glyph('target') + '</span>' : '')
+  )
+}
+function showEffect(key, label, theme) {
+  const el = $('#impact')
+  if (!el) return
+  clearTimeout(noticeTimer)
+  el.className = theme
+  el.innerHTML = '<span>' + glyph(key) + esc(label) + '</span>'
+  noticeTimer = setTimeout(() => {
+    el.innerHTML = ''
+    el.className = ''
+  }, 1750)
+}
+function effect(before, after, step) {
+  if (after.move?.out != null) return
+  const i = after.move?.actor ?? before.actor
+  const from = after.players[i].name,
+    me = after.me
+  const { type, key } = step
+  if (
+    type === 'event' &&
+    before.hand.filter((k) => k === 'ice').length >
+      after.hand.filter((k) => k === 'ice').length
+  )
+    return
+  if (type === 'event') {
+    const change =
+      after.hand.length -
+      before.hand.length -
+      (i === me
+        ? after.move.kind === 'draw'
+          ? 1
+          : after.move.kind === 'deep'
+            ? 0
+            : -1
+        : 0)
+    const live = after.players
+      .map((_, j) => j)
+      .filter((j) => after.players[j].alive)
+    const other =
+      live[(live.indexOf(i) + after.dir + live.length) % live.length]
+    if (!after.players[me].alive) return
+    if (key === 'carousel' || (key === 'fair' && [i, other].includes(me)))
+      showEffect('arrow', 'Bạn đã đổi cả tay bài', 'swap')
+    else if (change > 0)
+      showEffect('star', 'Bạn nhận thêm ' + change + ' lá', 'good')
+    else if (change < 0)
+      showEffect('cards', 'Bạn mất ' + -change + ' lá', 'bad')
+    else if (key === 'pass') showEffect('arrow', 'Cả bàn chuyền bài', 'swap')
+    else if (key === 'reverse') showEffect('arrow', 'Đảo chiều chơi', 'swap')
+    else if (key === 'rush' && other === me)
+      showEffect(
+        'bolt',
+        after.bonus
+          ? 'Lượt tới bạn phải rút thêm 1 lá'
+          : 'Bạn phải rút ' + after.due + ' lá',
+        'bad',
+      )
+    else if (key === 'thief' || key === 'scout')
+      showEffect('eye', after.reveal, 'swap')
+    return
+  }
+  if (key === 'place')
+    showEffect(
+      'bomb',
+      (i === me ? 'Bạn' : from) +
+        ' đã chèn 3 quả bom · ' +
+        after.bombs +
+        ' bom / ' +
+        after.left +
+        ' lá',
+      'bad',
+    )
+  if (key === 'shuffle') showEffect('wind', 'Đã xáo chồng rút', 'swap')
+  if (key === 'ice' && i === me && after.players[me].alive)
+    showEffect('shield', 'Gỡ bom thành công', 'good')
+  if (key === 'back') showEffect('arrow', 'Đảo chiều chơi', 'swap')
+  if (['aim', 'push', 'plus'].includes(key) && after.turn === me)
+    showEffect('bolt', from + ' → Bạn phải rút ' + after.due + ' lá', 'bad')
+  if (key === 'hook' && after.actor === me)
+    showEffect(
+      'target',
+      from +
+        ' nhắm vào bạn' +
+        (after.actions.includes('block') ? ' · Có thể chặn' : ''),
+      'bad',
+    )
+  if (key === 'blind' && after.move.target === me)
+    showEffect('eye', from + ' gây Mù cho lượt tới của bạn', 'bad')
+  if (key === 'hold') showEffect('bomb', from + ' đang giữ bom', 'bad')
+  if (key === 'pick') {
+    if (after.move.target === me)
+      showEffect('cards', from + ' lấy 1 lá của bạn', 'bad')
+    else if (i === me)
+      showEffect(
+        'star',
+        'Bạn lấy 1 lá từ ' + after.players[after.move.target].name,
+        'good',
+      )
+  }
+  if (key === 'wall' && after.turn === me)
+    showEffect('shield', from + ' đã chặn Cướp bài', 'swap')
+}
+function readCard(step, next) {
+  const actor = next.move.actor,
+    self = actor === next.me
+  const name = (i) => (i === next.me ? 'Bạn' : esc(next.players[i].name))
+  const target = ['hook', 'blind'].includes(step.key)
+    ? next.move.target
+    : ['aim', 'push', 'plus'].includes(step.key)
+      ? next.turn
+      : null
+  const event = step.type === 'event',
+    draw = step.type === 'draw'
+  const k = step.key || (self ? next.drawn : null)
+  const el = document.createElement('button')
+  el.className =
+    'reading ' + (event ? 'reading-event' : '') + (!k ? ' reading-back' : '')
+  el.dataset.a = 'dismiss'
+  el.title = 'Chạm để thu gọn'
+  const source = event
+    ? $('.status')
+    : draw
+      ? $('.deck-window')
+      : $('.seat[data-seat="' + actor + '"]')
+  const rect = source?.getBoundingClientRect()
+  el.style.setProperty(
+    '--x',
+    (rect?.left || 0) + (rect?.width || 0) / 2 - innerWidth * 0.5 + 'px',
+  )
+  el.style.setProperty(
+    '--y',
+    (rect?.top || 0) + (rect?.height || 0) / 2 - innerHeight * 0.5 + 'px',
+  )
+  const title = event
+    ? 'SỰ KIỆN'
+    : name(actor) + (draw ? ' rút bài' : ' đã đánh')
+  const text = event ? events[k] : cards[k]
+  el.innerHTML =
+    '<section><div class="byline">' +
+    title +
+    '</div>' +
+    (k
+      ? '<div class="read-face ' +
+        (event ? '' : text[2]) +
+        '"><strong>' +
+        esc(text[0]) +
+        '</strong>' +
+        printArt(k, event) +
+        '<p>' +
+        esc(text[1]) +
+        '</p></div>'
+      : '<div class="red-back">✦</div>') +
+    (target === null
+      ? ''
+      : '<div class="victim">' +
+        glyph('target') +
+        name(actor) +
+        ' → ' +
+        name(target) +
+        '</div>') +
+    '<i></i></section>'
+  document.body.append(el)
+  el.focus({ preventScroll: true })
+  return el
+}
+function dismissReading() {
+  if (!reading) return
+  if (room) reading.el?.remove()
+  else reading.advance()
+}
+function resetPresentation() {
+  clearTimeout(unlockTimer)
+  unlockTimer = null
+  clearTimeout(noticeTimer)
+  clearTimeout(reading?.timer)
+  reading?.el?.remove()
+  reading = null
+  lastRisk = null
+  lockUntil = 0
+  $('#impact').replaceChildren()
+  $('#impact').className = ''
+}
+function present(before, next, steps, commit) {
+  const stamp = epoch
+  const t = $('.table')
+  t.classList.add('in-flight')
+  t.inert = true
+  clearTimeout(turnTimer)
+  const started =
+    performance.now() -
+    (room ? Math.max(0, Ember.lockMs(next) - room.remaining) : 0)
+  let index = 0,
+    elapsed = 0
+  function stepStart() {
+    if (stamp !== epoch) return
+    const step = steps[index++]
+    const hold = 800 + Ember.readTime(next)
+    const last = index === steps.length
+    const end = elapsed + step.duration
+    const skipOwn = step.type === 'play' && next.move.actor === next.me
+    const el = skipOwn ? null : readCard(step, next)
+    if (skipOwn && !last) {
+      const played =
+        $('.strip [data-index="' + chosenCard + '"]') ||
+        $('.strip [data-a="hand:' + step.key + '"]')
+      if (played) played.style.visibility = 'hidden'
+    }
+    el?.style.setProperty('--read-time', Ember.readTime(next) + 'ms')
+    const state = { el }
+    reading = state
+    function advance() {
+      if (reading !== state) return
+      clearTimeout(state.timer)
+      const visible = el?.isConnected
+      const face = el?.querySelector('.read-face,.red-back')
+      const rect = visible ? cardRect(face) : null
+      el?.remove()
+      if (last) {
+        reading = null
+        lockUntil = room
+          ? started + Ember.lockMs(next)
+          : performance.now() + (skipOwn ? 0 : step.duration - hold)
+        commit({ step, rect })
+        if (room && skipOwn) {
+          const bar = document.createElement('div')
+          bar.className = 'other-read'
+          bar.setAttribute('aria-label', 'Chờ mọi người đọc thẻ')
+          bar.style.animationDuration =
+            Math.max(0, lockUntil - performance.now()) + 'ms'
+          $('.table').append(bar)
+        }
+        effect(before, next, step)
+      } else {
+        // Finish the preceding public play before displaying the next card.
+        if (step.type === 'play')
+          Stage3D.onAction({
+            type: 'play',
+            actorSlot: slotOf(next.move.actor, next.me, next.players.length),
+            source: skipOwn ? handSnapshot().origin(step.key) : null,
+            cardKey: step.key,
+            shown: rect,
+          })
+        if (step.type === 'draw' && !step.key)
+          Stage3D.onAction({
+            type: 'draw',
+            actorSlot: slotOf(next.move.actor, next.me, next.players.length),
+            cardKey: next.drawn,
+            shown: rect,
+            isDeep: next.move.kind === 'deep',
+          })
+        state.advance = () => {}
+        const nextAt = room
+          ? started + end
+          : performance.now() + (skipOwn ? 580 : step.duration - hold)
+        elapsed = end
+        state.timer = setTimeout(
+          stepStart,
+          Math.max(0, nextAt - performance.now()),
+        )
+      }
+    }
+    state.advance = advance
+    if (skipOwn) return advance()
+    state.timer = setTimeout(
+      advance,
+      room ? Math.max(0, started + elapsed + hold - performance.now()) : hold,
+    )
+  }
+  stepStart()
+}
+
+function board(mine, can) {
+  const taking = mine && v.phase === 'pick'
+  const inspecting = mine && ['peek', 'sort'].includes(v.phase)
+  if (inspecting) currentSortOrder = v.peek.map((_, i) => i).join('')
+  const due = Ember.drawsDue(v)
+  const drawHUD = due
+    ? '<div class="draw-due ' +
+      (due > 1 ? 'debt' : '') +
+      '" role="status" aria-label="Bạn phải rút ' +
+      due +
+      ' lá">' +
+      glyph('draw') +
+      '<span>Cần rút</span><strong>' +
+      due +
+      '</strong></div>'
+    : ''
+  const spectator =
+    !v.players[v.me].alive && v.phase !== 'end'
+      ? '<div class="spectator">' +
+        glyph('skull') +
+        ' <span class="sr">Đang xem</span></div>'
+      : ''
+  const drawLabel = 'Rút bài · Còn ' + v.due + ' lần rút'
+  const fanOpen = document.body.dataset.hand === 'fan'
+  const timer =
     v.phase === 'end'
       ? ''
-      : v.phase === 'hide'
-        ? 'Đang giấu bom'
-        : v.phase === 'peek' && mine
-          ? 'Bom ở lá đầu · ' + (v.peek[0] === 'coal' ? '100%' : '0%')
-          : 'Tỷ lệ bom · ' +
-            ((100 * v.bombs) / v.left).toLocaleString('vi-VN', {
-              maximumFractionDigits: 1,
-            }) +
-            '%  (' +
-            v.bombs +
-            '/' +
-            v.left +
-            ')'
-  main.innerHTML =
-    '<section class="table"><div class="seats">' +
-    seats +
-    '</div><div class="center"><aside><label>MỨC BÁO ĐỘNG</label><div class="heat">' +
+      : '<div class="timer" title="Thời gian còn lại">' +
+        glyph('clock') +
+        '<b></b></div>'
+  return (
+    '<section class="table ' +
+    (mine ? 'mine ' : '') +
+    (inspecting ? 'inspecting ' : '') +
+    (taking ? 'taking ' : '') +
+    (can('draw') ? 'drawable' : '') +
+    '">' +
+    '<div class="seats">' +
+    v.players.map(seatMarkup).join('') +
+    '</div>' +
+    '<div class="utilities">' +
+    tool(
+      'sound',
+      sound ? 'sound' : 'mute',
+      sound ? 'Tắt âm báo' : 'Bật âm báo',
+    ) +
+    timer +
+    '</div>' +
+    '<div class="deck-window"><button class="draw" title="' +
+    drawLabel +
+    '" aria-label="' +
+    drawLabel +
+    '" data-a="do:draw" ' +
+    (can('draw') ? '' : 'disabled') +
+    '><span>' +
+    glyph('draw') +
+    '</span></button>' +
+    '</div>' +
+    (inspecting ? '' : '<div class="meter-anchor">' + meter() + '</div>') +
+    (inspecting ? '<div class="peek-meter">' + meter() + '</div>' : '') +
+    '<div class="discard"></div><div class="status">' +
+    '<button class="heat" data-a="alarm" title="Báo động ' +
+    v.heat +
+    '/4">' +
+    glyph('siren') +
     [0, 1, 2, 3]
       .map((j) => '<i class="' + (j < v.heat ? 'lit' : '') + '"></i>')
       .join('') +
+    '</button></div>' +
+    '<div class="hand-tools">' +
+    tool('fan', 'fan', fanOpen ? 'Thu gọn bài' : 'Xòe rộng bài', 'fan-btn') +
     '</div>' +
-    (ev ? eventCard(v.event) : 'Đủ 4 vạch sẽ mở 1 thẻ sự kiện.') +
-    '</aside><div class="focus"><div class="stack">' +
-    icon('bomb') +
-    '<small>' +
-    v.left +
-    ' lá</small></div>' +
-    (risk
-      ? '<div class="risk" title="Tỷ lệ bom trung bình trong chồng bài. Khi xem trước, hiển thị kết quả lá đầu.">' +
-        risk +
-        '</div>'
-      : '') +
-    '<h2>' +
-    title +
-    '</h2><small>' +
-    (v.phase === 'end'
-      ? 'Kết thúc ván'
-      : (v.dir === 1 ? '↻' : '↺') +
-        ' &nbsp; Còn ' +
-        v.due +
-        ' lần rút' +
-        (v.bonus ? ' · Người kế tiếp +' + v.bonus : '')) +
-    '</small><div class="actions">' +
-    control +
-    '</div></div><aside class="recent"><label>DIỄN BIẾN</label>' +
-    v.log
-      .slice(0, 3)
-      .map((s) => '<p>' + esc(s) + '</p>')
+    '<div class="turn-status" title="' +
+    esc(v.players[v.turn].name) +
+    ' · ' +
+    v.due +
+    ' lần rút"><span class="direction ' +
+    (v.dir > 0 ? 'reverse' : '') +
+    '">' +
+    glyph('arrow') +
+    '</span>' +
+    badges() +
+    (v.bonus ? ' +' + v.bonus : '') +
+    '</div>' +
+    drawHUD +
+    spectator +
+    '<output class="range"></output><div class="hand"><div class="strip" style="--n:' +
+    Math.max(1, taking ? v.actions.length : v.hand.length) +
+    '">' +
+    (taking ? v.actions : v.hand)
+      .map((k, i) =>
+        taking
+          ? '<button class="card covered stolen-back" data-a="do:' +
+            k +
+            '" aria-label="Cướp lá ' +
+            (i + 1) +
+            '" style="--i:' +
+            i +
+            '"><span>✦</span><small>' +
+            (i + 1) +
+            '</small></button>'
+          : k === 'fog'
+            ? '<button class="card covered" data-a="hand:fog" data-index="' +
+              i +
+              '" style="--i:' +
+              i +
+              '" aria-label="Lá úp ' +
+              (i + 1) +
+              '">✦<small>' +
+              (i + 1) +
+              '</small></button>'
+            : card(k, 'hand').replace(
+                '<button ',
+                '<button aria-label="' +
+                  cards[k][0] +
+                  ' · ' +
+                  Ember.cues[k].join(' ') +
+                  '" data-index="' +
+                  i +
+                  '" style="--i:' +
+                  i +
+                  '" ',
+              ),
+      )
       .join('') +
-    button('log', 'Xem nhật ký', 'link') +
-    '</aside></div><div class="hand"><div class="bar"><label>BÀI CỦA BẠN · ' +
-    v.hand.length +
-    '</label>' +
-    button('log', 'Nhật ký') +
-    '</div><div class="strip">' +
-    (v.hand.map((k) => card(k, 'hand')).join('') ||
-      (v.players[v.me].alive
-        ? 'Hết bài trên tay'
-        : 'Bạn đã bị loại · Đang xem bàn')) +
-    '</div></div></section>'
-  if (v.eventRev === v.rev) alertText('✦ ' + ev.join(' · '))
+    '</div></div>' +
+    '<div class="drop">' +
+    glyph('draw') +
+    '</div><div class="hint"></div><div class="target-mode">' +
+    glyph('target') +
+    ' Chọn đối thủ ' +
+    tool('cancel', 'close', 'Hủy') +
+    '</div>' +
+    privateAction() +
+    '<div class="sr" role="status">' +
+    (v.phase === 'end' ? 'Ván đã kết thúc' : mine ? 'Lượt của bạn' : 'Lượt của ' + esc(v.players[v.actor].name)) +
+    '</div></section>'
+  )
+}
+function cancelTarget() {
+  targeting = ''
+  delete document.body.dataset.target
+  document.querySelectorAll('.eligible').forEach((el) => {
+    el.classList.remove('eligible')
+    el.tabIndex = -1
+  })
+}
+function startTarget(k) {
+  targeting = k
+  document.body.dataset.target = k
+  document.querySelectorAll('.seat').forEach((el) => {
+    el.classList.toggle(
+      'eligible',
+      v.actions.includes(k + ':' + el.dataset.seat),
+    )
+    el.tabIndex = el.classList.contains('eligible') ? 0 : -1
+  })
+}
+function seatAt(x, y) {
+  const direct = document.elementFromPoint(x, y)?.closest('.seat')
+  if (direct) return direct
+  const slot = Stage3D.playerAt(x, y)
+  if (slot) return $('.seat[data-slot="' + slot + '"]')
+  if (Stage3D.ready() || y < innerHeight * 0.12 || y > innerHeight * 0.54)
+    return null
+  return [...document.querySelectorAll('.seat:not([data-slot="self"])')].find(
+    (el) => {
+      const r = el.getBoundingClientRect()
+      return Math.abs(x - r.left - r.width / 2) < innerWidth * 0.145
+    },
+  )
+}
+function clearDrag() {
+  drag?.ghost?.remove()
+  drag?.el.classList.remove('dragging')
+  drag = null
+  delete document.body.dataset.drag
+  $('.drop')?.classList.remove('over')
+}
+function inTable(x, y) {
+  return (
+    x > innerWidth * 0.13 &&
+    x < innerWidth * 0.87 &&
+    y > innerHeight * 0.34 &&
+    y < innerHeight * 0.75
+  )
+}
+document.addEventListener('pointerdown', (e) => {
+  const el = e.target.closest('.strip .card')
+  if (
+    !el ||
+    el.classList.contains('stolen-back') ||
+    drag ||
+    targeting ||
+    !e.isPrimary ||
+    e.button !== 0
+  )
+    return
+  const k = el.dataset.a.split(':')[1]
+  released = null
+  chosenCard = +el.dataset.index
+  if (!v.actions.some((a) => a.split(':')[0] === k)) return
+  drag = { el, k, x: e.clientX, y: e.clientY, id: e.pointerId }
+  el.setPointerCapture(e.pointerId)
+})
+document.addEventListener('pointermove', (e) => {
+  if (!drag || drag.id !== e.pointerId) return
+  const { x, y, el, k } = drag
+  if (!drag.ghost) {
+    if (Math.hypot(e.clientX - x, e.clientY - y) < 10) return
+    if (
+      e.pointerType === 'touch' &&
+      y - e.clientY < Math.abs(e.clientX - x) * 1.2
+    )
+      return
+    const ghost = el.cloneNode(true)
+    ghost.classList.add('ghost')
+    ghost.removeAttribute('data-a')
+    ghost.tabIndex = -1
+    document.body.append(ghost)
+    drag.ghost = ghost
+    el.classList.add('dragging')
+    document.body.dataset.drag = k
+    if (['aim', 'hook', 'blind'].includes(k)) startTarget(k)
+  }
+  moveAnchor(drag.ghost, { x: e.clientX, y: e.clientY })
+  $('.drop').classList.toggle('over', inTable(e.clientX, e.clientY))
+})
+document.addEventListener('pointerup', (e) => {
+  if (!drag || drag.id !== e.pointerId) return
+  const { ghost, k } = drag
+  const dragDistance = drag.y - e.clientY
+  if (ghost) released = { key: k, rect: cardRect(ghost) }
+  clearDrag()
+  if (!ghost) return
+  // Swallow only the synthetic click belonging to this drag, never a new press.
+  const stop = (ev) => {
+    if (
+      !ev.detail ||
+      Math.hypot(ev.clientX - e.clientX, ev.clientY - e.clientY) > 3
+    )
+      return
+    ev.preventDefault()
+    ev.stopImmediatePropagation()
+  }
+  document.addEventListener('click', stop, { once: true, capture: true })
+  const resetClick = () => document.removeEventListener('click', stop, true)
+  document.addEventListener('pointerdown', resetClick, {
+    once: true,
+    capture: true,
+  })
+  setTimeout(resetClick, 350)
+  if (targeting) {
+    const el = seatAt(e.clientX, e.clientY)
+    const command = k + ':' + el?.dataset.seat
+    if (v.actions.includes(command)) act(command)
+    else if (!inTable(e.clientX, e.clientY)) cancelTarget()
+  } else if (
+    inTable(e.clientX, e.clientY) ||
+    (e.pointerType === 'touch' && dragDistance > 55)
+  )
+    act(k)
+})
+document.addEventListener('pointercancel', () => {
+  if (drag) {
+    clearDrag()
+    cancelTarget()
+  }
+})
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') {
+    if (reading) return dismissReading()
+    clearDrag()
+    cancelTarget()
+    closeMenu()
+  }
+})
+document.addEventListener('pointerover', (e) => {
+  const el = e.target.closest('.strip .card')
+  if (!el || e.pointerType === 'touch') return
+  $('.hint').textContent = cards[el.dataset.a.split(':')[1]]?.[1] || ''
+})
+document.addEventListener('pointerout', (e) => {
+  if (e.target.closest('.strip .card') && $('.hint'))
+    $('.hint').textContent = ''
+})
+
+// Measure before replacing the hand. A dragged card leaves from the drop point.
+let released = null,
+  chosenCard = null
+function cardRect(el) {
+  if (!el) return null
+  const r = el.getBoundingClientRect()
+  const matrix = new DOMMatrix(
+    getComputedStyle(el).transform === 'none'
+      ? undefined
+      : getComputedStyle(el).transform,
+  )
+  const scale = Math.hypot(matrix.a, matrix.b)
+  return {
+    x: r.x + r.width / 2,
+    y: r.y + r.height / 2,
+    w: el.offsetWidth * scale,
+    h: el.offsetHeight * scale,
+    angle: Math.atan2(matrix.b, matrix.a),
+  }
+}
+function handSnapshot() {
+  const items = [...document.querySelectorAll('.strip .card')].map((el) => ({
+    key: el.dataset.a.split(':')[1],
+    index: +el.dataset.index,
+    rect: cardRect(el),
+  }))
+  const last = released
+  released = null
+  const chosen = chosenCard
+  chosenCard = null
+  return {
+    items,
+    origin(k) {
+      if (!k) return null
+      if (last?.key === k) return last.rect
+      if (items[chosen]?.key === k) return items[chosen].rect
+      return items.find((x) => x.key === k)?.rect
+    },
+  }
+}
+function reserveIncoming(index) {
+  const el = document.querySelector('.strip [data-index="' + index + '"]')
+  if (!el || !Stage3D.ready()) return null
+  const strip = el.parentElement
+  if (strip.scrollWidth > strip.clientWidth)
+    strip.scrollLeft = Math.max(
+      0,
+      el.offsetLeft + el.offsetWidth - strip.clientWidth + 16,
+    )
+  el.classList.add('incoming')
+  return (land) => {
+    if (!el.isConnected) return null
+    const r = cardRect(el)
+    if (land && el.classList.contains('incoming')) revealCard(el)
+    return r
+  }
+}
+function revealCard(el) {
+  el.classList.remove('incoming')
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches)
+    el.animate(
+      [
+        { translate: '0 0' },
+        { translate: '0 4px' },
+        { translate: '0 -3px' },
+        { translate: '0 0' },
+      ],
+      { duration: 210 },
+    )
+}
+function spreadHand(items) {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return
+  for (const el of document.querySelectorAll('.strip .card:not(.incoming)')) {
+    const idx = items.findIndex((it) => it.key === el.dataset.a.split(':')[1])
+    if (idx < 0) continue
+    const old = items.splice(idx, 1)[0].rect,
+      r = cardRect(el)
+    const dx = old.x - r.x,
+      dy = old.y - r.y
+    if (Math.abs(dx) + Math.abs(dy) > 2 && Math.abs(dx) < innerWidth * 0.45)
+      el.animate(
+        [{ translate: dx + 'px ' + dy + 'px' }, { translate: '0 0' }],
+        { duration: 330, easing: 'cubic-bezier(.2,.82,.27,1)' },
+      )
+  }
+}
+window.finishCardMotion = () => {
+  const table = $('.table.in-flight')
+  if (!table || reading) return
+  if (performance.now() < lockUntil) {
+    if (!unlockTimer)
+      unlockTimer = setTimeout(
+        () => {
+          unlockTimer = null
+          window.finishCardMotion()
+        },
+        lockUntil - performance.now() + 1,
+      )
+    return
+  }
+  if (Stage3D.ready() && Stage3D.isMoving()) return
+  table.querySelectorAll('.incoming').forEach(revealCard)
+  table.querySelector('.other-read')?.remove()
+  table.classList.remove('in-flight')
+  table.inert = false
+  startClock()
+}
+window.cardSound = (type, pan) => {
+  if (!sound || !audioCtx) return
+  const boom = type === 'boom',
+    land = type === 'land'
+  const len = boom ? 0.65 : land ? 0.085 : 0.16
+  const buffer = audioCtx.createBuffer(
+    1,
+    Math.ceil(audioCtx.sampleRate * len),
+    audioCtx.sampleRate,
+  )
+  const data = buffer.getChannelData(0)
+  for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1
+  const src = audioCtx.createBufferSource(),
+    filter = audioCtx.createBiquadFilter()
+  const volume = audioCtx.createGain(),
+    pos = audioCtx.createStereoPanner(),
+    t = audioCtx.currentTime
+  src.buffer = buffer
+  filter.type = boom ? 'lowpass' : 'bandpass'
+  filter.frequency.setValueAtTime(boom ? 650 : land ? 800 : 3800, t)
+  filter.frequency.exponentialRampToValueAtTime(
+    boom ? 55 : land ? 350 : 1300,
+    t + len,
+  )
+  volume.gain.setValueAtTime(0.001, t)
+  volume.gain.linearRampToValueAtTime(
+    boom ? 0.45 : land ? 0.13 : 0.055,
+    t + 0.012,
+  )
+  volume.gain.exponentialRampToValueAtTime(0.001, t + len)
+  pos.pan.value = Math.max(-1, Math.min(1, pan))
+  src.connect(filter).connect(volume).connect(pos).connect(audioCtx.destination)
+  src.start()
+}
+
+function render() {
+  const steps = prevV && v.rev === prevV.rev + 1 ? Ember.timeline(v) : []
+  if (steps.length && $('.table')) {
+    return present(prevV, v, steps, drawBoard)
+  }
+  lockUntil = performance.now() + (room?.remaining || 0)
+  drawBoard(null)
+}
+function handRange() {
+  const strip = $('.strip'),
+    label = $('.range')
+  if (!strip || !label) return
+  const cards = [...strip.children]
+  const overflow =
+    strip.scrollWidth > strip.clientWidth + 1 &&
+    getComputedStyle(strip).overflowX === 'auto'
+  label.hidden = !overflow
+  if (!overflow) return
+  const visible = cards
+    .map((c, i) => [c.offsetLeft - strip.scrollLeft + c.offsetWidth / 2, i + 1])
+    .filter(([x]) => x >= 0 && x <= strip.clientWidth)
+  if (visible.length)
+    label.textContent =
+      (strip.scrollLeft > 2 ? '‹ ' : '') +
+      visible[0][1] +
+      '–' +
+      visible.at(-1)[1] +
+      ' / ' +
+      cards.length +
+      (strip.scrollLeft + strip.clientWidth < strip.scrollWidth - 2 ? ' ›' : '')
+}
+window.addEventListener('resize', handRange)
+function attackLine(from, to) {
+  if (
+    document.body.dataset.gfx === 'low' ||
+    matchMedia('(prefers-reduced-motion:reduce)').matches
+  )
+    return
+  const point = (i) => {
+    if (i === v.me) return [innerWidth / 2, innerHeight * 0.76]
+    const r = $('.seat[data-seat="' + i + '"]').getBoundingClientRect()
+    return [r.left + r.width / 2, r.bottom + 10]
+  }
+  window.alignTableHUD()
+  const [x, y] = point(from),
+    [a, b] = point(to)
+  const el = document.createElement('div')
+  el.className = 'attack-path'
+  el.style.cssText =
+    'left:' +
+    x +
+    'px;top:' +
+    y +
+    'px;width:' +
+    Math.hypot(a - x, b - y) +
+    'px;rotate:' +
+    Math.atan2(b - y, a - x) +
+    'rad'
+  $('.table').append(el)
+  setTimeout(() => el.remove(), 1000)
+}
+function drawBoard(presentation) {
+  const before = handSnapshot()
+  $('#exit').hidden = false
+  document.body.dataset.seats = String(v.players.length)
+  document.body.dataset.phase = v.phase
+  if (typeof EmberFX !== 'undefined') EmberFX.setSeats(v.players.length)
+  const mine = v.actor === v.me,
+    can = (a) => v.actions.includes(a)
+  clearDrag()
+  cancelTarget()
+  clearTimeout(turnTimer)
+  document.body.classList.add('playing')
+  if (v.phase !== 'play') document.body.dataset.hand = ''
+  if (prevV?.actor !== v.actor && mine) chime([440, 660])
+  main.innerHTML = board(mine, can)
+  if (room) Live.tools(room, request)
+  const table = $('.table')
+  table.classList.toggle('duel', v.players.filter((p) => p.alive).length === 2)
+  table.classList.toggle('new-turn', mine && prevV?.actor !== v.me)
+  const strip = $('.strip')
+  const counts = {
+    cluster: '+3',
+    plus: '+2',
+    aim: '+1',
+    push: '+1',
+    hook: '1',
+    look: '3',
+    sort: '3',
+    skip: '−1',
+  }
+  Array.from(strip.children).forEach((el, i) => {
+    if (!table.classList.contains('taking') && counts[v.hand[i]])
+      el.dataset.count = counts[v.hand[i]]
+  })
+  if (mine && v.phase === 'block')
+    strip
+      .querySelector('[data-a="hand:wall"]')
+      ?.scrollIntoView({ block: 'nearest', inline: 'center' })
+  strip.addEventListener('scroll', handRange, { passive: true })
+  strip.addEventListener(
+    'wheel',
+    (e) => {
+      if (
+        strip.scrollWidth <= strip.clientWidth ||
+        Math.abs(e.deltaX) >= Math.abs(e.deltaY)
+      )
+        return
+      e.preventDefault()
+      strip.scrollLeft += e.deltaY
+    },
+    { passive: false },
+  )
+  if (mine && v.phase === 'defuse' && !v.blind) {
+    for (const card of strip.children)
+      if (v.actions.includes(card.dataset.a.split(':')[1]))
+        card.classList.add('rescue')
+    strip
+      .querySelector('.rescue')
+      ?.scrollIntoView({ block: 'nearest', inline: 'center' })
+  }
+  handRange()
+  syncRisk()
+  if (['hide', 'plant'].includes(v.phase) && mine) {
+    $('.prompt select')?.addEventListener('change', (e) => {
+      const slot = Number(e.target.value.split(':')[1] || 0)
+      if (typeof Stage3D !== 'undefined') Stage3D.previewBombSlot(slot)
+    })
+  }
+  if (typeof EmberFX !== 'undefined') {
+    EmberFX.onUpdate(
+      prevV,
+      v,
+      slotOf,
+      before.origin,
+      reserveIncoming,
+      presentation,
+    )
+    if (
+      (Stage3D.ready() && Stage3D.isMoving()) ||
+      lockUntil > performance.now()
+    ) {
+      const table = $('.table')
+      table.classList.add('in-flight')
+      table.inert = true
+      spreadHand(before.items)
+      window.finishCardMotion()
+    }
+  }
+  if (['pick', 'place'].includes(v.move?.kind) && prevV && prevV.rev !== v.rev)
+    effect(prevV, v, { key: v.move.kind })
+  if (prevV && prevV.rev !== v.rev) {
+    const shields = (hand) => hand.filter((k) => k === 'ice').length
+    if (
+      v.players[v.me].alive &&
+      !v.blind &&
+      !prevV.blind &&
+      v.phase !== 'hide' &&
+      shields(prevV.hand) > shields(v.hand)
+    ) {
+      const source =
+        v.move?.kind === 'pick'
+          ? v.players[v.turn].name + ' đã lấy Gỡ Bom của bạn'
+          : 'Bạn mất Gỡ Bom khi chuyển bài'
+      showEffect('shield', source, 'bad broken')
+    }
+    if (v.move?.returned != null)
+      showEffect('bomb', 'Bom đang giữ đã trở lại chồng rút', 'swap')
+    if (v.move?.out != null) {
+      const defeated = v.move.out
+      const label =
+        (defeated === v.me ? 'Bạn' : v.players[defeated].name) + ' đã bị loại'
+      $('.sr').textContent = label
+      $('#impact').replaceChildren()
+    }
+    if (v.move?.mixed)
+      showEffect('cards', 'Đã xáo các lá góp vào chồng rút', 'swap')
+    if (v.move?.kind === 'place') table.classList.add('bomb-wave')
+    if (['aim', 'push', 'hook', 'blind', 'plus'].includes(v.move?.kind))
+      attackLine(v.move.actor, v.move.target ?? v.turn)
+  }
+  prevV =
+    typeof structuredClone === 'function'
+      ? structuredClone(v)
+      : JSON.parse(JSON.stringify(v))
+  window.alignTableHUD()
+  if (!table.inert) startClock()
   if (game && !mine && v.phase !== 'end') {
     const current = game,
       rev = v.rev
-    setTimeout(() => {
-      if (game !== current || game.rev !== rev || modal.open) return
-      Ember.act(game, Ember.actor(game), Ember.bot(game))
-      v = Ember.view(game, 0)
-      render()
-    }, 1050)
+    turnTimer = setTimeout(
+      function botTurn() {
+        if (game !== current || game.rev !== rev) return
+        if ($('.in-flight')) {
+          turnTimer = setTimeout(botTurn, 120)
+          return
+        }
+        modal.close()
+        Ember.act(game, Ember.actor(game), Ember.bot(game))
+        localBudget = Ember.nextBudget(
+          game,
+          v.phase,
+          localEnd - performance.now(),
+          localBudget,
+        )
+        v = Ember.view(game, 0)
+        render()
+      },
+      v.eventRev === v.rev ||
+        v.move?.kind === 'place' ||
+        (v.move && !v.players[v.move.actor].alive)
+        ? 1900
+        : 1050,
+    )
   }
 }
-modal.addEventListener('close', () => {
-  if (game && v.actor !== 0 && v.phase !== 'end') render()
-})
 document.addEventListener('click', (e) => {
   const a = e.target.closest('[data-a]')?.dataset.a
+  if (e.target.closest('#room-tools')) return
+  if (a === 'dismiss') return dismissReading()
+  if (a === 'risk')
+    return show(
+      '<h2>Tỷ lệ bom</h2><p>' +
+        esc($('.meter').title) +
+        '</p><p>Kim chỉ tỷ lệ bom trong chồng bài. Nếu bạn đã biết lá đầu, kim chỉ 0% hoặc 100%. Vùng đỏ bắt đầu khi tỷ lệ vượt 35%.</p>',
+    )
+  if (targeting && (a === 'cancel' || a === 'menu')) {
+    cancelTarget()
+    return
+  }
+  if (a === 'menu') {
+    const open = $('header').classList.toggle('open')
+    $('#menu').setAttribute('aria-expanded', String(open))
+    return
+  }
+  closeMenu()
+  if (targeting) {
+    e.preventDefault()
+    const el = e.target.closest('.eligible') || seatAt(e.clientX, e.clientY)
+    const cmd = targeting + ':' + el?.dataset.seat
+    cancelTarget()
+    if (v.actions.includes(cmd)) act(cmd)
+    return
+  }
   if (!a) return
   if (a === 'close') return modal.close()
+  if (a === 'gfx') return EmberFX.toggle()
+  if (a === 'sound') {
+    audioCtx ||= new AudioContext()
+    audioCtx.resume()
+    sound = !sound
+    chime([440, 660])
+    e.target.closest('button').outerHTML = tool(
+      'sound',
+      sound ? 'sound' : 'mute',
+      sound ? 'Tắt âm báo' : 'Bật âm báo',
+    )
+    return
+  }
+  if (a === 'alarm')
+    return show(
+      '<h2>Báo động · ' +
+        v.heat +
+        '/4</h2><p>Mỗi lần rút an toàn tăng 1 vạch. Đủ 4 vạch sẽ mở 1 thẻ sự kiện.</p>',
+    )
+  if (a === 'fan') {
+    const open = document.body.dataset.hand !== 'fan'
+    document.body.dataset.hand = open ? 'fan' : ''
+    requestAnimationFrame(handRange)
+    e.target.closest('button').outerHTML = tool(
+      'fan',
+      'fan',
+      open ? 'Thu gọn bài' : 'Xòe rộng bài',
+      'fan-btn',
+    )
+    return
+  }
+  if (a.startsWith('swap:') && v.phase === 'sort') {
+    const idx = +a.split(':')[1]
+    if (picked < 0) {
+      picked = idx
+      Stage3D.selectPeek(idx)
+      e.target.closest('button').classList.add('chosen')
+      return
+    }
+    const order = [...currentSortOrder]
+    ;[order[picked], order[idx]] = [order[idx], order[picked]]
+    picked = -1
+    window.onSortOrderChange(order.join(''))
+    Stage3D.applySortOrder(currentSortOrder)
+    return
+  }
+  if (a.startsWith('target:')) {
+    modal.close()
+    startTarget(a.split(':')[1])
+    return
+  }
   if (a === 'home')
     return show(
       '<h2>Rời bàn?</h2><p>' +
         (room
-          ? 'Sau 60 giây mất kết nối trong ván, máy sẽ chơi thay bạn.'
+          ? room.state && room.state.phase !== 'end'
+            ? 'Rời ván sẽ giao ghế cho máy. Bạn không thể vào lại ván này.'
+            : 'Ghế của bạn sẽ được trả lại cho phòng.'
           : 'Ván với máy sẽ kết thúc.') +
         '</p>' +
         button('leave', 'Rời bàn') +
         button('close', 'Ở lại', 'gold'),
     )
   if (a === 'leave') {
-    if (online) sessionStorage.removeItem('ember')
+    disconnect()
     return home()
   }
+  if (a === 'options')
+    return show(
+      '<h2>Chọn nhân vật</h2>' +
+        VT.picker('') +
+        paceChoice(pace, true) +
+        button('close', 'Xong', 'gold'),
+    )
   if (a === 'friends') return friends()
-  if (['join', 'create', 'start'].includes(a)) return request(a)
+  if (['join', 'create', 'start', 'lobby'].includes(a)) return request(a)
   if (a === 'solo') return solo(+$('select').value)
   if (a === 'again') return solo(v.players.length)
-  if (a === 'hide') return act($('select').value)
+  if (a === 'hide' || a === 'plant') return act($('.prompt select').value)
+  if (a.startsWith('do:pick:'))
+    released = { key: 'pick', rect: cardRect(e.target.closest('button')) }
   if (a.startsWith('do:')) return act(a.slice(3))
-  if (a === 'reorder')
-    return show(
-      '<h2>Xếp từ trên xuống</h2><p>Chọn thứ tự mới. Lá bên trái sẽ được rút trước.</p>' +
-        v.actions
-          .map((x) =>
-            button(
-              'do:' + x,
-              [...x.split(':')[1]].map((j) => cards[v.peek[+j]][0]).join(' → '),
-              'order',
-            ),
-          )
-          .join(''),
-    )
-  if (a === 'log')
-    return show(
-      '<h2>Nhật ký</h2>' + v.log.map((s) => '<p>' + esc(s) + '</p>').join(''),
-    )
   if (a === 'guide')
     return show(
-      '<h2>Cách chơi</h2>' +
-      '<p><b>Né Lá Bom Nổ và trụ lại đến cuối ván!</b> Mỗi người bắt đầu với 1 lá Gỡ Bom và 3 lá ngẫu nhiên. Bàn 4 người có 3 quả bom, bàn 3 người có 2, còn đấu tay đôi chỉ có 1.</p>' +
-      '<p><b>Đến lượt bạn</b>, hãy đánh bao nhiêu lá tùy thích rồi rút bài. Bạn cũng có thể rút ngay. Mỗi lần rút an toàn, mức báo động tăng 1 vạch. Đủ 4 vạch, cả bàn mở 1 thẻ sự kiện.</p>' +
-      '<p><b>Rút trúng Lá Bom Nổ?</b> Lá Gỡ Bom tự động cứu bạn một lần. Giờ hãy bí mật đặt bom trở lại chồng bài. Đặt trên cùng để gài bẫy người rút tiếp theo, nhưng nhớ kiểm tra xem bạn còn phải rút nữa không!</p>' +
-      '<p><b>Hết lá Gỡ Bom?</b> Rút trúng bom là bị loại. Người cuối cùng còn trong ván sẽ thắng.</p>' +
-      '<p><b>Phải rút nhiều lá?</b> Bạn có thể đánh bài giữa các lần rút. Lối thoát giúp bỏ qua 1 lần. Thoát hiểm giúp bỏ qua tất cả. Đánh lá Chuyển lượt để người kế tiếp rút thay bạn số lá còn phải rút, cộng thêm 1 lá.</p>' +
-      '<p><b>Tỷ lệ bom</b> cho biết có bao nhiêu Lá Bom Nổ trong chồng bài. Ví dụ, 2 bom trong 10 lá là 20%. Khi dùng Mắt cú, chỉ bạn thấy lá trên cùng có phải bom hay không.</p>' +
+      '<h2>Cách chơi</h2><p>Chạm chồng bài sáng trên bàn để rút. Kéo lá bài ra giữa bàn hoặc chạm để xem và đánh. Với Mù, Cướp bài và Chỉ định, chọn người có viền sáng.</p>' +
+        '<p><b>Né Lá Bom Nổ và trụ lại đến cuối ván!</b> Mỗi người nhận Gỡ Bom, Mắt cú, Lối thoát và 1 lá ngẫu nhiên trong nhóm Quay gót, Gây nhiễu, Đào sâu. Mọi bàn bắt đầu với 3 quả bom.</p>' +
+        '<p><b>Đến lượt bạn</b>, hãy đánh bao nhiêu lá tùy thích rồi rút bài. Bạn cũng có thể rút ngay. Mỗi lần rút an toàn, mức báo động tăng 1 vạch. Đủ 4 vạch, cả bàn mở 1 thẻ sự kiện.</p>' +
+        '<p><b>Rút trúng Lá Bom Nổ?</b> Đánh Gỡ Bom trong 10 giây, rồi chọn vị trí đặt lại. Khi bị Mù, chọn sai một lần là nổ. Không có lá cứu hợp lệ hoặc hết giờ cũng bị loại.</p>' +
+        '<p><b>Giữ bom</b> thay cho gỡ nếu còn một lá khác và chồng vẫn có bom. Chỉ 1 quả được giữ trên toàn bàn. Bom không chuyển chủ. Đánh hoặc mất lá khác cuối cùng thì bom nổ trước khi hiệu ứng lá đó được áp dụng. Có thể dùng Gỡ Bom ở lượt mình để trả bom. Khi ai đó rút quả cuối trong chồng, bom đang giữ tự quay lại ngẫu nhiên.</p>' +
+        '<p><b>Rút +2</b> chuyển 2 lần rút cho người kế. Đánh nối sẽ cộng thêm 2. Cướp bài cho chọn 1 lá úp nếu đối thủ không chặn. Góp bài lần lượt thu 1 lá do mỗi người tự chọn và xáo vào chồng rút.</p>' +
+        '<p><b>Phải rút nhiều lá?</b> Ô Cần rút bên phải cho biết bạn còn phải rút bao nhiêu lá. Bạn có thể đánh bài giữa các lần rút. Lối thoát giúp bỏ qua 1 lần. Thoát hiểm giúp bỏ qua tất cả. Đánh lá Chuyển lượt để người kế tiếp rút thay bạn số lá còn phải rút, cộng thêm 1 lá.</p>' +
+        '<p><b>Bom chùm</b> có một bản trong chồng rút. Chọn vị trí tính từ trên cùng. Chọn 2–4 sẽ chèn bom ở vị trí 2, 3 và 4. Chỉ bạn biết vị trí. Bạn vẫn phải rút. Xáo bài trộn lại cả chồng, kể cả cụm bom, và giữ nguyên mức báo động.</p>' +
+        '<p><b>Đồng hồ</b> cho bạn 30 giây mỗi lần rút. Hết giờ, bạn tự rút. Xem bài và chặn có 10 giây, xếp bài và đặt bom có 15 giây. Hết giờ sẽ đóng phần xem, cho lấy bài, giữ nguyên thứ tự hoặc đặt bom ngẫu nhiên. Thời gian đọc thẻ và làm các thao tác này không tính vào 30 giây.</p>' +
+        '<p><b>Đọc thẻ</b> theo nhịp chủ phòng chọn. Lá bạn vừa đánh bay thẳng xuống bàn. Chạm để thu gọn thẻ khác. Trong phòng mạng, thu gọn không chuyển lượt sớm. Biểu tượng khiên cho biết số lá Gỡ Bom riêng của bạn.</p>' +
+        '<p><b>Tỷ lệ bom</b> cho biết có bao nhiêu Lá Bom Nổ trong chồng bài. Ví dụ, 2 bom trong 10 lá là 20%. Khi dùng Mắt cú hoặc Xếp bẫy, kim chỉ 0% hoặc 100% nếu bạn biết lá trên cùng. Vùng đỏ bắt đầu trên 35%.</p>' +
         button('catalog', 'Xem tất cả thẻ', 'gold'),
     )
   if (a === 'catalog')
     return show(
-      '<h2>16 loại thẻ</h2>' +
+      '<h2>' +
+        Object.keys(cards).length +
+        ' loại thẻ</h2>' +
         Object.entries(cards)
           .map(
             ([k, c]) =>
@@ -424,6 +1834,27 @@ document.addEventListener('click', (e) => {
     )
   const [kind, k] = a.split(':')
   if (kind === 'hand' || kind === 'info') {
+    if (kind === 'hand') {
+      chosenCard = +e.target.closest('button').dataset.index
+      released = null
+    }
+    if (kind === 'hand' && v.actor === v.me) {
+      if (v.phase === 'pool') return act('give:' + chosenCard)
+      if (v.phase === 'defuse') {
+        if (v.blind) return act('save:' + chosenCard)
+        if (v.actions.includes(k)) return act(k)
+        return
+      }
+      if (k === 'fog' && v.phase === 'play')
+        return show(
+          '<h2>Lá úp ' +
+            (chosenCard + 1) +
+            '</h2><p>Đánh lá này mà không xem trước. Nếu lá cần mục tiêu, máy chọn đối thủ kế tiếp hợp lệ. Nếu không đánh được, bạn phải rút.</p>' +
+            button('do:try:' + chosenCard, 'Đánh lá úp', 'gold') +
+            button('close', 'Hủy'),
+        )
+    }
+    if (k === 'fog') return
     const actions =
       kind === 'hand' ? v.actions.filter((x) => x.split(':')[0] === k) : []
     show(
@@ -432,27 +1863,31 @@ document.addEventListener('click', (e) => {
         '<p>' +
         cards[k][1] +
         '</p>' +
-        actions
-          .map((x) =>
-            button(
-              'do:' + x,
-              ['aim', 'hook'].includes(k)
-                ? 'Nhắm ' + esc(v.players[x.split(':')[1]].name)
-                : 'Đánh bài',
-              'gold',
-            ),
-          )
-          .join('') +
+        (kind === 'hand' && k === 'ice' && v.actions.includes('release')
+          ? button('do:release', 'Gỡ bom đang giữ', 'gold')
+          : '') +
+        (actions.length
+          ? ['aim', 'hook', 'blind'].includes(k)
+            ? button('target:' + k, glyph('target') + ' Chọn đối thủ', 'gold')
+            : button('do:' + k, 'Đánh bài', 'gold')
+          : '') +
         button('close', 'Đóng') +
         '</div>',
     )
   }
 })
+if (typeof EmberFX !== 'undefined') EmberFX.init()
 home()
+
+function readyTable() {
+  if (Stage3D.ready() || Stage3D.fallback()) Live.ready()
+  else setTimeout(readyTable, 100)
+}
+readyTable()
 if (online) {
-  room = JSON.parse(sessionStorage.getItem('ember') || 'null')
-  if (room) request('sync')
-  setInterval(() => {
-    if (room) request('sync')
-  }, 650)
+  room = JSON.parse(sessionStorage.getItem('vt.room') || 'null')
+  if (room) {
+    watchRoom()
+    request('sync')
+  }
 }

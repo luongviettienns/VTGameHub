@@ -4,21 +4,43 @@
   <meta name="viewport" content="width=device-width,initial-scale=1" />
   <title>Bom Nổ · VTGameHub</title>
   <link rel="stylesheet" href="game.css" />
+  <link rel="preload" as="script" href="assets3d.js" />
+  <link rel="preload" as="script" href="three-bundle.min.js" />
   <header>
-    <strong>VT<span>GameHub</span></strong>
+    <strong><a href="../../index.html">VT<span>GameHub</span></a></strong>
+    <button
+      id="menu"
+      aria-label="Tùy chọn"
+      aria-expanded="false"
+      data-a="menu"
+    ></button>
     <nav>
-      <button data-a="guide">Luật chơi</button
+      <button id="gfx" data-a="gfx" type="button" aria-pressed="true">
+        Đồ họa: Cao</button
+      ><button data-a="guide">Luật chơi</button
       ><button data-a="catalog">Bộ thẻ</button
-      ><button id="exit" data-a="home" hidden>Rời bàn</button>
+      ><button id="switch-game" hidden>Đổi sang Guess Who?</button>
+      <button id="exit" data-a="home" hidden>Rời bàn</button>
     </nav>
   </header>
+  <canvas id="stage3d" aria-hidden="true"></canvas>
+  <canvas id="fx" aria-hidden="true"></canvas>
+  <div id="fx-layer" aria-hidden="true"></div>
   <main></main>
+  <div id="impact" role="status"></div>
   <dialog>
     <button class="close" data-a="close" aria-label="Đóng">×</button>
     <article></article>
   </dialog>
   <div role="alert"></div>
+  <link rel="stylesheet" href="../../shared/room.css" />
+    <script src="../../profile.js"></script>
+    <script src="../../shared/online.js"></script>
   <script src="rules.js"></script>
   <script src="art.js"></script>
+  <script src="three-bundle.min.js"></script>
+  <script src="assets3d.js"></script>
+  <script src="stage3d.js"></script>
+  <script src="fx.js"></script>
   <script src="game.js"></script>
 </html>

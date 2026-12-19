@@ -1,0 +1,383 @@
+// A transparent game layer. Native controls underneath supply hit testing,
+// scrolling, keyboard focus and spoken labels. Repaint only when a sprite changes.
+const XaoHUD = (() => {
+  const layer = document.createElement('canvas')
+  layer.setAttribute('aria-hidden', 'true')
+  const ctx = layer.getContext('2d')
+  document.querySelector('#table').prepend(layer)
+  const q = (s) => document.querySelector(s)
+  const hand = q('#hand'),
+    controls = q('#actions'),
+    notice = q('#notice')
+  const cache = new Map()
+  const gold = '#efc673',
+    paper = '#fff3d6',
+    ink = '#102527'
+  function rounded(c, x, y, w, h, r, fill, border) {
+    c.beginPath()
+    c.roundRect(x, y, w, h, r)
+    c.fillStyle = fill
+    c.fill()
+    if (border) {
+      c.strokeStyle = border
+      c.lineWidth = 1
+      c.stroke()
+    }
+  }
+  function gradient(c, h, top, bottom) {
+    const g = c.createLinearGradient(0, 0, 0, h)
+    g.addColorStop(0, top)
+    g.addColorStop(1, bottom)
+    return g
+  }
+  function type(c, text, x, y, size, color, max, serif = false) {
+    c.fillStyle = color
+    c.font = 'bold ' + size + 'px ' + (serif ? '"Times New Roman"' : '"Segoe UI",sans-serif')
+    c.textAlign = 'center'
+    c.textBaseline = 'middle'
+    c.fillText(text, x, y, max)
+  }
+  function sprite(key, w, h, draw) {
+    if (!cache.has(key)) {
+      const image = document.createElement('canvas')
+      image.width = w * 2
+      image.height = h * 2
+      const c = image.getContext('2d')
+      c.scale(2, 2)
+      draw(c, w, h)
+      if (cache.size >= 150) cache.delete(cache.keys().next().value)
+      cache.set(key, image)
+    }
+    return cache.get(key)
+  }
+  function card(id) {
+    return sprite('face' + id, 108, 152, (c, w, h) => {
+      const rank = Xao.ranks[Xao.rank(id)],
+        suit = Xao.label(id).slice(-1)
+      const color = [1, 2].includes(id % 4) ? '#af2232' : '#162438'
+      rounded(c, 1, 1, w - 2, h - 2, 10, gradient(c, h, '#fffdf0', '#ecd6a9'), '#a5814d')
+      rounded(c, 5, 5, w - 10, h - 10, 7, 'transparent', '#c7a874')
+      for (let side = 0; side < 2; side++) {
+        type(c, rank, 21, 25, 30, color, 32, true)
+        type(c, suit, 21, 54, 30, color, 32, true)
+        c.translate(w, h)
+        c.rotate(Math.PI)
+      }
+      type(c, suit, 54, 78, 58, color, 58, true)
+    })
+  }
+  function plaque(x, y, w, h, accent = 'dark', glow = false) {
+    const img = sprite([accent, w, h].join('/'), w, h, (c, w, h) => {
+      const fill = {
+        dark: ['#203f3b', '#0a171b'],
+        red: ['#c63938', '#721027'],
+        gold: ['#ffe49b', '#dd8a31'],
+        off: ['#503c33', '#231b19'],
+      }[accent]
+      rounded(c, 1, 1, w - 2, h - 2, Math.min(13, h / 2), gradient(c, h, '#ffde8e', '#875224'))
+      rounded(c, 3, 3, w - 6, h - 6, 10, gradient(c, h, ...fill), '#361818')
+      for (const a of [9, w - 9]) {
+        c.fillStyle = accent === 'gold' ? '#944b16' : gold
+        c.beginPath()
+        c.arc(a, h / 2, 1.6, 0, 7)
+        c.fill()
+      }
+    })
+    ctx.save()
+    ctx.shadowColor = glow ? '#ffd063' : '#060404bb'
+    ctx.shadowBlur = glow ? 14 : 5
+    ctx.shadowOffsetY = glow ? 0 : 3
+    ctx.drawImage(img, x - w / 2, y - h / 2, w, h)
+    ctx.restore()
+  }
+  function lives(n, x, y, size) {
+    for (let j = 0; j < 2; j++)
+      type(ctx, '♥', x + (j - 0.5) * size, y, size + 1, j < n ? '#ff7465' : '#96709b', size, true)
+  }
+  function seats(v, names, e, t, w, h) {
+    const compact = h <= 520 || w < 660
+    const size = compact ? 12 : 14
+    const online = !!q('#room-tools')
+    const top = w < 480 && online ? 52 : 23
+    const step = Math.min(w * 0.331, h * 0.377)
+    const available = Math.min(148, step - 9)
+    const label = v.next < 0 ? '—' : v.next === v.i ? 'bạn' : names[v.next]
+    const line =
+      'Vòng ' +
+      v.round +
+      (v.dir === 1 ? ' ↻' : ' ↺') +
+      '   Bốc ' +
+      v.stock +
+      '   Kế ' +
+      (label.length > 9 ? label.slice(0, 8) + '…' : label)
+    ctx.save()
+    ctx.font = 'bold ' + size + 'px "Segoe UI",sans-serif'
+    const space = w / 2 - (names.length / 2 - 1) * step - available / 2 - 18
+    const singleRow = h <= 520 && space >= (online ? 202 : 166)
+    const bar = Math.min(
+      w - (online && w >= 480 ? 239 : 104),
+      ctx.measureText(line).width + 52,
+      compact ? 232 : 288,
+      singleRow ? space : Infinity,
+    )
+    const cx = bar / 2 + 9
+    const height = compact ? 21 : 24
+    function strip(x, y, width, active = false) {
+      ctx.shadowBlur = 0
+      rounded(
+        ctx,
+        x - width / 2,
+        y - height / 2,
+        width,
+        height,
+        7,
+        active ? '#43230ecc' : '#07131082',
+        active ? '#fdd480' : null,
+      )
+      ctx.shadowColor = '#05060b'
+      ctx.shadowBlur = 3
+      ctx.shadowOffsetY = 1
+    }
+    strip(cx, top, bar)
+    type(ctx, line, cx - 14, top, size, paper, bar - 48)
+    lives(v.life[v.i], cx + bar / 2 - 17, top, 12)
+    for (let j = 1; j < names.length; j++) {
+      const i = (v.i + j) % names.length,
+        side = j - names.length / 2
+      const x = w / 2 + side * step
+      const y = singleRow
+        ? top
+        : w / h < 0.92
+          ? Math.max(top + 32, h * 0.245)
+          : h <= 520
+            ? Math.max(top + 24, h * 0.118)
+            : h * (0.467 + Math.abs(side) * 0.071)
+      const draw = e?.type === 'pass' && t >= e.ms - 600 && e.i === i
+      const active = v.turn === i && !e
+      ctx.font = 'bold ' + size + 'px "Segoe UI",sans-serif'
+      const width = Math.min(available, Math.ceil(ctx.measureText(names[i]).width) + 72)
+      strip(x, y, width, active)
+      const col = active ? gold : paper
+      if (!v.life[i]) {
+        type(ctx, names[i] + ' · Gục', x, y, size, '#efcddd', width - 10)
+        continue
+      }
+      const right = x + width / 2
+      type(ctx, names[i], x - 26, y, size, col, width - 62)
+      const count =
+        e?.type === 'deal'
+          ? Math.min(
+              13,
+              Math.max(
+                0,
+                1 +
+                  Math.floor(
+                    (t - 1620 - (((i - v.opener) * v.dir + names.length) % names.length) * 65) /
+                      (65 * names.length),
+                  ),
+              ),
+            )
+          : v.counts[i]
+      rounded(ctx, right - 50, y - 4.5, 6, 9, 1, '#912135', '#ffdfad')
+      type(ctx, draw ? '+1' : String(count), right - 35, y, size - 1, draw ? gold : col, 16)
+      lives(v.life[i], right - 15, y, 11)
+    }
+    ctx.restore()
+  }
+  // Dialogs live in the browser's top layer. Give their artwork its own
+  // backing canvas so native focus and Escape still work.
+  const picker = q('#picker')
+  const board = document.createElement('canvas')
+  board.setAttribute('aria-hidden', 'true')
+  picker.prepend(board)
+  function paintPicker() {
+    if (!picker.open) return
+    const w = picker.clientWidth,
+      h = picker.scrollHeight
+    const c = board.getContext('2d')
+    board.width = w * 2
+    board.height = h * 2
+    c.scale(2, 2)
+    rounded(c, 1, 1, w - 2, h - 2, 18, gradient(c, h, '#125346', '#091718'), gold)
+    rounded(c, 6, 6, w - 12, h - 12, 14, 'transparent', '#a98042')
+    const top = picker.querySelector('h2')
+    type(c, top.textContent, w / 2, top.offsetTop + top.offsetHeight / 2, 21, paper, w - 38)
+    for (const [j, b] of [...picker.querySelectorAll('button')].entries()) {
+      const x = b.offsetLeft,
+        y = b.offsetTop,
+        bw = b.offsetWidth,
+        bh = b.offsetHeight
+      const focus = b.matches(':focus-visible,:hover')
+      const cancel = j === 13
+      rounded(
+        c,
+        x,
+        y,
+        bw,
+        bh,
+        7,
+        cancel ? '#122a2a' : gradient(c, bh + y, paper, focus ? '#ffbd53' : '#edd6a8'),
+        focus ? paper : gold,
+      )
+      type(
+        c,
+        b.textContent,
+        x + bw / 2,
+        y + bh / 2,
+        cancel ? 16 : 24,
+        cancel ? paper : ink,
+        bw - 8,
+        true,
+      )
+    }
+  }
+  let lastKey = '',
+    until = 0
+  const dirty = () => {
+    until = performance.now() + 250
+  }
+  for (const type of ['focusin', 'pointerover', 'pointerout']) picker.addEventListener(type, paintPicker)
+  new ResizeObserver(paintPicker).observe(picker)
+  for (const name of [
+    'pointerover',
+    'pointerdown',
+    'pointerout',
+    'focusin',
+    'focusout',
+    'scroll',
+    'resize',
+  ])
+    window.addEventListener(name, dirty, { capture: true, passive: true })
+  function draw(v, names, e, t, selected) {
+    const w = innerWidth,
+      h = innerHeight
+    const duel = e?.type === 'call'
+    const dpr = Math.min(devicePixelRatio, q('#quality').value === 'low' ? 1.3 : 2)
+    const key = [
+      w,
+      h,
+      dpr,
+      q('#result').hidden,
+      q('#again').textContent,
+      v.rev,
+      v.phase,
+      v.paused,
+      v.resume,
+      !!e,
+      selected,
+      q('time').textContent,
+      q('#turn').textContent,
+      notice.textContent,
+      q('#play').disabled,
+      hand.scrollLeft,
+      names.join('/'),
+    ].join('|')
+    if (lastKey === key && !e && performance.now() > until) return
+    lastKey = key
+    if (layer.width !== Math.round(w * dpr) || layer.height !== Math.round(h * dpr)) {
+      layer.width = Math.round(w * dpr)
+      layer.height = Math.round(h * dpr)
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+    }
+    ctx.clearRect(0, 0, w, h)
+    if (!duel) seats(v, names, e, t, w, h)
+    if (!q('#result').hidden) {
+      const result = q('#result'),
+        again = q('#again')
+      const r = result.getBoundingClientRect(),
+        x = w / 2,
+        y = r.y + r.height / 2
+      plaque(x, y, Math.round(r.width), Math.round(r.height), 'dark', true)
+      type(ctx, '✦   HẾT VÁN   ✦', x, r.top + 30, 14, gold, r.width - 24)
+      type(ctx, result.querySelector('h2').textContent, x, r.top + 71, 26, paper, r.width - 34)
+      if (!again.hidden) {
+        const b = again.getBoundingClientRect()
+        plaque(
+          x,
+          b.y + b.height / 2,
+          b.width + 24,
+          b.height,
+          'gold',
+          again.matches(':focus-visible,:hover'),
+        )
+        type(ctx, again.textContent, x, b.y + b.height / 2, 16, ink, b.width)
+      }
+      return
+    }
+    if (notice.textContent) {
+      const r = notice.getBoundingClientRect(),
+        width = Math.round(Math.min(w - 8, Math.max(200, r.width + 12)))
+      const y = r.top + r.height / 2
+      plaque(w / 2, y, width, 40, duel && t < 1450 ? 'red' : 'dark')
+      if (duel && t >= 1450) {
+        ctx.drawImage(card(e.card), w / 2 - width / 2 + 14, y - 23, 33, 46)
+        type(ctx, notice.lastChild.textContent, w / 2 + 17, y, 16, paper, width - 74)
+      } else type(ctx, notice.textContent, w / 2, y, w < 600 ? 15 : 19, paper, width - 30)
+    }
+    const r = q('#prompt').getBoundingClientRect(),
+      time = q('time').textContent
+    const aside = !duel && h <= 380 && w >= 600
+    const width = Math.round(Math.min(aside ? w*.34 : w - 12, Math.max(170, r.width + 32)))
+    const y = r.top + r.height / 2
+    const center = aside ? 8 + width / 2 : w / 2
+    if (aside) rounded(ctx,8,y-11,width,22,6,'#071310a8')
+    else plaque(center, y, width, h < 520 ? 26 : 32)
+    type(
+      ctx,
+      q('#turn').textContent,
+      center - (time ? 16 : 0),
+      y,
+      h < 520 ? 12 : 15,
+      paper,
+      width - (time ? 66 : 30),
+    )
+    if (time) type(ctx, time, center + width / 2 - 30, y, 14, parseInt(time) <= 3 ? '#ff8068' : gold, 33)
+    if (!duel || document.body.classList.contains('receiving')) {
+      const items = [...hand.children].sort(
+        (a, b) => Number(+a.dataset.card === selected) - Number(+b.dataset.card === selected),
+      )
+      for (const b of items) {
+        if (b.classList.contains('incoming')) continue
+        const r = b.getBoundingClientRect(),
+          id = Number(b.dataset.card)
+        if (r.right <= 0 || r.left >= w) continue
+        ctx.save()
+        ctx.shadowColor = '#0e0806a8'
+        ctx.shadowBlur = 6
+        ctx.shadowOffsetY = 3
+        if (id === selected || b.matches(':focus-visible')) {
+          ctx.shadowColor = gold
+          ctx.shadowBlur = 12
+          rounded(ctx, r.x - 2, r.y - 2, r.width + 4, r.height + 4, 7, gold)
+        }
+        ctx.drawImage(card(id), r.x, r.y, r.width, r.height)
+        ctx.restore()
+      }
+    }
+    for (const b of controls.children) {
+      if (b.hidden) continue
+      const r = b.getBoundingClientRect(),
+        x = r.x + r.width / 2,
+        y = r.y + r.height / 2
+      const mode = b.disabled ? 'off' : b.id === 'play' ? 'gold' : b.id === 'call' ? 'red' : 'dark'
+      plaque(
+        x,
+        y,
+        Math.round(r.width),
+        Math.round(r.height),
+        mode,
+        !b.disabled && b.matches(':hover,:focus-visible'),
+      )
+      type(
+        ctx,
+        b.textContent,
+        x,
+        y,
+        16,
+        mode === 'gold' ? ink : b.disabled ? '#c2afa0' : paper,
+        r.width - 28,
+      )
+    }
+  }
+  return { draw, paintPicker }
+})()

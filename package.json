@@ -1,0 +1,14 @@
+{
+  "name": "vtgamehub",
+  "private": true,
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "start": "node games/ember/server.cjs",
+    "test": "node --test games/ember/rules.test.cjs games/guess/rules.test.cjs games/xao/*.test.cjs shared/production.test.cjs"
+  },
+  "dependencies": {
+    "ws": "8.23.3"
+  }
+}

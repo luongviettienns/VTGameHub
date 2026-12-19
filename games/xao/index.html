@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="vi">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+  <title>XẠO! · VTGameHub</title>
+  <link rel="stylesheet" href="../../shared/room.css" />
+  <link rel="stylesheet" href="game.css" />
+  <body>
+    <canvas id="world" aria-hidden="true"></canvas>
+    <header>
+      <a href="../../" id="brand">VT<span>GameHub</span></a>
+      <details id="options">
+        <summary aria-label="Cài đặt" title="Cài đặt">
+          <svg
+            width="21"
+            height="21"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            aria-hidden="true"
+          >
+            <path d="M3 6h4m4 0h10M3 12h10m4 0h4M3 18h4m4 0h10" />
+            <circle cx="9" cy="6" r="2" />
+            <circle cx="15" cy="12" r="2" />
+            <circle cx="9" cy="18" r="2" />
+          </svg>
+        </summary>
+        <section>
+          <label for="quality">Đồ họa</label>
+          <select id="quality" aria-label="Chất lượng đồ họa" title="Đồ họa">
+            <option value="low">Thấp</option>
+            <option value="medium">Vừa</option>
+            <option value="high">Cao</option>
+          </select>
+          <button id="sound" aria-label="Bật hoặc tắt âm thanh">Âm bật</button>
+          <button id="help">Luật</button><button id="switch-game" hidden>Đổi sang Bom Nổ</button>
+        </section>
+      </details>
+      <button id="exit" hidden>Rời bàn</button>
+    </header>
+    <main id="menu">
+      <div class="mark">♠ &nbsp; BÀN BÀI ĐẤU TRÍ &nbsp; ♦</div>
+      <h1>XẠO!</h1>
+      <p>Úp một lá. Qua mặt cả bàn.</p>
+      <section id="home">
+        <label for="size">Số người, gồm cả bạn</label>
+        <select id="size">
+          <option value="2">2 người</option>
+          <option value="3">3 người</option>
+          <option selected value="4">4 người</option>
+        </select>
+        <button id="solo" class="gold">Chơi với máy</button>
+        <form id="join">
+          <button id="create" type="button">Tạo phòng</button
+          ><input
+            id="code"
+            aria-label="Mã phòng"
+            placeholder="Mã phòng"
+            required
+            maxlength="6"
+            pattern="[0-9a-fA-F]{6}"
+          /><button>Vào</button>
+        </form>
+        <button id="retry" type="button" hidden>Thử lại</button>
+      </section>
+      <section id="lobby" hidden>
+        <small>MÃ PHÒNG</small>
+        <h2></h2>
+        <div id="members"></div>
+        <button class="gold" id="start">Bắt đầu</button>
+      </section>
+    </main>
+    <div id="table" role="region" hidden>
+      <div id="notice" role="status"></div>
+      <div id="panel">
+        <div id="prompt"><b id="turn"></b> <time></time></div>
+        <div id="hand"></div>
+        <div id="actions">
+          <button id="pass">Bỏ +1</button>
+          <button id="play" class="gold">Đánh</button>
+          <button id="call" class="red">XẠO!</button>
+          <button id="manual">Chơi tiếp</button>
+        </div>
+      </div>
+      <div id="result" hidden>
+        <small>HẾT VÁN</small>
+        <h2></h2>
+        <button class="gold" id="again">Chơi lại</button>
+      </div>
+      <div id="pause" hidden></div>
+    </div>
+    <output role="alert"></output>
+    <dialog id="picker">
+      <h2>Chọn giá trị tuyên bố</h2>
+      <div></div>
+      <button>Hủy</button>
+    </dialog>
+    <dialog id="rules">
+      <h2>Luật XẠO!</h2>
+      <p>Mỗi người có 13 lá và 2 mạng. Hết bài hợp lệ hoặc trụ lại cuối cùng để thắng.</p>
+      <p>
+        Chọn một lá rồi bấm Đánh. Người mở chọn giá trị cho cả vòng. Dù bạn úp lá nào, mọi người cũng chỉ
+        nghe giá trị đó.
+      </p>
+      <p>
+        Hô XẠO! để lật lá vừa đánh. Sai giá trị thì người đánh mất mạng, đúng thì người bắt mất mạng. Bỏ
+        lượt phải bốc một lá. Cả hai hành động đều kết thúc vòng. Ghế mở luân phiên.
+      </p>
+      <p>
+        Khi hết bài bốc, cần ít nhất 3 người còn sống và 2 lá trên bàn để tráo lại. Nếu không, không thể
+        bỏ.
+      </p>
+      <p>
+        Lá cuối cho cả bàn 5 giây tranh quyền bắt. Bị bắt đúng phải mất mạng và bốc lại một lá. Hết chồng
+        bốc lúc đó thì bị loại ngay.
+      </p>
+      <button>Đã hiểu</button>
+    </dialog>
+    <script src="../../profile.js"></script>
+    <script src="../../shared/online.js"></script>
+    <script src="rules.js"></script>
+    <script src="../ember/three-bundle.min.js"></script>
+    <script src="salon.js"></script>
+    <script src="stage.js"></script>
+    <script src="hud.js"></script>
+    <script src="game.js"></script>
+  </body>
+</html>

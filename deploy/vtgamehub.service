@@ -1,0 +1,23 @@
+[Unit]
+Description=VTGameHub
+After=network.target
+
+[Service]
+WorkingDirectory=/opt/vtgamehub/current
+ExecStart=/usr/bin/node games/ember/server.cjs
+Environment=NODE_ENV=production
+Environment=ROOM_DB=/var/lib/vtgamehub/rooms.sqlite
+Environment=HOST=127.0.0.1
+EnvironmentFile=/etc/vtgamehub.env
+DynamicUser=yes
+StateDirectory=vtgamehub
+UMask=0077
+Restart=on-failure
+RestartSec=2s
+TimeoutStopSec=10s
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+
+[Install]
+WantedBy=multi-user.target

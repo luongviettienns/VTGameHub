@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>VTGameHub · Phòng chơi</title>
+    <link rel="stylesheet" href="hub.css" />
+    <link rel="stylesheet" href="shared/room.css" />
+  </head>
+  <body>
+    <header>
+      <a class="brand" href="index.html"><span>VT</span>GameHub</a
+      ><button class="identity"><img alt="" /><span></span><i>⌄</i></button>
+    </header>
+    <main>
+      <div class="heading">
+        <div>
+          <div class="eyebrow">PHÒNG CHƠI &nbsp; / &nbsp; 01</div>
+          <h1>Chọn bàn chơi</h1>
+        </div>
+        <span class="friends"
+          >2 – 4 người &nbsp; · &nbsp; Chơi với máy hoặc bạn bè</span
+        >
+        <form id="room" hidden>
+          <select aria-label="Game đầu tiên">
+            <option value="ember">Bom Nổ</option>
+            <option value="xao">XẠO!</option>
+            <option value="guess">Guess Who?</option>
+          </select>
+          <button type="button" id="create">Tạo phòng</button>
+          <input id="code" aria-label="Mã phòng" placeholder="Mã phòng" required maxlength="6" pattern="[a-fA-F0-9]{6}" />
+          <button>Tham gia</button>
+          <output role="alert"></output>
+        </form>
+      </div>
+      <div class="tables">
+        <a class="game ember" href="games/ember/index.html"
+          ><div class="cover"><div id="bomb"></div></div>
+          <div class="copy">
+            <small>ĐẤU BÀI &nbsp; / &nbsp; SINH TỒN</small>
+            <h2>Bom Nổ</h2>
+            <p>Né bom, cướp bài và trụ lại đến cuối ván.</p>
+            <b>Vào bàn <i>↗</i></b>
+          </div></a
+        >
+        <a class="game guess" href="games/guess/index.html"
+          ><div class="cover"><div id="people"></div></div>
+          <div class="copy">
+            <small>SUY LUẬN &nbsp; / &nbsp; 72 CHÂN DUNG</small>
+            <h2>Guess Who?</h2>
+            <p>Hỏi từng manh mối để tìm bí mật của người kế bên.</p>
+            <b>Vào bàn <i>↗</i></b>
+          </div></a
+        >
+        <a class="game xao" href="games/xao/index.html">
+          <div class="cover"><div class="aces" aria-hidden="true"><i>A♠</i><i>?</i><i>A♦</i></div></div>
+          <div class="copy"><small>ĐẤU TRÍ &nbsp; / &nbsp; HAI MẠNG</small>
+            <h2>XẠO!</h2><p>Úp một lá, đánh lừa cả bàn hoặc bắt ngay kẻ nói dối.</p>
+            <b>Vào bàn <i>↗</i></b></div>
+        </a>
+      </div>
+      <section class="profile" id="profile">
+        <div>
+          <h3>Nhân vật của bạn</h3>
+          <label for="nick">Biệt danh</label
+          ><input
+            id="nick"
+            maxlength="16"
+            placeholder="Nhập biệt danh"
+            autocomplete="nickname"
+          />
+        </div>
+        <div id="cast"></div>
+      </section>
+    </main>
+    <script src="profile.js"></script>
+    <script src="shared/decks/catalog.js"></script>
+    <script src="tools/decks/portrait.js"></script>
+    <script src="games/ember/art.js"></script>
+    <script>
+      const q = (s) => document.querySelector(s)
+      const form = q('#room')
+      async function enter(op) {
+        if (form.inert) return
+        form.inert = true
+        const game = q('#room select').value
+        try {
+          const response = await fetch(game === 'guess' ? '/guess-api' : game === 'xao' ? '/xao-api' : '/api', {
+            signal: AbortSignal.timeout(6000), method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              entryId: VT.entryId(op, q('#code').value.toUpperCase(), game),
+              op, code: q('#code').value.toUpperCase(), name: VT.name,
+              character: op === 'join' && !VT.chosen ? null : VT.cast, deck: 'night',
+            }),
+          })
+          const data = await response.json()
+          if (data.error) q('#room output').textContent = data.error
+          else VT.followRoom(data, 'hub')
+        } catch {
+          q('#room output').textContent = 'Không thể kết nối máy chủ.'
+        } finally {
+          form.inert = false
+        }
+      }
+      q('#create').onclick = () => enter('create')
+      form.onsubmit = (e) => {
+        e.preventDefault()
+        enter('join')
+      }
+      q('#bomb').innerHTML = ['ice', 'coal', 'look']
+        .map((k) => '<div>' + printArt(k) + '</div>')
+        .join('')
+      q('#people').innerHTML = [0, 1, 2]
+        .map(
+          (i) =>
+            '<img alt="" src="data:image/svg+xml;charset=utf-8,' +
+            encodeURIComponent(
+              drawPortrait(DECKS[i].id, DECKS[i].cards[[0, 8, 5][i]]),
+            ) +
+            '">',
+        )
+        .join('')
+      function paint() {
+        q('#cast').innerHTML = VT.picker('games/ember/')
+        q('.identity img').src = 'games/ember/cast-' + VT.cast + '.png'
+        q('.identity span').textContent = VT.name || VT.roster[VT.cast]
+      }
+      q('#cast').onclick = (e) => {
+        let btn = e.target.closest('[data-cast]')
+        if (btn) {
+          VT.select(+btn.dataset.cast)
+          paint()
+          q('[aria-pressed=true]').focus({ preventScroll: true })
+        }
+      }
+      q('.identity').onclick = () => q('#nick').focus()
+      q('#nick').oninput = (e) => {
+        VT.rename(e.target.value)
+        q('.identity span').textContent = VT.name || VT.roster[VT.cast]
+      }
+      window.onpageshow = () => {
+        q('#transfer')?.remove()
+        if (location.protocol.startsWith('http')) {
+          const session = JSON.parse(sessionStorage.getItem('vt.room') || 'null')
+          form.hidden = !!session
+          q('.friends').hidden = true
+          q('#resume')?.remove()
+          if (session) {
+            const link = document.createElement('a')
+            link.id = 'resume'
+            link.href = '/games/' + session.mode + '/'
+            link.textContent = 'Về phòng ' + session.code + ' →'
+            form.after(link)
+          }
+        }
+        q('#nick').value = VT.name
+        paint()
+      }
+    </script>
+  </body>
+</html>

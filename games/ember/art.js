@@ -86,6 +86,33 @@ const printArt = (() => {
     )
   }
   const props = {
+    plus: group(
+      'translate(114 103) rotate(-12)',
+      path('M-51 -12H-39V-25H-25V-12H-12V2H-25V15H-39V2H-51Z', paper) +
+        path(
+          'M-4 -10Q-3 -39 26 -33Q56 -26 23 5L17 10H44V27H-5V12Q44 -22 18 -19Q10 -19 11 -8Z',
+          paper,
+        ),
+    ),
+    hold:
+      group('translate(107 91) scale(1.14)', bomb) +
+      path(
+        'M49 96Q83 82 95 105Q85 126 53 119M165 98Q132 80 118 105Q124 124 160 119',
+        orange,
+      ),
+    blind:
+      path('M31 50Q92 82 148 48L145 81Q98 108 32 82Z', '#32233f') +
+      path('M145 66L172 45L160 73L176 89L144 79Z', '#563b79') +
+      group('translate(93 76) scale(.7)', star),
+    pool:
+      [-1, 0, 1]
+        .map((n, i) =>
+          group(
+            'translate(' + (86 + 39 * n) + ' 105) rotate(' + n * 17 + ')',
+            path('M-18 -25H18V25H-18Z', [red, blue, paper][i]) + star,
+          ),
+        )
+        .join('') + group('translate(148 65) rotate(103) scale(.72)', arrow),
     coal:
       group('translate(124 101) rotate(13) scale(1.36)', bomb) +
       group('translate(18 44) rotate(-25)', sweat),
@@ -112,6 +139,37 @@ const printArt = (() => {
       oval(126, 90, 21, 21, 'none') +
       path('M126 42V74M126 105V134M79 90H107M143 90H171') +
       oval(126, 90, 5, 5, red),
+    cluster:
+      path('M17 98Q90 69 163 98L159 119Q90 145 21 119Z', '#ffbf45') +
+      [0, 1, 2]
+        .map((j) =>
+          group(
+            'translate(' +
+              (39 + 51 * j) +
+              ' ' +
+              (j === 1 ? 110 : 100) +
+              ') rotate(' +
+              (j - 1) * 11 +
+              ')',
+            bomb,
+          ),
+        )
+        .join(''),
+    shuffle:
+      [-1, 0, 1]
+        .map((n, i) =>
+          group(
+            'translate(' + (91 + 39 * n) + ' 105) rotate(' + n * 26 + ')',
+            path('M-18 -25H18V25H-18Z', [paper, red, paper][i]) + star,
+          ),
+        )
+        .join('') +
+      path('M13 95Q6 54 38 50L29 39L60 50L38 73V60Q18 64 13 95Z', blue, 3) +
+      path(
+        'M167 46Q181 87 149 94L160 104L126 96L145 71L146 83Q168 78 167 46Z',
+        blue,
+        3,
+      ),
     wind:
       oval(125, 81, 9, 10, ink) +
       [0, 120, 240]
@@ -173,12 +231,18 @@ const printArt = (() => {
   }
   // Mood, position and lean of the kitchen cat for each scene.
   const pose = {
+    plus: [3, 63, 67, -9],
+    hold: [0, 79, 60, 5],
+    blind: [0, 88, 65, 0],
+    pool: [2, 78, 53, -7],
     coal: [0, 65, 68, -13],
     ice: [0, 88, 64, 8],
     look: [1, 85, 75, -8],
     push: [3, 64, 62, 14],
     skip: [0, 67, 70, 26],
     aim: [1, 61, 64, -10],
+    cluster: [3, 89, 54, -4],
+    shuffle: [0, 91, 54, 9],
     wind: [0, 58, 62, -18],
     hook: [3, 64, 67, 14],
     wall: [0, 90, 60, 5],

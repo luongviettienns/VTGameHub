@@ -1,0 +1,33 @@
+#room-tools { position:relative; font:600 13px/1.4 "Segoe UI",sans-serif; color:#ffdda3; z-index:80 }
+#room-tools summary { padding:8px; cursor:pointer; white-space:nowrap }
+#room-tools small { font:inherit; letter-spacing:0 }
+#room-tools section {
+  position:absolute; top:100%; right:0; width:min(315px,88vw);
+  background:#172121; color:#ffefd8; border:1px solid #90794b;
+  border-radius:14px; padding:14px; box-shadow:0 10px 36px #0009;
+  max-height:68dvh; overflow:auto;
+}
+#room-tools section > div { padding:7px 0; overflow-wrap:anywhere }
+#room-tools button { font-size:13px; padding:7px; margin:4px }
+.playing header.open nav #room-tools section { left:0; right:auto }
+.offline-seat::after { content:" · Mất kết nối"; color:#ffbf9e; font-size:12px }
+#connection:not(:empty), #transfer {
+  position:fixed; z-index:1000; padding:14px; background:#10191a; color:#ffdfb0;
+  text-align:center; inset:0 0 auto; pointer-events:none;
+}
+#transfer { inset:0; display:grid; place-content:center; font-size:22px; pointer-events:auto }
+.reveal-result { display:flex; gap:10px; align-items:center; text-align:left }
+.reveal-result img { width:52px; border-radius:7px }
+@media (prefers-reduced-motion:no-preference) {
+  .reveal-result img { animation:revealPortrait .45s ease-out }
+  @keyframes revealPortrait { from {transform:perspective(250px) rotateY(88deg)} }
+}
+@media(max-width:900px) {
+  header:has(#room-tools) { flex-wrap:wrap; height:auto; gap:4px }
+  header:has(#room-tools) > b {display:none}
+  header:has(#room-tools) nav {flex-wrap:wrap}
+  body:not(.playing) header:has(#room-tools) strong {display:block}
+  body:not(.playing) header:has(#room-tools) {height:auto; padding:6px}
+  body:not(.playing) header:has(#room-tools) nav {gap:4px}
+  header:not(.open) #room-tools section {position:fixed; top:75px; right:5vw}
+}

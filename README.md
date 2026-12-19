@@ -1,26 +1,50 @@
 # VTGameHub
 
-Web App hub chơi các mini board game online cùng bạn bè qua mã phòng / link mời.
+[Mở sảnh](index.html) để chọn biệt danh, nhân vật và bàn chơi. Dùng Node.js 24 trở lên. Chạy máy chủ từ thư mục gốc để tạo phòng 2–4 người.
 
-## Luồng tổng quan
+```sh
+npm ci
+npm start
+```
 
-1. Người chơi vào **Hub** (`/`) → nhập Nickname → chọn game.
-2. Vào trang riêng của game → **Tạo phòng** hoặc **Nhập mã vào phòng**.
-3. Trong phòng chờ → đủ người & sẵn sàng → bắt đầu trận.
+Mở [VTGameHub](http://127.0.0.1:4173/). Ba game dùng chung hồ sơ cục bộ và phòng chơi. Máy chủ giữ phòng trong RAM và lưu bản phục hồi SQLite. Xem [checklist production](docs/production.md). Muốn chơi trong mạng nội bộ, xem [hướng dẫn LAN](games/ember/README.md). Mở tệp HTML trực tiếp cũng chơi được với máy.
 
-## Tech Stack dự kiến (MVP)
+Tạo phòng ở Bom Nổ, Guess Who? hoặc XẠO!. Bạn bè có thể nhập mã ở game bất kỳ. Chủ phòng chọn game đích trong menu bàn hoặc menu mã phòng để đưa cả nhóm tới sảnh game mới. Trong ván Bom Nổ, nút đổi game nằm trong menu góc trái. Đổi giữa ván cần xác nhận kết thúc ván. Mã phòng, thứ tự ghế, nhân vật và biệt danh được giữ nguyên. Chủ phòng có thể chỉnh bộ đề hoặc tốc độ đọc trước khi bấm **Bắt đầu**. Dùng cùng tab để giữ phiên.
 
-- **Frontend (`client/`)**: Next.js (App Router), TypeScript, Tailwind CSS
-- **Backend (`server/`)**: Node.js, TypeScript, Socket.io (trạng thái phòng lưu in-memory)
-- **Dùng chung (`shared/`)**: TypeScript types & socket events
+Trong sảnh chờ của cả ba game, **Rời bàn** trả ghế ngay. Nếu chỉ mất kết nối, phòng giữ ghế 60 giây. Khi chủ phòng rời sảnh hoặc hết hạn giữ ghế, người tiếp theo nhận quyền chủ phòng. Chỉ bắt đầu khi có ít nhất hai người và tất cả ghế còn giữ đều kết nối.
 
-## Guess Who? · Luật dự kiến
+Ngay trên Hub, chọn game đầu tiên rồi bấm **Tạo phòng**. Bạn bè chỉ cần nhập mã và bấm **Tham gia**, không cần chọn đúng game. Nếu quay về Hub trong cùng tab, chọn **Về phòng** để nối lại phiên.
 
-Mặc định mỗi người đoán người ngồi kế tiếp. Đoán đúng thì hoàn thành nhiệm vụ và vẫn trả lời người khác. Đoán sai thì lượt sau bắt buộc hỏi. Chốt hạng cuối vòng khi chỉ còn tối đa một người chưa hoàn thành. Hardcore là lựa chọn loại trực tiếp.
+## Guess Who? · Vòng chân dung
 
-## Bom Nổ · Mini game 02
+[Mở bàn](games/guess/index.html) · Chơi với máy hoặc tạo phòng Đua suy luận. Ba bộ đề có 72 chân dung gốc. Mỗi người tìm bí mật của người kế bên. Đoán đúng vẫn trả lời câu hỏi, đoán sai phải hỏi ở lượt sau. Cuối vòng, xếp hạng theo vòng hoàn thành rồi số lần sai.
 
-[Chơi với máy](games/ember/index.html) · [Luật và hướng dẫn tạo phòng LAN](games/ember/README.md). Né **Lá Bom Nổ**, gài bẫy bạn bè và trụ lại đến cuối ván! Bàn chơi dành cho 2–4 người với 16 loại thẻ và 16 sự kiện.
+Bản chơi hiện tại dùng bảng 2D, câu hỏi mẫu, gập và mở thẻ riêng, một ván mỗi lần. Các phần bàn 3D, ảnh tự tải, Hardcore và đấu chuỗi thuộc đặc tả mở rộng. Sau khi sửa dữ liệu JSON, chạy `node tools/decks/catalog.cjs` để tạo lại danh mục trình duyệt.
+
+## Bom Nổ
+
+[Mở bàn](games/ember/index.html) · [Luật và hướng dẫn LAN](games/ember/README.md) · [Thẩm định nhân vật Mai](docs/art/mai.md). Bàn 3D có 22 loại thẻ và 16 sự kiện. Chủ phòng chỉnh thời gian đọc trong sảnh.
+
+## XẠO! · Bài nói dối
+
+[Mở bàn](games/xao/index.html) · [Luật đầy đủ](GAME_DESIGN.md). Mỗi người nhận 13 lá và hai mạng. Người mở chọn giá trị và úp một lá. Người tiếp theo đánh một lá, bỏ lượt và bốc một lá nếu được phép, hoặc hô **XẠO!** để lật lá gần nhất. Bên thua đối chất mất một mạng. Khi có người đánh lá cuối, mọi đối thủ còn sống có 5 giây để bắt. Nếu bị bắt đúng khi hết bài bốc, người đánh bị loại ngay.
+
+Trong ván, mỗi người còn sống có tổng cộng 30 giây chờ kết nối lại. Mở lại phòng trong cùng tab để tiếp tục. Bàn đếm ngược 3 giây sau khi mọi người trở lại. Chủ động rời bàn khi đang chơi sẽ bị xử thua. Nếu mọi người còn sống cùng hết thời gian chờ, ván hòa. Khách rời sau khi kết thúc vẫn để những người khác xem kết quả.
+
+Trong menu tùy chỉnh, chọn **Thấp** (giới hạn 30 FPS), **Vừa** hoặc **Cao** (tối đa 60 FPS). Có thể đổi giữa ván. Trình duyệt lưu lựa chọn cho lần sau.
+
+## Kiểm tra
+
+```sh
+npm test
+node tools/check_load.cjs
+node tools/check_load.cjs --mixed
+python games/ember/smoke.py
+python tools/check_hub.py
+python tools/check_xao.py
+```
+
+Các bộ kiểm tra giao diện dùng Python Playwright và Chrome.
 
 ## Tài liệu thiết kế game
 

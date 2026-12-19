@@ -6,7 +6,7 @@ function setup() {
   g.turn = 0
   return g
 }
-test('Private peek, forced ice use and secret reinsertion', () => {
+test('Private peek, manual ice use and secret reinsertion', () => {
   const g = setup()
   g.players[0].hand = ['ice', 'look']
   g.deck = ['coal', 'wind', 'coal']
@@ -16,6 +16,8 @@ test('Private peek, forced ice use and secret reinsertion', () => {
   assert.equal(E.act(g, 1, 'ok'), false)
   assert.equal(E.act(g, 0, 'ok'), true)
   E.act(g, 0, 'draw')
+  assert.equal(g.phase, 'defuse')
+  assert.ok(E.act(g, 0, 'ice'))
   assert.equal(g.phase, 'hide')
   assert.equal(E.act(g, 0, 'at:3'), false)
   const copy = structuredClone(g)
@@ -84,19 +86,466 @@ test('Aim transfers debt, clear skips all, swap preserves middle cards', () => {
   assert.equal(g.due, 1)
   assert.equal(g.deck.length, 3)
 })
-test('1500 simulated games conserve hot coals and end with one survivor', () => {
+test('1500 simulated games conserve bombs and end with one survivor', () => {
   for (let n = 2; n <= 4; n++)
     for (let t = 0; t < 500; t++) {
       const g = E.start(Array(n).fill('Guest'))
+      let extras = 0,
+        eliminated = 0
       while (g.phase !== 'end') {
         assert.ok(g.rev < 1000)
         assert.equal(
           g.deck.filter((k) => k === 'coal').length +
-            Number(g.phase === 'hide'),
-          g.players.filter((p) => p.alive).length - 1,
+            Number(['hide', 'defuse'].includes(g.phase)) +
+            g.players.filter((p) => p.held).length,
+          3 - eliminated + extras,
         )
-        assert.equal(E.act(g, E.actor(g), E.bot(g)), true)
+        const action = E.bot(g)
+        if (action.startsWith('place:')) extras += 3
+        assert.ok(extras <= 3)
+        assert.equal(E.act(g, E.actor(g), action), true)
+        if (g.move.out != null) eliminated++
+        const held = g.players.filter((p) => p.held)
+        assert.ok(held.length <= 1)
+        if (held.length) assert.ok(g.deck.includes('coal'))
+        assert.ok(g.phase === 'end' || E.view(g, E.actor(g)).actions.length)
       }
       assert.equal(g.players.filter((p) => p.alive).length, 1)
     }
+})
+
+test('Every playable face has a two-line caption, including the bomb', () => {
+  assert.deepEqual(Object.keys(E.cues).sort(), Object.keys(E.cards).sort())
+  for (const lines of Object.values(E.cues)) {
+    assert.equal(lines.length, 2)
+    assert.ok(lines.every((line) => line.length > 0 && line.length <= 21))
+  }
+})
+test('Public motions distinguish repeated draws without identifying private cards', () => {
+  const g = setup()
+  g.due = 3
+  g.deck = ['look', 'skip', 'coal', 'coal']
+  const copy = structuredClone(g)
+  copy.deck = ['push', 'aim', 'coal', 'coal']
+  for (let j = 0; j < 2; j++) {
+    for (const state of [g, copy]) assert.ok(E.act(state, 0, 'draw'))
+    assert.deepEqual(E.view(g, 1).move, { actor: 0, kind: 'draw' })
+    assert.deepEqual(E.view(g, 1), E.view(copy, 1))
+    assert.equal(E.view(g, 1).rev, j + 1)
+  }
+})
+test('Sort motion hides the selected permutation', () => {
+  const g = setup()
+  g.players[0].hand = ['sort']
+  g.deck = ['wind', 'skip', 'coal', 'coal']
+  E.act(g, 0, 'sort')
+  const copy = structuredClone(g)
+  E.act(g, 0, 'order:012')
+  E.act(copy, 0, 'order:210')
+  assert.deepEqual(E.view(g, 2), E.view(copy, 2))
+  assert.deepEqual(E.view(g, 2).move, { actor: 0, kind: 'order' })
+})
+
+test('Risk needle is monotone and crosses red only above 35 percent', () => {
+  let last = -1
+  for (let bombs = 0; bombs <= 100; bombs++) {
+    const { level, percent, position } = E.danger({ bombs, left: 100 })
+    assert.equal(percent, bombs)
+    assert.equal(
+      level,
+      bombs <= 10
+        ? 0
+        : bombs <= 20
+          ? 1
+          : bombs <= 35
+            ? 2
+            : bombs <= 50
+              ? 3
+              : bombs < 100
+                ? 4
+                : 5,
+    )
+    assert.ok(position > last && position <= 100)
+    assert.equal(position > 60, percent > 35)
+    last = position
+  }
+  for (const phase of ['end', 'hide'])
+    assert.equal(E.danger({ bombs: 1, left: 4, phase }), null)
+  assert.equal(E.danger({ bombs: 0, left: 0 }), null)
+})
+test('Only observers keep exact risk until the observed pile changes', () => {
+  const g = setup()
+  g.players[0].hand = ['look']
+  g.players[1].hand = ['sort', 'wind']
+  g.deck = ['aim', 'coal', 'wind', 'coal', 'skip']
+  const risk = (i) => E.danger(E.view(g, i))
+  E.act(g, 0, 'look')
+  E.act(g, 0, 'ok')
+  assert.equal(risk(0).percent, 0)
+  assert.equal(risk(1).percent, 40)
+  E.act(g, 0, 'draw')
+  assert.equal(E.view(g, 0).drawn, 'aim')
+  assert.equal(E.view(g, 1).drawn, null)
+  assert.equal(risk(0).percent, 100)
+  assert.equal(risk(1).percent, 50)
+  E.act(g, 1, 'sort')
+  E.act(g, 1, 'order:102')
+  assert.equal(risk(0).exact, false)
+  assert.equal(risk(1).percent, 0)
+  E.act(g, 1, 'wind')
+  assert.equal(risk(1).exact, false)
+})
+test('The room and clients share reading intervals without exposing a private face', () => {
+  const g = setup()
+  g.heat = 3
+  g.events = ['carousel']
+  g.deck = ['look', 'coal', 'coal']
+  g.players[0].hand = ['deep', 'ice']
+  E.act(g, 0, 'draw')
+  assert.equal(E.readMs, 2500)
+  assert.equal(E.lockMs(g), 3800 + 5100)
+  assert.deepEqual(
+    E.timeline(g).map((x) => x.key),
+    [null, 'carousel'],
+  )
+  assert.equal(E.view(g, 0).drawn, 'look')
+  for (let i = 0; i < 3; i++)
+    assert.deepEqual(E.timeline(E.view(g, i)), E.timeline(g))
+  const h = setup()
+  h.deck = ['wind', 'coal', 'coal']
+  h.players[0].hand = ['deep', 'ice']
+  E.act(h, 0, 'deep')
+  assert.deepEqual(
+    E.timeline(h).map((x) => x.key),
+    ['deep', 'coal'],
+  )
+  assert.equal(E.lockMs(h), 4800 + 3800)
+  assert.ok(E.act(h, 0, 'ice'))
+  assert.equal(E.lockMs(h), 4800)
+  E.act(h, 0, 'at:1')
+  assert.equal(E.lockMs(h), 400)
+  assert.equal(E.view(h, 1).knownTop, null)
+})
+
+test('Every seat gets protection, information, escape and one utility, rare cards stay in the pile', () => {
+  for (const n of [2, 3, 4]) {
+    const g = E.start(Array(n).fill('P'))
+    for (const { hand } of g.players) {
+      assert.deepEqual(hand.slice(0, 3), ['ice', 'look', 'skip'])
+      assert.ok(['back', 'deep', 'wind'].includes(hand[3]))
+      assert.equal(hand.length, 4)
+    }
+    assert.equal(g.deck.length, 8 * n + 12)
+    assert.equal(g.deck.filter((k) => k === 'coal').length, 3)
+    for (const k of ['cluster', 'shuffle', 'aim', 'clear', 'sort', 'swap'])
+      assert.equal(g.deck.filter((c) => c === k).length, 1)
+    assert.equal(
+      g.deck.filter((k) => k === 'wall').length,
+      g.deck.filter((k) => k === 'hook').length,
+    )
+  }
+})
+test('A cluster can start at every gap, is contiguous, private and never pays debt', () => {
+  const g = setup()
+  g.due = 3
+  g.deck = ['skip', 'look', 'aim', 'coal', 'coal']
+  g.players[0].hand = ['cluster', 'shuffle']
+  g.players[1].known = [false, true]
+  assert.ok(E.act(g, 0, 'cluster'))
+  assert.deepEqual(E.view(g, 1).actions, [])
+  assert.equal(E.act(g, 0, 'draw'), false)
+  assert.equal(E.act(g, 1, 'place:0'), false)
+  for (const action of ['place:-1', 'place:6', 'place:1.5', 'place:0:1'])
+    assert.equal(E.act(g, 0, action), false)
+  let publicView
+  for (let i = 0; i <= g.deck.length; i++) {
+    const state = structuredClone(g)
+    assert.ok(E.act(state, 0, 'place:' + i))
+    assert.deepEqual(state.deck, [
+      ...g.deck.slice(0, i),
+      'coal',
+      'coal',
+      'coal',
+      ...g.deck.slice(i),
+    ])
+    assert.equal(state.due, 3)
+    assert.equal(state.turn, 0)
+    assert.equal(state.phase, 'play')
+    assert.equal(E.view(state, 1).bombs, 5)
+    assert.equal(E.view(state, 1).knownTop, null)
+    publicView ??= E.view(state, 1)
+    assert.deepEqual(E.view(state, 1), publicView)
+    assert.equal(E.act(state, 0, 'place:0'), false)
+  }
+})
+test('Only the planter can anticipate the cluster. Clean shuffle keeps alarm, debt and cards', () => {
+  const g = setup()
+  g.deck = ['look', 'coal', 'coal']
+  g.due = 3
+  g.players[0].hand = ['cluster', 'shuffle']
+  for (const action of ['cluster', 'place:1', 'draw'])
+    assert.ok(E.act(g, 0, action))
+  assert.equal(E.drawsDue(E.view(g, 0)), 2)
+  assert.equal(E.drawsDue(E.view(g, 1)), 0)
+  assert.equal(E.view(g, 0).knownTop, true)
+  assert.equal(E.view(g, 1).knownTop, null)
+  g.heat = 3
+  const deck = [...g.deck].sort()
+  assert.ok(E.act(g, 0, 'shuffle'))
+  assert.deepEqual([...g.deck].sort(), deck)
+  assert.equal(g.heat, 3)
+  assert.equal(g.due, 2)
+  assert.equal(E.view(g, 0).knownTop, null)
+})
+test('A saved bomb counts as a draw even before reinsertion and elimination ends debt', () => {
+  const g = setup()
+  g.deck = ['coal', 'coal']
+  g.players[0].hand = ['ice']
+  g.due = 2
+  E.act(g, 0, 'draw')
+  assert.equal(E.drawsDue(E.view(g, 0)), 1)
+  E.act(g, 0, 'ice')
+  E.act(g, 0, 'at:0')
+  assert.equal(E.drawsDue(E.view(g, 0)), 1)
+  E.act(g, 0, 'draw')
+  assert.equal(E.drawsDue(E.view(g, 0)), 0)
+  assert.equal(g.players[0].alive, false)
+  assert.equal(E.drawsDue(E.view(g, 1)), 1)
+})
+
+test('Elimination reserves the shot after the last read, including seat zero', () => {
+  for (const [kind, ms] of [
+    ['draw', 6000],
+    ['deep', 10800],
+    ['explode', 2700],
+    ['pick', 2700],
+  ]) {
+    const v = { move: { kind, out: 0, bomb: true } }
+    assert.equal(E.lockMs(v), ms)
+  }
+})
+test('Turn budget survives card play, interruptions and unlimited debt', () => {
+  assert.equal(E.phaseMs('play'), 30000)
+  for (const phase of ['peek', 'block']) assert.equal(E.phaseMs(phase), 10000)
+  for (const phase of ['plant', 'hide', 'sort'])
+    assert.equal(E.phaseMs(phase), 15000)
+  const g = setup()
+  g.players[0].hand = ['hook']
+  assert.ok(E.act(g, 0, 'hook:1'))
+  const left = E.nextBudget(g, 'play', 17300)
+  assert.ok(E.act(g, 1, 'allow'))
+  assert.equal(E.nextBudget(g, 'block', 0, left), 17300)
+  assert.ok(E.act(g, 0, 'pick:0'))
+  g.deck.unshift('look')
+  g.due = 2
+  assert.ok(E.act(g, 0, 'draw'))
+  assert.equal(E.nextBudget(g, 'play', 0), 30000)
+  g.players[0].hand = ['push']
+  g.due = 6
+  E.act(g, 0, 'push')
+  assert.equal(g.due, 7)
+})
+test('Voluntary release keeps time, paying a draw or changing turn restores it', () => {
+  const g = setup()
+  g.players[0].held = true
+  g.players[0].hand = ['ice', 'ice', 'skip']
+  g.due = 2
+  assert.ok(E.act(g, 0, 'release'))
+  const saved = E.nextBudget(g, 'play', 2000)
+  assert.ok(E.act(g, 0, 'at:0'))
+  assert.equal(E.nextBudget(g, 'hide', 12000, saved), 2000)
+  assert.ok(E.act(g, 0, 'draw'))
+  assert.ok(E.act(g, 0, 'ice'))
+  assert.ok(E.act(g, 0, 'at:0'))
+  assert.equal(E.nextBudget(g, 'hide', 12000, saved), E.playMs)
+  g.players[0].held = true
+  g.players[0].hand = ['spark', 'skip']
+  g.players[1].hand = []
+  g.events = ['fair']
+  assert.ok(E.act(g, 0, 'spark'))
+  assert.equal(g.turn, 1)
+  assert.equal(E.nextBudget(g, 'play', 500), E.playMs)
+})
+test('Blind play follows the direction past ineligible seats and can release a bomb', () => {
+  const g = E.start(['A', 'B', 'C', 'D'])
+  g.turn = 0
+  g.dir = -1
+  g.players[0].blind = true
+  g.players[0].hand = ['hook', 'ice']
+  g.players[3].hand = []
+  assert.ok(E.act(g, 0, 'try:0'))
+  assert.equal(g.target, 2)
+  assert.ok(E.act(g, 2, 'allow'))
+  assert.ok(E.act(g, 0, 'pick:0'))
+  g.players[0].held = true
+  assert.ok(E.act(g, 0, 'try:0'))
+  assert.equal(g.phase, 'hide')
+  assert.equal(g.players[0].held, false)
+  assert.equal(g.move.kind, 'release')
+})
+test('Timeout defaults are legal and no move history is exposed', () => {
+  const g = setup()
+  g.players[0].hand = ['ice', 'sort', 'cluster', 'look', 'hook']
+  g.deck = ['coal', 'skip', 'coal']
+  for (const [cmd, expect] of [
+    ['look', 'ok'],
+    ['sort', 'order:012'],
+    ['hook:1', 'allow'],
+    ['cluster', 'place:'],
+  ]) {
+    const t = structuredClone(g)
+    E.act(t, 0, cmd)
+    const action = E.timeoutAction(t)
+    assert.ok(action.startsWith(expect))
+    assert.ok(E.act(t, E.actor(t), action))
+    assert.ok(!('log' in E.view(t, 1)))
+  }
+  assert.equal(E.timeoutAction(g), 'draw')
+  E.act(g, 0, 'draw')
+  assert.equal(E.timeoutAction(g), 'explode')
+  E.act(g, 0, 'ice')
+  assert.ok(E.timeoutAction(g).startsWith('at:'))
+})
+test('A stolen shield stays private and a public reveal only lasts one move', () => {
+  const g = setup()
+  g.players[0].hand = ['hook', 'spark']
+  g.players[1].hand = ['ice']
+  E.act(g, 0, 'hook:1')
+  const copy = structuredClone(g)
+  copy.players[1].hand = ['look']
+  for (const state of [g, copy]) {
+    E.act(state, 1, 'allow')
+    E.act(state, 0, 'pick:0')
+  }
+  assert.deepEqual(E.view(g, 2), E.view(copy, 2))
+  assert.equal(E.view(g, 0).hand.at(-1), 'ice')
+  g.events = ['scout']
+  E.act(g, 0, 'spark')
+  assert.ok(E.view(g, 2).reveal)
+  E.act(g, 0, 'draw')
+  assert.equal(E.view(g, 2).reveal, null)
+})
+
+test('Only one live bomb may be held and the last pile bomb recalls it before resolution', () => {
+  const g = setup()
+  g.deck = ['coal', 'coal', 'skip', 'coal']
+  g.players[0].hand = ['hold', 'wind']
+  g.players[1].hand = ['hold', 'ice', 'look']
+  E.act(g, 0, 'draw')
+  assert.ok(E.act(g, 0, 'hold'))
+  E.act(g, 1, 'draw')
+  assert.equal(E.act(g, 1, 'hold'), false)
+  assert.ok(E.act(g, 1, 'ice'))
+  E.act(g, 1, 'at:0')
+  g.players[2].hand = ['look']
+  E.act(g, 2, 'draw')
+  g.players[0].hand.push('ice')
+  E.act(g, 0, 'draw')
+  E.act(g, 1, 'draw')
+  assert.equal(
+    g.players.some((p) => p.held),
+    false,
+  )
+  assert.ok(g.deck.includes('coal'))
+  assert.equal(g.move.returned, 0)
+  const h = setup()
+  h.deck = ['coal', 'skip']
+  h.players[0].hand = ['ice', 'hold']
+  E.act(h, 0, 'draw')
+  assert.equal(E.act(h, 0, 'hold'), false)
+})
+test('Stealing the last ordinary card detonates the held bomb. No index in move.', () => {
+  const g = setup()
+  g.players[1].held = true
+  g.players[1].hand = ['ice']
+  g.players[0].hand = ['hook']
+  E.act(g, 0, 'hook:1')
+  E.act(g, 1, 'allow')
+  assert.equal(g.phase, 'pick')
+  assert.equal(E.act(g, 0, 'pick:1'), false)
+  assert.ok(E.act(g, 0, 'pick:0'))
+  assert.equal(g.players[1].alive, false)
+  assert.equal(g.players[0].hand[0], 'ice')
+  assert.deepEqual(E.view(g, 2).move, {
+    actor: 0,
+    kind: 'pick',
+    target: 1,
+    out: 1,
+  })
+})
+test('Blind turn masks faces and commands and grants a single indexed rescue attempt', () => {
+  const g = setup()
+  g.deck = ['coal', 'coal', 'look']
+  g.players[0].hand = ['blind', 'skip']
+  g.players[1].hand = ['plus', 'ice', 'hold']
+  E.act(g, 0, 'blind:1')
+  E.act(g, 0, 'skip')
+  assert.deepEqual(E.view(g, 1).hand, ['fog', 'fog', 'fog'])
+  assert.deepEqual(E.view(g, 1).actions, ['draw', 'try:0', 'try:1', 'try:2'])
+  E.act(g, 1, 'draw')
+  assert.equal(E.act(g, 1, 'ice'), false)
+  const h = structuredClone(g)
+  assert.ok(E.act(g, 1, 'save:0'))
+  assert.equal(g.players[1].alive, false)
+  assert.equal(g.due, 1)
+  assert.equal(E.act(g, 1, 'save:1'), false)
+  assert.ok(E.act(h, 1, 'save:1'))
+  assert.equal(h.phase, 'hide')
+  E.act(h, 1, 'at:1')
+  assert.equal(h.players[1].blind, false)
+})
+test('+2 chains, and contributions are shuffled only when all eligible seats commit', () => {
+  const g = setup()
+  for (const p of g.players) p.hand = ['plus', 'skip', 'look']
+  for (let i = 0; i < 3; i++) {
+    E.act(g, i, 'plus')
+    assert.equal(g.due, 2 * (i + 1))
+  }
+  g.players[0].hand.push('pool')
+  g.players[1].hand = []
+  const count = g.deck.length
+  E.act(g, 0, 'pool')
+  assert.ok(E.act(g, 0, 'give:0'))
+  assert.equal(E.actor(g), 2)
+  assert.equal(g.deck.length, count)
+  assert.ok(E.act(g, 2, 'give:1'))
+  assert.equal(g.deck.length, count + 2)
+  assert.equal(g.due, 6)
+  assert.equal(g.phase, 'play')
+  assert.equal(g.move.mixed, true)
+})
+
+test('A held bomb explodes before a final card can replace itself. Voluntary release costs no draw.', () => {
+  const g = setup()
+  g.players[0].held = true
+  g.players[0].hand = ['chill']
+  const copy = structuredClone(g)
+  E.act(g, 0, 'chill')
+  assert.equal(g.players[0].alive, false)
+  assert.equal(g.move.kind, 'explode')
+  copy.players[0].hand = ['ice']
+  assert.ok(E.act(copy, 0, 'release'))
+  assert.ok(E.act(copy, 0, 'at:0'))
+  assert.equal(copy.players[0].held, false)
+  assert.equal(copy.turn, 0)
+  assert.equal(copy.due, 1)
+})
+
+test('Host pace changes each read consistently without speeding up a physical motion', () => {
+  const g = setup()
+  g.move = { kind: 'deep', actor: 0 }
+  for (const [pace, ms] of Object.entries({
+    fast: 1200,
+    normal: 2500,
+    relaxed: 4000,
+  })) {
+    g.pace = pace
+    assert.equal(E.readTime(g), ms)
+    assert.equal(E.lockMs(g), 3600 + 2 * ms)
+    for (const i of [0, 1, 2]) assert.equal(E.lockMs(E.view(g, i)), E.lockMs(g))
+  }
+  g.pace = 'unknown'
+  assert.equal(E.readTime(g), 2500)
+  g.move = { kind: 'explode', out: 1 }
+  assert.equal(E.lockMs(g), 2700)
 })
