@@ -3,6 +3,7 @@ services:
     name: vtgamehub
     runtime: node
     plan: free
+    region: singapore
     branch: codex/railway-free
     buildCommand: npm ci --omit=dev
     startCommand: node games/ember/server.cjs
