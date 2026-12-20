@@ -150,7 +150,7 @@ function lobby(data) {
         (n, i) =>
           '<span><img src="cast-' +
           data.cast[i] +
-          '.png" alt="">' +
+          '.webp" alt="">' +
           esc(n) +
           (i === data.i ? ' · Bạn' : '') + ' · ' + Live.label(data,i) +
           '</span>',
@@ -533,7 +533,7 @@ function seatMarkup(x, i) {
     (x.alive ? ' · ' + x.count + ' lá' : '') +
     '"><img src="cast-' +
     v.cast[i] +
-    '.png" alt=""><span>' +
+    '.webp" alt=""><span>' +
     (game && i !== 0 ? '<small>BOT · </small>' : '') + esc(x.name) +
     '</span>' +
     glyph(x.alive ? 'cards' : 'skull') +

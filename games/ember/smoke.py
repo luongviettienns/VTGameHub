@@ -21,9 +21,15 @@ try:
         p=page((root/'index.html').as_uri(),1920,1080)
         p.wait_for_function("typeof Stage3D !== 'undefined' && Stage3D.ready() === true")
         clips=set(p.evaluate("Stage3D.debugState().clips"))
-        expected={'IdleHold','FanCards','PlayCard','DrawCard','StealCard','StealReact','PeekCards','BlastReact','PowderBurst','VictoryTease'}
+        expected={'IdleHold','BlastReact','PowderBurst','VictoryTease'}
+        removed={'FanCards','PlayCard','DrawCard','StealCard','StealReact','PeekCards'}
         assert expected.issubset(clips), f"Missing clips: {expected - clips}"
+        assert not (removed & clips), f"Dead clips still present: {removed & clips}"
         assert p.evaluate("document.body.dataset.gfx")=='high'
+        assert p.evaluate("Stage3D.debugState().shadows")
+        choose(p,'gfx')
+        assert p.evaluate("document.body.dataset.gfx")=='medium'
+        assert p.evaluate("!Stage3D.debugState().shadows")
         choose(p,'gfx')
         assert p.evaluate("document.body.dataset.gfx")=='low'
         assert p.evaluate("getComputedStyle(document.getElementById('fx')).display")=='none'
@@ -219,6 +225,7 @@ try:
         p1366.close()
         mobile=page((root/'index.html').as_uri(),390,844)
         mobile.wait_for_function('Stage3D.ready()')
+        assert mobile.evaluate("document.body.dataset.gfx")=='medium'
         choose(mobile,'gfx')
         mobile.locator('[data-a=solo]').tap()
         mobile.evaluate("game.turn=0;game.players[0].hand=['ice','spark','aim'];game.events=['reverse'];v=Ember.view(game,0);render()")

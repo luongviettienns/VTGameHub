@@ -497,7 +497,9 @@ function frameUI() {
         : 'Tiếp tục sau ' + Math.max(0, Math.ceil((v.resume - elapsed) / 1000)) + 's'
   }
   const left = v.paused ? v.remaining : Math.max(0, v.remaining - Math.max(0, elapsed - v.lock))
-  $('time').textContent = acting || v.phase === 'end' ? '' : Math.ceil(left / 1000) + 's'
+  const timer = $('time')
+  const seconds = acting || v.phase === 'end' ? '' : Math.ceil(left / 1000) + 's'
+  if (timer.textContent !== seconds) timer.textContent = seconds
   let target = null
   if (acting && !reduced.matches && e.type === 'deal') {
     const n = names.length
@@ -528,7 +530,13 @@ function frameUI() {
 }
 let lastFrame = -Infinity
 function animate(ts = performance.now()) {
-  const interval = 1000 / (XaoStage.fps || 60)
+  if (document.hidden) {
+    requestAnimationFrame(animate)
+    return
+  }
+  const moving = v && !v.paused && elapsed < v.lock
+  const rate = !v ? 4 : moving ? (XaoStage.fps || 60) : Math.max(4, XaoStage.idle || 0)
+  const interval = 1000 / rate
   const delta = ts - lastFrame
   if (delta < interval - 0.5) {
     requestAnimationFrame(animate)

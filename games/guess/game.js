@@ -26,7 +26,7 @@ function portrait(deck, i, sample) {
     sheet + '.webp" alt="' + deck.cards[i].name + '"></span>'
 }
 const cast = (id) =>
-  '<img class="avatar" src="../ember/cast-' + id + '.png" alt="">'
+  '<img class="avatar" src="../ember/cast-' + id + '.webp" alt="">'
 function warn(s) {
   $('output').textContent = s
   clearTimeout(warn.timer)

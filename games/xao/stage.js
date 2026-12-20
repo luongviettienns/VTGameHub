@@ -4,26 +4,28 @@ const XaoStage = (() => {
     canvas = document.querySelector('#world')
   const selector = document.querySelector('#quality')
   const profiles = {
-    low: { dpr: 1, fps: 30, segments: 12, extra: 0 },
-    medium: { dpr: 1.3, fps: 60, segments: 16, extra: 1 },
-    high: { dpr: 1.6, fps: 60, segments: 20, extra: 2 },
+    low: { dpr: 1, pixels: 1050000, fps: 30, idle: 0, segments: 12, extra: 0, tex: 0.5 },
+    medium: { dpr: 1.25, pixels: 1700000, fps: 60, idle: 10, segments: 16, extra: 1, tex: 0.75 },
+    high: { dpr: 1.6, pixels: 3000000, fps: 60, idle: 20, segments: 20, extra: 2, tex: 1 },
   }
   let preference
   try {
-    preference = localStorage.getItem('vt.xao.quality')
+    preference = localStorage.getItem('vt.gfx') || localStorage.getItem('vt.xao.quality')
   } catch {}
   selector.value = Object.hasOwn(profiles, preference)
     ? preference
-    : matchMedia('(pointer:coarse)').matches
-      ? 'medium'
-      : 'high'
+    : matchMedia('(prefers-reduced-motion: reduce)').matches
+      ? 'low'
+      : matchMedia('(pointer:coarse)').matches
+        ? 'medium'
+        : 'high'
   let quality = profiles[selector.value]
   let renderer
   try {
-    renderer = new T.WebGLRenderer({ canvas, antialias: true, alpha: true })
+    renderer = new T.WebGLRenderer({ canvas, antialias: selector.value !== 'low', alpha: true })
   } catch {
     selector.hidden = true
-    return { draw() {} }
+    return { draw() {}, debugState: () => ({ quality: selector.value, renders: 0 }) }
   }
   const scene = new T.Scene(),
     camera = new T.PerspectiveCamera(39, 1, 0.05, 55)
@@ -70,7 +72,8 @@ const XaoStage = (() => {
   const lamp = new T.PointLight(0xffda8c, 14, 9)
   lamp.position.set(0, 3, -0.4)
   scene.add(lamp)
-  const detail = buildSalon(T, { scene, group, mesh, box, shape, brass })
+  const salon = buildSalon(T, { scene, group, mesh, box, shape, brass }, quality.tex)
+  const detail = salon.setDetail
   // Soft contact shadows on the felt, shared texture for the cast and cards.
   function shadowMap() {
     const c = document.createElement('canvas')
@@ -171,25 +174,33 @@ const XaoStage = (() => {
   const upperAxis = new V(0, -0.23, 0.34),
     lowerAxis = new V(0, 0, 0.32)
   const handAxis = new V(0, 0, 1)
+  const upperNorm = upperAxis.clone().normalize()
   const reachA = upperAxis.length(),
     reachB = lowerAxis.length()
-  function reach({ arm, elbow, paw }, point, weight, bend = -1) {
+  const _rP = new V(), _rPole = new V(), _rUpper = new V(), _rLower = new V()
+  const _rQ1 = new T.Quaternion(), _rQ2 = new T.Quaternion()
+  const _aim = new V(), _tPos = new V(), _up = new V(0, 1, 0)
+  const _pPath = new V(), _pContact = new V(), _from = new V(), _to = new V(), _hand = new V()
+  const _defAnchor = new V(0.2, 0.32, 2.9), _sCenter = new V()
+  const _palmE = new T.Euler(), _palmQ = new T.Quaternion(), _localQ = new T.Quaternion()
+  function reach({ arm, elbow }, point, weight, bend = -1) {
     if (weight <= 0) return
-    const p = arm.parent.worldToLocal(point).sub(arm.position)
-    const d = Math.max(0.1, Math.min(p.length(), reachA + reachB - 0.001))
-    const axis = p.normalize()
-    const pole = new V(0.22, bend, 0.28)
-    pole.addScaledVector(axis, -pole.dot(axis)).normalize()
+    _rP.copy(point)
+    arm.parent.worldToLocal(_rP).sub(arm.position)
+    const d = Math.max(0.1, Math.min(_rP.length(), reachA + reachB - 0.001))
+    _rP.normalize()
+    _rPole.set(0.22, bend, 0.28)
+    _rPole.addScaledVector(_rP, -_rPole.dot(_rP)).normalize()
     const along = (reachA ** 2 - reachB ** 2 + d * d) / (2 * d)
-    const upper = axis
-      .clone()
+    _rUpper
+      .copy(_rP)
       .multiplyScalar(along)
-      .addScaledVector(pole, Math.sqrt(Math.max(0, reachA ** 2 - along ** 2)))
-    const lower = axis.multiplyScalar(d).sub(upper)
-    const a = new T.Quaternion().setFromUnitVectors(upperAxis.clone().normalize(), upper.normalize())
-    const b = new T.Quaternion().setFromUnitVectors(handAxis, lower.normalize())
-    arm.quaternion.slerp(a, weight)
-    elbow.quaternion.slerp(a.invert().multiply(b), weight)
+      .addScaledVector(_rPole, Math.sqrt(Math.max(0, reachA ** 2 - along ** 2)))
+    _rLower.copy(_rP).multiplyScalar(d).sub(_rUpper)
+    _rQ1.setFromUnitVectors(upperNorm, _rUpper.normalize())
+    _rQ2.setFromUnitVectors(handAxis, _rLower.normalize())
+    arm.quaternion.slerp(_rQ1, weight)
+    elbow.quaternion.slerp(_rQ1.invert().multiply(_rQ2), weight)
   }
   const cats = palettes.map((_, i) => character(i))
   function texture() {
@@ -269,7 +280,13 @@ const XaoStage = (() => {
   let w,
     h,
     last = -Infinity,
-    wasAnimating = false
+    wasAnimating = false,
+    dirty = true,
+    staticDirty = true,
+    lastStateKey = '',
+    renders = 0,
+    staticUploads = 0,
+    colorUploads = 0
   // The near paw is separate from the seated rig, whose head sits behind the POV camera.
   const grip = group(scene)
   oval(grip, ivory, 0.145, -0.085, -0.075, 0.183, 0.145, 0.13)
@@ -295,70 +312,111 @@ const XaoStage = (() => {
   })
   // Keep the animated hierarchy as the source of transforms. Draw repeated opaque
   // meshes in batches, with a separate instance colour for each original mesh.
+  // Static salon meshes only upload when quality detail changes.
+  const isInRoom = (obj) => {
+    let n = obj
+    while (n) {
+      if (n === salon.room) return true
+      n = n.parent
+    }
+    return false
+  }
   const solids = new T.MeshStandardMaterial({ roughness: 0.68 })
   const batches = new Map()
   scene.traverse((obj) => {
     if (!obj.isMesh || obj.material.transparent || !obj.material.isMeshStandardMaterial) return
     if (obj.material.map && obj.material !== back) return
     const geo = obj.geometry
-    const id = geo.type + JSON.stringify(geo.parameters) + (obj.material === back ? 'back' : '')
+    const isStatic = isInRoom(obj)
+    const id = geo.type + JSON.stringify(geo.parameters) + (obj.material === back ? 'back' : '') + (isStatic ? 'S' : 'D')
     if (!batches.has(id))
-      batches.set(id, { geo, items: [], material: obj.material === back ? back : solids })
+      batches.set(id, { geo, items: [], material: obj.material === back ? back : solids, isStatic })
     batches.get(id).items.push(obj)
   })
   const groups = []
-  for (const { geo, items, material } of batches.values()) {
+  for (const { geo, items, material, isStatic } of batches.values()) {
     if (items.length < 2) continue
     const batch = new T.InstancedMesh(geo, material, items.length)
     batch.frustumCulled = false
-    batch.instanceMatrix.setUsage(T.DynamicDrawUsage)
+    batch.instanceMatrix.setUsage(isStatic ? T.StaticDrawUsage : T.DynamicDrawUsage)
     for (const item of items) item.layers.set(1)
     scene.add(batch)
-    groups.push({ batch, items, geo })
+    groups.push({ batch, items, geo, isStatic, colorCache: new Int32Array(items.length).fill(-1), lastCount: -1 })
   }
   function syncBatches() {
     scene.updateMatrixWorld()
-    for (const { batch, items } of groups) {
+    for (const g of groups) {
+      const { batch, items, isStatic, colorCache } = g
+      if (isStatic && !staticDirty) continue
+      if (isStatic) staticUploads++
       let k = 0
+      let colorChanged = false
       for (const item of items) {
         let node = item
         while (node && node.visible) node = node.parent
         if (node) continue
         batch.setMatrixAt(k, item.matrixWorld)
-        batch.setColorAt(k++, item.material.color)
+        const hex = item.material.color.getHex()
+        if (colorCache[k] !== hex) {
+          colorCache[k] = hex
+          batch.setColorAt(k, item.material.color)
+          colorChanged = true
+        }
+        k++
+      }
+      if (k !== g.lastCount) {
+        g.lastCount = k
+        colorChanged = true
       }
       batch.count = k
       batch.visible = k > 0
       batch.instanceMatrix.needsUpdate = true
-      if (batch.instanceColor) batch.instanceColor.needsUpdate = true
+      if (colorChanged && batch.instanceColor) {
+        batch.instanceColor.needsUpdate = true
+        colorUploads++
+      }
     }
+    staticDirty = false
   }
   scene.matrixWorldAutoUpdate = false
   const lod = new Map()
   function setQuality() {
     quality = profiles[selector.value]
-    detail(quality.extra)
+    detail(quality.extra, quality.tex)
     const seg = quality.segments
     if (!lod.has(seg))
       lod.set(seg, seg === 20 ? sphere : new T.SphereGeometry(1, seg, Math.round(seg * 0.7)))
     for (const { batch, geo } of groups) if (geo === sphere) batch.geometry = lod.get(seg)
     w = 0
+    dirty = staticDirty = true
   }
   selector.onchange = () => {
     setQuality()
     try {
-      localStorage.setItem('vt.xao.quality', selector.value)
+      localStorage.setItem('vt.gfx', selector.value)
     } catch {}
   }
   setQuality()
   function draw(v, e, t, reduced, target) {
-    if (w === innerWidth && h === innerHeight && !e && !wasAnimating && performance.now() - last < (v ? 30 : 70)) return
-    wasAnimating = !!e
-    last = performance.now()
-    if (w !== innerWidth || h !== innerHeight) {
+    const resized = w !== innerWidth || h !== innerHeight
+    const stateKey = v ? `${v.rev}|${v.phase}|${v.turn}|${v.stock}|${v.pile}|${v.counts.join(',')}|${v.life.join(',')}|${reduced ? 1 : 0}` : 'menu'
+    if (stateKey !== lastStateKey) {
+      lastStateKey = stateKey
+      dirty = true
+    }
+    const animating = !!e
+    const nowTs = performance.now()
+    if (!resized && !dirty && !animating && !wasAnimating) {
+      if (!v || quality.idle === 0 || nowTs - last < 1000 / quality.idle - 0.5) return
+    }
+    wasAnimating = animating
+    dirty = false
+    last = nowTs
+    if (resized) {
       w = innerWidth
       h = innerHeight
-      renderer.setPixelRatio(Math.min(devicePixelRatio, quality.dpr))
+      const ratio = Math.min(devicePixelRatio || 1, quality.dpr, Math.sqrt(quality.pixels / Math.max(1, w * h)))
+      renderer.setPixelRatio(ratio)
       renderer.setSize(w, h, false)
       camera.aspect = w / h
       camera.updateProjectionMatrix()
@@ -405,7 +463,7 @@ const XaoStage = (() => {
       camera.fov = fov
       camera.updateProjectionMatrix()
     }
-    const aim = new T.Vector3(0, baseY, 0)
+    const aim = _aim.set(0, baseY, 0)
     camera.position.set(0, 3.25, 6.4)
     if (intro) {
       const dive = ramp(600, 925)
@@ -664,19 +722,19 @@ const XaoStage = (() => {
         })
         arm.visible = !seatedSelf
         if (victim && plea)
-          reach(arms[j], root.localToWorld(new V(j ? 0.43 : -0.43, 0.92, 0.59)), plea)
+          reach(arms[j], root.localToWorld(_tPos.set(j ? 0.43 : -0.43, 0.92, 0.59)), plea)
         if (striker && brush) {
           const sweep = sin((t - 4930) / 56) * 0.13
-          reach(arms[j], root.localToWorld(new V((j ? 1 : -1) * (0.118 + sweep), j ? 0.53 : 0.29, 0.64)), brush)
+          reach(arms[j], root.localToWorld(_tPos.set((j ? 1 : -1) * (0.118 + sweep), j ? 0.53 : 0.29, 0.64)), brush)
         }
-        if (j === 0 && guard) reach(arms[j], head.localToWorld(new V(-0.49, -0.33, 0.45)), guard)
+        if (j === 0 && guard) reach(arms[j], head.localToWorld(_tPos.set(-0.49, -0.33, 0.45)), guard)
         if (caller && j === 1)
           reach(
             arms[j],
-            root.localToWorld(new V(0.48, 0.153, 0.69)),
+            root.localToWorld(_tPos.set(0.48, 0.153, 0.69)),
             ramp(180, 350) * (1 - ramp(350, 500)),
           )
-        if (fall) reach(arms[j], root.localToWorld(new V(j ? 0.32 : -0.32, 0.155, 1.13)), fall)
+        if (fall) reach(arms[j], root.localToWorld(_tPos.set(j ? 0.32 : -0.32, 0.155, 1.13)), fall)
       })
       fans[i].forEach((m, k) => {
         const cards = deal
@@ -711,23 +769,26 @@ const XaoStage = (() => {
       const arm = hitter.arms[sideHit > 0 ? 1 : 0]
       const swing = ramp(shot.hit - 195, shot.hit)
       const weight = ramp(2160, shot.hit - 195) * (1 - after(0, 325))
-      const path = pov ? new V((compact ? 0.61 : 0.91) * sideHit, 0.91, compact ? 0.59 : 0.42) : new V(-0.84 * sideHit, 0.92, 0.55)
-      const contact = pov ? new V((compact ? 0.045 : 0.14) * sideHit, 1.1, 1.29)
-        : cats[e.loser].head.localToWorld(new V(-0.62 * sideHit, -0.23, 0.38))
+      const path = pov
+        ? _pPath.set((compact ? 0.61 : 0.91) * sideHit, 0.91, compact ? 0.59 : 0.42)
+        : _pPath.set(-0.84 * sideHit, 0.92, 0.55)
+      const contact = pov
+        ? _pContact.set((compact ? 0.045 : 0.14) * sideHit, 1.1, 1.29)
+        : cats[e.loser].head.localToWorld(_pContact.set(-0.62 * sideHit, -0.23, 0.38))
       path.lerp(contact, swing)
       path.z += (pov ? 0.04 : 0.24) * sin(swing * pi)
       path.y += 0.075 * sin(swing * pi)
       reach(arm, path, weight, -0.42)
       // Counter-rotate the forearm so the pads lead the stroke, not the knuckles.
-      const palm = new T.Quaternion().setFromEuler(new T.Euler(-pi / 2, sideHit * (pov ? -0.35 : 1.33), -sideHit * 0.16, 'YXZ'))
-      const local = arm.elbow.getWorldQuaternion(new T.Quaternion()).invert().multiply(palm)
+      const palm = _palmQ.setFromEuler(_palmE.set(-pi / 2, sideHit * (pov ? -0.35 : 1.33), -sideHit * 0.16, 'YXZ'))
+      const local = arm.elbow.getWorldQuaternion(_localQ).invert().multiply(palm)
       arm.paw.quaternion.slerp(local, weight)
     }
     grip.visible = false
     camera.updateMatrixWorld()
-    const up = new V(0, 1, 0)
+    const up = _up
     const screenAnchor = (rect) => {
-      const center = new V(
+      const center = _sCenter.set(
         ((rect.left + rect.width * 0.5) * 2) / w - 1,
         1 - ((rect.top + rect.height * 0.5) * 2) / h,
         0.5,
@@ -775,10 +836,10 @@ const XaoStage = (() => {
       } else return
       if (u < 0 || u > 1) return
       const own = seat === me
-      const from = new V(fromX, 0.04 + (play ? 0.3 : stock.scale.y), fromZ)
-      const to = new V(toX, play ? 0.03 : 0.36, toZ)
+      const from = _from.set(fromX, 0.04 + (play ? 0.3 : stock.scale.y), fromZ)
+      const to = _to.set(toX, play ? 0.03 : 0.36, toZ)
       const { point: anchor, scale } =
-        own && target ? screenAnchor(target) : { point: new V(0.2, 0.32, 2.9), scale: 1 }
+        own && target ? screenAnchor(target) : { point: _defAnchor, scale: 1 }
       const proximity = own ? (play ? 1 - ramp(110, 430) : ease((u - 0.715) / 0.285)) : 0
       const nearScale = 1 + (scale - 1) * proximity
       m.scale.setScalar(nearScale)
@@ -794,7 +855,7 @@ const XaoStage = (() => {
         const take = ramp(0, 220),
           release = ramp(220, 430),
           glide = ramp(430, 520)
-        const hand = from.clone().lerp(to, 0.23 * take)
+        const hand = _hand.copy(from).lerp(to, 0.23 * take)
         hand.y += 0.16 * take
         m.position.copy(hand).lerp(to, release)
         m.position.y += 0.235 * sin(release * pi)
@@ -846,11 +907,24 @@ const XaoStage = (() => {
     })
     syncBatches()
     renderer.render(scene, camera)
+    renders++
   }
   return {
     draw,
     get fps() {
       return quality.fps
     },
+    get idle() {
+      return quality.idle
+    },
+    debugState: () => ({
+      quality: selector.value,
+      renders,
+      staticUploads,
+      colorUploads,
+      dpr: renderer.getPixelRatio(),
+      width: canvas.width,
+      height: canvas.height,
+    }),
   }
 })()

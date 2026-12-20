@@ -6,6 +6,7 @@
   <link rel="stylesheet" href="game.css" />
   <link rel="preload" as="script" href="assets3d.js" />
   <link rel="preload" as="script" href="three-bundle.min.js" />
+  <link rel="preload" as="image" href="hud/faces.webp" />
   <header>
     <strong><a href="../../index.html">VT<span>GameHub</span></a></strong>
     <button
@@ -15,7 +16,7 @@
       data-a="menu"
     ></button>
     <nav>
-      <button id="gfx" data-a="gfx" type="button" aria-pressed="true">
+      <button id="gfx" data-a="gfx" type="button" title="Chuyển giữa Cao, Vừa và Thấp">
         Đồ họa: Cao</button
       ><button data-a="guide">Luật chơi</button
       ><button data-a="catalog">Bộ thẻ</button
@@ -37,7 +38,6 @@
     <script src="../../profile.js"></script>
     <script src="../../shared/online.js"></script>
   <script src="rules.js"></script>
-  <script src="art.js"></script>
   <script src="three-bundle.min.js"></script>
   <script src="assets3d.js"></script>
   <script src="cinema.js"></script>

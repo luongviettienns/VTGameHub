@@ -3,6 +3,12 @@ const Stage3D = (() => {
   let renderer, scene, camera, canvas
   let readyFlag = false, fallback = false
   let quality = 'high'
+  const profiles = {
+    low:    { dpr: 1,    pixels: 1050000, fps: 30, idle: 0 },
+    medium: { dpr: 1.25, pixels: 1700000, fps: 60, idle: 15 },
+    high:   { dpr: 1.6,  pixels: 3000000, fps: 60, idle: 24 },
+  }
+  let nextFrame = 0, lastRate = 0
   let raf = 0
   let lastTs = 0
   let clockAccum = 0
@@ -61,6 +67,34 @@ const Stage3D = (() => {
   let deckHovered = false
   let hoverLift = 0
   let needsLowRender = true
+  let deckDirty = true
+  let shadowsDirty = true
+  let hudDirty = true
+  let lastHudKey = ''
+  let lastRayTs = 0
+  let peekMoving = false
+  let walnutMesh = null
+  let feltBump = null
+  let woodBump = null
+  const _v1 = T ? new T.Vector3() : null
+  const _q1 = T ? new T.Quaternion() : null
+  const _flipQ = T ? new T.Quaternion().setFromEuler(new T.Euler(0, 0, Math.PI)) : null
+  let facesAtlas = null
+  const pendingFaces = []
+  const ANISO = { low: 1, medium: 2, high: 4 }
+  const faceOrder = T && typeof Ember !== 'undefined'
+    ? [...Object.keys(Ember.cards), ...Object.keys(Ember.events).map((k) => 'event:' + k)]
+    : []
+  function loadFacesAtlas() {
+    if (facesAtlas) return facesAtlas
+    facesAtlas = new Image()
+    facesAtlas.onload = () => {
+      while (pendingFaces.length) pendingFaces.shift()()
+      needsLowRender = true
+    }
+    facesAtlas.src = 'hud/faces.webp'
+    return facesAtlas
+  }
 
   // Cached 3D card geometries & CanvasTextures
   let cardGeo = null
@@ -185,6 +219,7 @@ const Stage3D = (() => {
     g.restore()
     const tex = new T.CanvasTexture(c)
     tex.colorSpace = T.SRGBColorSpace
+    tex.anisotropy = ANISO[quality] || 1
     backMat = new T.MeshStandardMaterial({
       map: tex,
       roughness: 0.34,
@@ -193,19 +228,23 @@ const Stage3D = (() => {
     return backMat
   }
 
+  const CARD_SCALE = { low: 0.5, medium: 0.75, high: 1 }
+
   function makeCardFaceMaterial(k) {
     if (faceMats.has(k)) return faceMats.get(k)
-    const c = document.createElement('canvas')
-    c.width = 360
-    c.height = 512
-    const g = c.getContext('2d')
     const event = k.startsWith('event:') ? k.slice(6) : null
     const [title, , mark] = event
       ? [Ember.events[event][0], '', 'moon']
       : Ember.cards[k]
     const ink = INK_COLORS[mark] || '#de4830'
+    const atlas = loadFacesAtlas()
+    const idx = faceOrder.indexOf(k)
+    const mat = new T.MeshStandardMaterial({
+      roughness: 0.42,
+      metalness: 0.04,
+    })
 
-    const paint = (img) => {
+    const paint = (g) => {
       g.fillStyle = '#231b1d'
       g.fillRect(0, 0, 360, 512)
       g.fillStyle = '#fff0cf'
@@ -222,8 +261,10 @@ const Stage3D = (() => {
       g.strokeStyle = '#231b1d'
       g.lineWidth = 6
       g.strokeRect(22, 82, 316, 270)
-      if (img) {
-        g.drawImage(img, 24, 90, 312, 253)
+      if (idx >= 0 && atlas.complete && atlas.naturalWidth) {
+        const tw = atlas.naturalWidth / 8
+        const th = atlas.naturalHeight / 5
+        g.drawImage(atlas, (idx % 8) * tw, Math.floor(idx / 8) * th, tw, th, 24, 90, 312, 253)
       }
       // Footer cue
       g.fillStyle = '#3e2521'
@@ -235,30 +276,32 @@ const Stage3D = (() => {
         )
     }
 
-    paint(null)
-    const tex = new T.CanvasTexture(c)
-    tex.colorSpace = T.SRGBColorSpace
-    tex.anisotropy = 4
-    const mat = new T.MeshStandardMaterial({
-      map: tex,
-      roughness: 0.42,
-      metalness: 0.04,
-    })
-    faceMats.set(k, mat)
-
-    if (typeof printArt === 'function' && (event || Ember.cards[k])) {
-      const svg = printArt(event || k, !!event).replace(
-        '<svg ',
-        '<svg width="540" height="438" xmlns="http://www.w3.org/2000/svg" ',
-      )
-      const img = new Image()
-      img.onload = () => {
-        paint(img)
-        tex.needsUpdate = true
-        needsLowRender = true
-      }
-      img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg)
+    const buildTex = (scale) => {
+      const c = document.createElement('canvas')
+      c.width = Math.round(360 * scale)
+      c.height = Math.round(512 * scale)
+      const g = c.getContext('2d')
+      g.scale(c.width / 360, c.height / 512)
+      paint(g)
+      const tex = new T.CanvasTexture(c)
+      tex.colorSpace = T.SRGBColorSpace
+      tex.anisotropy = ANISO[quality] || 1
+      if (mat.map) mat.map.dispose()
+      mat.map = tex
+      mat.userData.scale = scale
+      mat.userData.ctx = g
+      mat.needsUpdate = true
     }
+
+    mat.userData.buildTex = buildTex
+    mat.userData.redraw = () => {
+      paint(mat.userData.ctx)
+      mat.map.needsUpdate = true
+    }
+    buildTex(CARD_SCALE[quality] || 1)
+    faceMats.set(k, mat)
+    if (idx >= 0 && !(atlas.complete && atlas.naturalWidth))
+      pendingFaces.push(mat.userData.redraw)
     return mat
   }
 
@@ -301,7 +344,7 @@ const Stage3D = (() => {
     const want = Math.max(0, Math.min(count, maxDeck))
     while (deckCards.length < want) deckCards.push(new T.Object3D())
     deckCards.length = want
-    needsLowRender = true
+    deckDirty = shadowsDirty = hudDirty = needsLowRender = true
   }
 
   function syncDeckBatch() {
@@ -335,7 +378,7 @@ const Stage3D = (() => {
       discardGroup.remove(old)
       discardCards.forEach((c, idx) => (c.position.y = idx * 0.0012 + 0.001))
     }
-    needsLowRender = true
+    shadowsDirty = needsLowRender = true
   }
 
   // Blender exports frame 1 at 1/30 s. Hit frame 13 is 400 ms into the shot.
@@ -630,6 +673,7 @@ const Stage3D = (() => {
     }
     clearPeekCards(true)
     hideBombPreview()
+    deckDirty = shadowsDirty = hudDirty = needsLowRender = true
   }
 
   function updateCharacterFan(slot, count, openNow = false) {
@@ -776,7 +820,7 @@ const Stage3D = (() => {
     if (f.age < 0) return false
     if (!f.started) {
       f.started = m.visible = true
-      window.cardSound?.('lift', f.from.pos.clone().project(camera).x)
+      window.cardSound?.('lift', _v1.copy(f.from.pos).project(camera).x)
     }
     const end = typeof f.to === 'function' ? f.to() : f.to
     const u = Math.min(1, f.age / f.duration)
@@ -792,17 +836,16 @@ const Stage3D = (() => {
       b,
       3 * s * s * t * 0.22 + 3 * s * t * t * 0.78 + t * t * t,
     )
-    if (quality === 'high')
+    if (quality !== 'low')
       m.position.y += 3 * s * t * f.arc * (1.64 * s + 0.98 * t)
     m.position.x += arch * f.bend
     m.position.z += 0.03 * arch
     const bounce =
       u > 0.84 ? Math.sin(((u - 0.84) * Math.PI) / 0.16) * 0.006 : 0
     m.position.y += bounce
-    const q0 = start.q.clone()
-    if (f.flip)
-      q0.multiply(new T.Quaternion().setFromEuler(new T.Euler(0, 0, Math.PI)))
-    m.quaternion.slerpQuaternions(q0, end.q, t)
+    _q1.copy(start.q)
+    if (f.flip) _q1.multiply(_flipQ)
+    m.quaternion.slerpQuaternions(_q1, end.q, t)
     if (f.flip) m.rotateZ(Math.PI * (1 - t))
     m.rotateY((0.16 + f.bend) * arch)
     if (quality === 'high') m.rotateX(0.18 * Math.sin(2 * Math.PI * t))
@@ -814,7 +857,7 @@ const Stage3D = (() => {
       (start.sz * s + end.sz * t) * size,
     )
     if (u < 1 && quality === 'high' && f.age - (f.lastTrail || 0) > 0.023) {
-      const p = m.position.clone().project(camera)
+      const p = _v1.copy(m.position).project(camera)
       window.EmberTrail?.(
         ((p.x + 1) * innerWidth) / 2,
         ((1 - p.y) * innerHeight) / 2,
@@ -823,7 +866,7 @@ const Stage3D = (() => {
       f.lastTrail = f.age
     }
     if (u < 1) return false
-    window.cardSound?.('land', b.clone().project(camera).x)
+    window.cardSound?.('land', _v1.copy(b).project(camera).x)
     return true
   }
   function stepFlights(dt) {
@@ -887,7 +930,7 @@ const Stage3D = (() => {
     } else {
       if (chars[remoteSlot]) chars[remoteSlot].fanSpread = 0.78
     }
-    needsLowRender = true
+    peekMoving = deckDirty = shadowsDirty = hudDirty = needsLowRender = true
   }
 
   function computePeekTargets() {
@@ -948,7 +991,7 @@ const Stage3D = (() => {
     })
     peekState.selectedSlot = -1
     computePeekTargets()
-    needsLowRender = true
+    peekMoving = hudDirty = needsLowRender = true
   }
 
   function clearPeekCards(immediate = false) {
@@ -965,7 +1008,8 @@ const Stage3D = (() => {
       peekState.remoteSlot = null
       deckCards.forEach((c) => (c.visible = true))
       resetCameraTarget()
-      needsLowRender = true
+      peekMoving = false
+      deckDirty = shadowsDirty = hudDirty = needsLowRender = true
       return
     }
     // Animate flipping face-down and stacking back onto top of Deck3D
@@ -985,7 +1029,7 @@ const Stage3D = (() => {
     setTimeout(() => {
       if (peekState.returning) clearPeekCards(true)
     }, 460)
-    needsLowRender = true
+    peekMoving = shadowsDirty = hudDirty = needsLowRender = true
   }
 
   function bombStart(j, count) {
@@ -1019,13 +1063,13 @@ const Stage3D = (() => {
       card.position.copy(start.pos)
       card.quaternion.copy(start.q)
     })
-    needsLowRender = true
+    deckDirty = shadowsDirty = needsLowRender = true
   }
 
   function hideBombPreview() {
     bombPreview.active = false
     for (const card of bombPreview.cards) card.visible = false
-    needsLowRender = true
+    deckDirty = shadowsDirty = needsLowRender = true
   }
 
   function resetCameraTarget() {
@@ -1110,7 +1154,7 @@ const Stage3D = (() => {
           ? slot === 'self'
           : !!vis[slot]
     }
-    needsLowRender = true
+    shadowsDirty = hudDirty = needsLowRender = true
   }
 
   function syncState(v, slotFn) {
@@ -1415,6 +1459,7 @@ const Stage3D = (() => {
       const count = type === 'place' ? 3 : 1
       deckCards.slice(-count).forEach((card, j) => {
         card.visible = false
+        deckDirty = true
         travel(
           bombStart(j, count),
           deckTop(),
@@ -1427,6 +1472,7 @@ const Stage3D = (() => {
             bend: (j - (count - 1) / 2) * 0.04,
             land: () => {
               card.visible = true
+              deckDirty = true
             },
           },
         )
@@ -1476,9 +1522,11 @@ const Stage3D = (() => {
 
   function selectPeek(slot) {
     peekState.selectedSlot = slot
-    if (readyFlag && peekState.active && !peekState.remoteSlot)
+    if (readyFlag && peekState.active && !peekState.remoteSlot) {
       computePeekTargets()
-    needsLowRender = true
+      peekMoving = true
+    }
+    hudDirty = needsLowRender = true
   }
 
   function handlePointer(e, isClick) {
@@ -1498,17 +1546,33 @@ const Stage3D = (() => {
       e.target.closest('button, select, input, dialog, .hand, aside, header')
     )
       return
+    const canSort =
+      peekState.active &&
+      !peekState.remoteSlot &&
+      activeView?.phase === 'sort' &&
+      activeView.me === activeView.turn
+    const canDraw =
+      activeView?.actions?.includes('draw') &&
+      !document.querySelector('dialog[open]')
+    if (!canSort && !canDraw) {
+      if (deckHovered) {
+        deckHovered = false
+        document.body.style.cursor = ''
+        needsLowRender = true
+      }
+      return
+    }
+    if (!isClick) {
+      const now = performance.now()
+      if (now - lastRayTs < 33) return
+      lastRayTs = now
+    }
     pointer.x = (e.clientX / window.innerWidth) * 2 - 1
     pointer.y = -(e.clientY / window.innerHeight) * 2 + 1
     raycaster.setFromCamera(pointer, camera)
 
     // 1. Interactive 3D Sort Card Swap during Xếp bẫy (sort)
-    if (
-      peekState.active &&
-      !peekState.remoteSlot &&
-      activeView?.phase === 'sort' &&
-      activeView.me === activeView.turn
-    ) {
+    if (canSort) {
       const meshes = peekState.cards.map((c) => c.mesh)
       const hits = raycaster.intersectObjects(meshes, false)
       if (hits.length) {
@@ -1525,12 +1589,13 @@ const Stage3D = (() => {
     }
 
     // 2. Interactive 3D Draw Deck click/hover on the table!
-    const canDraw =
-      activeView?.actions?.includes('draw') &&
-      !document.querySelector('dialog[open]')
     if (canDraw && deckBatch?.count) {
       const hits = raycaster.intersectObject(deckBatch, false)
-      deckHovered = hits.length > 0
+      const nextHover = hits.length > 0
+      if (nextHover !== deckHovered) {
+        deckHovered = nextHover
+        needsLowRender = true
+      }
       document.body.style.cursor = deckHovered ? 'pointer' : ''
       if (
         isClick &&
@@ -1542,19 +1607,63 @@ const Stage3D = (() => {
     } else if (deckHovered) {
       deckHovered = false
       document.body.style.cursor = ''
+      needsLowRender = true
     }
   }
 
+  function applyMaterialQuality() {
+    const aniso = ANISO[quality] || 1
+    if (backMat?.map && backMat.map.anisotropy !== aniso) {
+      backMat.map.anisotropy = aniso
+      backMat.map.needsUpdate = true
+    }
+    const scale = CARD_SCALE[quality] || 1
+    for (const mat of faceMats.values()) {
+      if (mat.userData.scale < scale) {
+        mat.userData.buildTex(scale)
+      } else if (mat.map && mat.map.anisotropy !== aniso) {
+        mat.map.anisotropy = aniso
+        mat.map.needsUpdate = true
+      }
+    }
+    if (feltMesh?.material) {
+      const wantFelt = quality !== 'low'
+      if (wantFelt && !feltBump) feltBump = makeNoiseBump(9, 42, false)
+      const next = wantFelt ? feltBump : null
+      if (feltMesh.material.bumpMap !== next) {
+        feltMesh.material.bumpMap = next
+        feltMesh.material.bumpScale = 0.0024
+        feltMesh.material.needsUpdate = true
+      }
+    }
+    if (walnutMesh?.material) {
+      const wantWood = quality === 'high'
+      if (wantWood && !woodBump) woodBump = makeNoiseBump(4, 32, true)
+      const next = wantWood ? woodBump : null
+      if (walnutMesh.material.bumpMap !== next) {
+        walnutMesh.material.bumpMap = next
+        walnutMesh.material.bumpScale = 0.0018
+        walnutMesh.material.needsUpdate = true
+      }
+    }
+  }
+
+  function resizeBuffer() {
+    const profile = profiles[quality]
+    const ratio = Math.min(devicePixelRatio || 1, profile.dpr,
+      Math.sqrt(profile.pixels / Math.max(1, innerWidth * innerHeight)))
+    if (renderer.getPixelRatio() !== ratio) renderer.setPixelRatio(ratio)
+    renderer.setSize(innerWidth, innerHeight, false)
+  }
   function setQuality(q) {
-    quality = q === 'low' ? 'low' : 'high'
+    quality = Object.hasOwn(profiles, q) ? q : 'medium'
     if (!renderer) return
-    const dpr =
-      quality === 'high' ? Math.min(window.devicePixelRatio || 1, 2) : 1
-    renderer.setPixelRatio(dpr)
-    renderer.setSize(window.innerWidth, window.innerHeight, false)
+    resizeBuffer()
     renderer.shadowMap.enabled = quality === 'high'
     if (spotLight) spotLight.castShadow = quality === 'high'
-    needsLowRender = true
+    applyMaterialQuality()
+    lastRate = 0
+    shadowsDirty = hudDirty = needsLowRender = true
   }
 
   function onResize() {
@@ -1565,10 +1674,30 @@ const Stage3D = (() => {
       camTargetPos.set(0, 1.16, 0.82)
       camTargetLook.set(0, 0.85, 0.05)
       computePeekTargets()
+      peekMoving = true
     }
     camera.updateProjectionMatrix()
-    renderer.setSize(window.innerWidth, window.innerHeight, false)
-    needsLowRender = true
+    resizeBuffer()
+    hudDirty = needsLowRender = true
+  }
+
+  // The first draw links the hidden ash and blast programs. A one-pixel
+  // scissor exercises the same pipeline as play, without showing the blast.
+  function prepareBlast() {
+    const ch = Object.values(chars).find(c => c.root.visible && c.ash)
+    if (!ch || !burstRoot) return
+    cinema.attach(ch, false)
+    cinema.surprise(ch, .55, quality === 'low', reducedMotion.matches)
+    ch.ash.visible = burstRoot.visible = true
+    renderer.setScissorTest(true)
+    renderer.setScissor(0, 0, 1, 1)
+    try {
+      renderer.render(scene, camera)
+    } finally {
+      renderer.setScissorTest(false)
+      cinema.reset()
+      ch.ash.visible = burstRoot.visible = false
+    }
   }
 
   function init() {
@@ -1578,10 +1707,13 @@ const Stage3D = (() => {
     }
     canvas = document.getElementById('stage3d')
     if (!canvas) return
+    quality = Object.hasOwn(profiles, document.body.dataset.gfx)
+      ? document.body.dataset.gfx
+      : 'high'
     try {
       renderer = new T.WebGLRenderer({
         canvas,
-        antialias: true,
+        antialias: quality !== 'low',
         alpha: false,
         powerPreference: 'high-performance',
       })
@@ -1593,6 +1725,8 @@ const Stage3D = (() => {
     renderer.toneMappingExposure = 1.08
     renderer.outputColorSpace = T.SRGBColorSpace
     renderer.shadowMap.type = T.PCFShadowMap
+    renderer.shadowMap.autoUpdate = false
+    renderer.shadowMap.needsUpdate = true
 
     scene = new T.Scene()
     cinema = createEmberCinema(T, scene)
@@ -1616,10 +1750,10 @@ const Stage3D = (() => {
     spotLight = new T.SpotLight(0xffe6bd, 2.75, 8.5, Math.PI * 0.48, 0.65, 1.35)
     spotLight.position.set(0, 1.98, 0.08)
     spotLight.target.position.set(0, 0.74, 0)
-    spotLight.shadow.mapSize.set(2048, 2048)
-    spotLight.shadow.bias = -0.00012
+    spotLight.shadow.mapSize.set(1024, 1024)
+    spotLight.shadow.bias = -0.00018
     spotLight.shadow.normalBias = 0.024
-    spotLight.shadow.radius = 2.8
+    spotLight.shadow.radius = 2.4
     scene.add(spotLight)
     scene.add(spotLight.target)
     turnLight = new T.PointLight(0xffce88, 0, 1.15, 1.5)
@@ -1646,12 +1780,13 @@ const Stage3D = (() => {
     scene.add(fxGroup)
 
     // Parse embedded base64 GLB synchronously (works on file:// AND http:// with zero CORS!)
-    const bin = atob(window.EMBER_GLB_B64)
-    const buf = new Uint8Array(bin.length)
-    for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i)
-
-    const feltBump = makeNoiseBump(9, 42, false)
-    const woodBump = makeNoiseBump(4, 32, true)
+    let buf
+    if (Uint8Array.fromBase64) buf = Uint8Array.fromBase64(window.EMBER_GLB_B64)
+    else {
+      const bin = atob(window.EMBER_GLB_B64)
+      buf = new Uint8Array(bin.length)
+      for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i)
+    }
 
     new T.GLTFLoader().parse(
       buf.buffer,
@@ -1696,18 +1831,16 @@ const Stage3D = (() => {
           }
           if (o.name === 'SleepingCat') sleepingCat = o
           if (o.isMesh && !o.name.startsWith('Flame_')) {
-            o.castShadow = !o.name.startsWith('Room_') && o.name !== 'TableFelt'
+            const noCast = /^(Room_|TableFelt|Book|Window|Stone|Turn)/.test(o.name)
+            o.castShadow = !noCast
             o.receiveShadow = true
             if (o.name === 'TableFelt' && o.material) {
               feltMesh = o
               o.material.color.setHex(0x14453a)
-              o.material.bumpMap = feltBump
-              o.material.bumpScale = 0.0024
               o.material.roughness = 0.96
               o.material.metalness = 0.0
             } else if (o.name === 'Room_RoomWalnut' && o.material) {
-              o.material.bumpMap = woodBump
-              o.material.bumpScale = 0.0018
+              walnutMesh = o
               o.material.roughness = 0.28
             }
           }
@@ -1765,7 +1898,7 @@ const Stage3D = (() => {
               if (node.name.startsWith('Style'))
                 node.visible = node.name.startsWith('Style' + cfg.style + '_')
               if (node.isMesh && node.material) {
-                node.castShadow = true
+                node.castShadow = !/^(Eye|Brow|Mouth)/.test(node.name)
                 node.receiveShadow = true
                 if (node.material.name === 'CharSweaterMat') {
                   node.material = node.material.clone()
@@ -1794,6 +1927,7 @@ const Stage3D = (() => {
             if (actions.IdleHold) {
               actions.IdleHold.time = cfg.style * 0.95
               actions.IdleHold.play()
+              mixer.update(0)
             }
 
             scene.add(clone)
@@ -1834,6 +1968,7 @@ const Stage3D = (() => {
         syncDeckCount(35)
         setSeats(currentSeats)
         setQuality(document.body.dataset.gfx || 'high')
+        prepareBlast()
         readyFlag = true
         if (activeView) syncState(activeView, slotOf)
         lastTs = performance.now()
@@ -1850,23 +1985,35 @@ const Stage3D = (() => {
   function tick(ts) {
     raf = requestAnimationFrame(tick)
     if (document.hidden || !readyFlag) return
-    const motionDt = Math.max(0.001, (ts - lastTs) / 1000)
-    const dt = Math.min(0.05, motionDt)
-    lastTs = ts
-    clockAccum += dt
-
     const busyMotion =
       !!blast ||
       (victory && victory.age < 3) ||
       flights.length > 0 ||
       deckAnim !== null ||
       directionPulse !== null ||
-      peekState.active ||
-      bombPreview.active ||
+      peekMoving ||
+      (bombPreview.active && quality === 'high') ||
+      Math.abs((deckHovered ? 0.005 : 0) - hoverLift) > 0.0001 ||
       camPos.distanceTo(camTargetPos) > 0.003
 
-    if (quality === 'low' && !busyMotion && !needsLowRender) return
+    const profile = profiles[quality]
+    const rate = busyMotion ? profile.fps : profile.idle
+    if (!needsLowRender && !rate) {
+      lastTs = ts
+      lastRate = 0
+      return
+    }
+    if (!needsLowRender && rate === lastRate && ts < nextFrame - .5) return
+    const interval = 1000 / (rate || profile.fps)
+    nextFrame = (lastRate !== rate || ts - nextFrame >= interval || needsLowRender
+      ? ts : nextFrame) + interval
+    lastRate = rate
+    const motionDt = Math.max(0.001, (ts - lastTs) / 1000)
+    const dt = Math.min(0.075, motionDt)
+    lastTs = ts
+    clockAccum += dt
     needsLowRender = false
+    if (busyMotion && typeof EmberFX !== 'undefined') EmberFX.reportFrame(ts)
 
     // Smooth camera glide (focus zoom on Mắt cú / Xếp bẫy & return to seat POV)
     const camLerp = 1 - Math.exp(-7.5 * dt)
@@ -1890,7 +2037,7 @@ const Stage3D = (() => {
       if (!ch.root.visible) continue
       if (ch.head) ch.head.quaternion.copy(ch.baseHead)
       if (
-        quality === 'high' ||
+        quality !== 'low' ||
         busyMotion ||
         ch.curAct !== ch.actions.IdleHold
       ) {
@@ -1963,40 +2110,51 @@ const Stage3D = (() => {
       if (deckU < 1 || motionDt < .2) window.cardSound?.('land', -.14)
     }
     // Hover top card lift on Deck3D + Bomb reinsertion deck parting
-    hoverLift += ((deckHovered ? 0.005 : 0) - hoverLift) * Math.min(1, dt * 12)
-    for (let i = 0; i < deckCards.length; i++) {
-      const c = deckCards[i]
-      let baseY = i * 0.00115
-      let offX = (((i * 7) % 5) - 2) * 0.0005
-      let offZ = (((i * 11) % 5) - 2) * 0.0005
-      let rotY = (((i * 13) % 7) - 3) * 0.012
-      if (bombPreview.active) {
-        // slot 0 = top, slot deckCards.length = bottom
-        const splitIdx = deckCards.length - bombPreview.slot
-        if (i >= splitIdx) {
-          baseY += 0.024
-          offZ += 0.016
+    const hoverTarget = deckHovered ? 0.005 : 0
+    const hoverMoving = Math.abs(hoverTarget - hoverLift) > 0.0001
+    if (hoverMoving) {
+      hoverLift += (hoverTarget - hoverLift) * Math.min(1, dt * 12)
+      if (Math.abs(hoverTarget - hoverLift) <= 0.0001) hoverLift = hoverTarget
+      deckDirty = true
+    }
+    if (deckDirty || deckAnim) {
+      for (let i = 0; i < deckCards.length; i++) {
+        const c = deckCards[i]
+        let baseY = i * 0.00115
+        let offX = (((i * 7) % 5) - 2) * 0.0005
+        let offZ = (((i * 11) % 5) - 2) * 0.0005
+        let rotY = (((i * 13) % 7) - 3) * 0.012
+        if (bombPreview.active) {
+          // slot 0 = top, slot deckCards.length = bottom
+          const splitIdx = deckCards.length - bombPreview.slot
+          if (i >= splitIdx) {
+            baseY += 0.024
+            offZ += 0.016
+          }
         }
-      }
-      if (i === deckCards.length - 1) baseY += hoverLift
-      if (deckAnim && !shuffling) {
-        const u = deckU
-        const env = Math.sin(Math.PI * u)
-        if (
-          deckAnim.type === 'swap' &&
-          (i === 0 || i === deckCards.length - 1)
-        ) {
-          const dir = i === 0 ? -1 : 1
-          offX += dir * 0.085 * env
-          baseY += 0.04 * env
-        } else if (deckAnim.type === 'back' && i === deckCards.length - 1) {
-          offX -= 0.075 * env
-          baseY = (1 - u) * baseY + 0.03 * env
+        if (i === deckCards.length - 1) baseY += hoverLift
+        if (deckAnim && !shuffling) {
+          const u = deckU
+          const env = Math.sin(Math.PI * u)
+          if (
+            deckAnim.type === 'swap' &&
+            (i === 0 || i === deckCards.length - 1)
+          ) {
+            const dir = i === 0 ? -1 : 1
+            offX += dir * 0.085 * env
+            baseY += 0.04 * env
+          } else if (deckAnim.type === 'back' && i === deckCards.length - 1) {
+            offX -= 0.075 * env
+            baseY = (1 - u) * baseY + 0.03 * env
+          }
         }
+        c.position.set(offX, baseY, offZ)
+        c.rotation.set(0, rotY, Math.PI)
+        if (shuffling) cinema.riffle(c, i, deckCards.length, deckU, reducedMotion.matches)
       }
-      c.position.set(offX, baseY, offZ)
-      c.rotation.set(0, rotY, Math.PI)
-      if (shuffling) cinema.riffle(c, i, deckCards.length, deckU, reducedMotion.matches)
+      syncDeckBatch()
+      deckDirty = false
+      shadowsDirty = true
     }
     if (deckAnim) {
       if (deckAnim.type === 'flip') {
@@ -2008,6 +2166,7 @@ const Stage3D = (() => {
         deckGroup.position.copy(DECK_POS)
         deckGroup.rotation.set(0, 0, 0)
         deckAnim = null
+        deckDirty = true
         document.body.classList.remove('shuffling')
       }
     }
@@ -2024,16 +2183,28 @@ const Stage3D = (() => {
     }
 
     // Smoothly interpolate Physical 3D Peek / Sort Trio cards
-    if (peekState.active) {
+    if (peekState.active && peekMoving) {
       const k = 1 - Math.exp(-10 * dt)
+      let still = false
       for (const item of peekState.cards) {
         item.mesh.position.lerp(item.targetPos, k)
         item.mesh.quaternion.slerp(item.targetQuat, k)
+        if (
+          item.mesh.position.distanceTo(item.targetPos) > 0.0006 ||
+          item.mesh.quaternion.angleTo(item.targetQuat) > 0.004
+        )
+          still = true
+        else {
+          item.mesh.position.copy(item.targetPos)
+          item.mesh.quaternion.copy(item.targetQuat)
+        }
       }
+      peekMoving = still
+      hudDirty = true
     }
 
+    const hadFlights = flights.length > 0
     stepFlights(motionDt)
-    syncDeckBatch()
     if (!isMoving() && activeView) window.finishCardMotion?.()
     if (inlay?.visible) {
       const pulse = directionPulse
@@ -2045,8 +2216,29 @@ const Stage3D = (() => {
     }
     if (directionPulse && (directionPulse.age += dt) > 1.25)
       directionPulse = null
+    if (
+      quality === 'high' &&
+      (shadowsDirty ||
+        !!blast ||
+        !!victory ||
+        hadFlights ||
+        !!deckAnim ||
+        peekMoving ||
+        (bombPreview.active && quality === 'high'))
+    ) {
+      renderer.shadowMap.needsUpdate = true
+      shadowsDirty = false
+    }
     renderer.render(scene, camera)
-    if (activeView && window.alignTableHUD) window.alignTableHUD()
+    if (activeView && window.alignTableHUD) {
+      const e = camera.matrixWorld.elements
+      const hudKey = `${innerWidth}x${innerHeight}|${currentSeats}|${deckCards.length}|${peekMoving ? 1 : 0}|${e[0].toFixed(3)},${e[4].toFixed(3)},${e[8].toFixed(3)},${e[12].toFixed(3)},${e[13].toFixed(3)},${e[14].toFixed(3)}`
+      if (hudDirty || hudKey !== lastHudKey) {
+        lastHudKey = hudKey
+        hudDirty = false
+        window.alignTableHUD()
+      }
+    }
   }
 
   return {
@@ -2067,6 +2259,9 @@ const Stage3D = (() => {
     isMoving,
     debugState: () => ({
       ready: readyFlag,
+      quality,
+      frameLimit: lastRate,
+      shadows: !!renderer?.shadowMap.enabled,
       flying: flights.map((f) => ({
         face: f.key || null,
         visible: f.mesh.visible,

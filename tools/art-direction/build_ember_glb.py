@@ -1444,6 +1444,12 @@ def render_critique_and_stills(arm_obj):
 
 
 def export_glb_and_js():
+    keep_tracks = {"IdleHold", "BlastReact", "VictoryTease", "PowderBurst"}
+    for obj in bpy.data.objects:
+        if obj.animation_data:
+            for tr in list(obj.animation_data.nla_tracks):
+                if tr.name not in keep_tracks:
+                    obj.animation_data.nla_tracks.remove(tr)
     glb_path = BUILD / "ember_scene.glb"
     bpy.ops.export_scene.gltf(
         filepath=str(glb_path),

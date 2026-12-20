@@ -123,7 +123,7 @@
         .join('')
       function paint() {
         q('#cast').innerHTML = VT.picker('games/ember/')
-        q('.identity img').src = 'games/ember/cast-' + VT.cast + '.png'
+        q('.identity img').src = 'games/ember/cast-' + VT.cast + '.webp'
         q('.identity span').textContent = VT.name || VT.roster[VT.cast]
       }
       q('#cast').onclick = (e) => {

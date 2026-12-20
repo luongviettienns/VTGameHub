@@ -1,5 +1,5 @@
 const EmberFX = (() => {
-  const KEY = 'ember_gfx'
+  const KEY = 'vt.gfx'
   const palette = {
     fire: ['#ff6b3d', '#ffb44c', '#ffe69a'],
     bolt: ['#ff8a3d', '#ffd45c', '#fff4ba'],
@@ -16,12 +16,12 @@ const EmberFX = (() => {
   let manual = false
   let mode = (() => {
     try {
-      const saved = localStorage.getItem(KEY)
-      if (saved === 'high' || saved === 'low') { manual = true; return saved }
+      const saved = localStorage.getItem(KEY) || localStorage.getItem('ember_gfx')
+      if (['high','medium','low'].includes(saved)) { manual = true; return saved }
     } catch {}
     return window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
       ? 'low'
-      : 'high'
+      : matchMedia('(pointer: coarse)').matches ? 'medium' : 'high'
   })()
 
   let canvas,
@@ -30,11 +30,9 @@ const EmberFX = (() => {
     currentSeats = 4,
     dpr = 1,
     raf = 0,
-    lastTs = 0,
-    heatLevel = 0
+    lastTs = 0
   const particles = []
   const shapes = []
-  const ambients = []
   let pillTimer = 0
   let shakeTimer = 0
 
@@ -42,8 +40,7 @@ const EmberFX = (() => {
     document.body.dataset.gfx = mode
     const btn = document.getElementById('gfx')
     if (btn) {
-      btn.textContent = mode === 'high' ? 'Đồ họa: Cao' : 'Đồ họa: Tối thiểu'
-      btn.setAttribute('aria-pressed', mode === 'high' ? 'true' : 'false')
+      btn.textContent = 'Đồ họa: ' + { high: 'Cao', medium: 'Vừa', low: 'Thấp' }[mode]
     }
     if (typeof Stage3D !== 'undefined') Stage3D.setQuality(mode)
   }
@@ -51,13 +48,7 @@ const EmberFX = (() => {
   function ensureNodes() {
     if (!canvas) canvas = document.getElementById('fx')
     if (!layer) layer = document.getElementById('fx-layer')
-    if (canvas && !ctx) ctx = canvas.getContext('2d')
-    if (
-      canvas &&
-      (!canvas.width || canvas.clientWidth !== Math.round(canvas.width / dpr))
-    ) {
-      resize()
-    }
+    if (canvas && !ctx && mode !== 'low') ctx = canvas.getContext('2d')
   }
 
   function setSeats(n) {
@@ -67,25 +58,14 @@ const EmberFX = (() => {
 
   function resize() {
     if (!canvas) return
-    dpr = Math.min(window.devicePixelRatio || 1, 2)
+    if (mode === 'low') {
+      canvas.width = canvas.height = 0
+      return
+    }
+    dpr = Math.min(window.devicePixelRatio || 1, mode === 'high' ? 1.5 : 1)
     canvas.width = Math.max(1, Math.floor(window.innerWidth * dpr))
     canvas.height = Math.max(1, Math.floor(window.innerHeight * dpr))
     if (ctx) ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
-  }
-
-  function seedAmbients() {
-    ambients.length = 0
-    for (let i = 0; i < 14; i++) {
-      ambients.push({
-        x: Math.random() * window.innerWidth * 0.45,
-        y: window.innerHeight * (0.45 + Math.random() * 0.55),
-        vx: 8 + Math.random() * 14,
-        vy: -(14 + Math.random() * 26),
-        r: 1.2 + Math.random() * 2.2,
-        a: 0.18 + Math.random() * 0.42,
-        hue: Math.random() < 0.65 ? '#ff9d47' : '#ffd889',
-      })
-    }
   }
 
   function stopLoop() {
@@ -99,10 +79,10 @@ const EmberFX = (() => {
   }
 
   function startLoop() {
-    if (mode !== 'high' || document.hidden) return
+    if (mode === 'low' || document.hidden) return
+    if (!particles.length && !shapes.length) return
     ensureNodes()
     if (!ctx) return
-    if (!ambients.length) seedAmbients()
     if (!raf) {
       lastTs = performance.now()
       raf = requestAnimationFrame(tick)
@@ -112,51 +92,53 @@ const EmberFX = (() => {
   function init() {
     syncUI()
     ensureNodes()
+    resize()
     window.addEventListener('resize', resize)
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) {
         if (raf) cancelAnimationFrame(raf)
         raf = 0
-      } else if (mode === 'high') {
+      } else {
         startLoop()
       }
     })
     if (typeof Stage3D !== 'undefined') Stage3D.init()
-    if (mode === 'high') startLoop()
-    if (location.protocol.startsWith('http')) requestAnimationFrame(adapt)
   }
 
-  // Sample only sustained, visible gameplay. Never override a manual choice.
-  let frames = 0, since = 0
-  function adapt(now) {
-    if (manual || mode === 'low') return
-    if (document.hidden || !Stage3D.ready() || !document.body.classList.contains('playing')) {
-      frames = since = 0
-    } else {
-      if (!since) since = now
-      frames++
-      if (now - since >= 6000) {
-        if (frames * 1000 / (now - since) < 24) {
-          mode = 'low'
-          syncUI()
-          stopLoop()
-          alertText('Đã giảm đồ họa để chơi mượt hơn. Có thể đổi lại trong menu.')
-          return
-        }
-        frames = since = 0
-      }
+  // Sample sustained active 3D gameplay frames only (driven by Stage3D.tick, no extra rAF).
+  let frames = 0, since = 0, lastReport = 0
+  function reportFrame(now) {
+    if (manual || mode === 'low' || !location.protocol.startsWith('http')) return
+    if (document.hidden || !document.body.classList.contains('playing')) {
+      frames = since = lastReport = 0
+      return
     }
-    requestAnimationFrame(adapt)
+    if (lastReport && now - lastReport > 600) frames = since = 0
+    lastReport = now
+    if (!since) since = now
+    frames++
+    if (now - since >= 6000) {
+      if (frames * 1000 / (now - since) < 24) {
+        changeQuality(mode === 'high' ? 'medium' : 'low')
+        alertText('Đã giảm đồ họa để chơi mượt hơn. Có thể đổi lại trong menu.')
+      }
+      frames = since = 0
+    }
+  }
+  function changeQuality(next) {
+    stopLoop()
+    mode = next
+    syncUI()
+    ensureNodes()
+    resize()
+    startLoop()
   }
   function toggle() {
     manual = true
-    mode = mode === 'high' ? 'low' : 'high'
+    changeQuality({ high: 'medium', medium: 'low', low: 'high' }[mode])
     try {
       localStorage.setItem(KEY, mode)
     } catch {}
-    syncUI()
-    if (mode === 'low') stopLoop()
-    else startLoop()
   }
 
   function centerOf(el, fallbackX, fallbackY) {
@@ -190,6 +172,8 @@ const EmberFX = (() => {
   }
 
   function burst(x, y, colors, count, opts = {}) {
+    if (mode === 'low') return
+    if (mode === 'medium') count = Math.ceil(count / 2)
     const minSpd = opts.minSpd ?? 65
     const maxSpd = opts.maxSpd ?? 250
     const life = opts.life ?? 0.72
@@ -220,6 +204,7 @@ const EmberFX = (() => {
   }
 
   function addShape(s) {
+    if (mode === 'low') return
     shapes.push({ age: 0, life: 0.75, ...s })
   }
 
@@ -661,7 +646,6 @@ const EmberFX = (() => {
     })
   }
   function onUpdate(prev, next, slotFn, origin, arrival, presentation) {
-    heatLevel = next.heat || 0
     Stage3D.syncState(next, slotFn)
     if (!prev || next.rev !== prev.rev + 1) return
     if (next.move?.out != null) return
@@ -809,11 +793,22 @@ const EmberFX = (() => {
       animate('event', { cardKey: event, swapPairs: pairs })
       if (mode === 'high') playEventVFX(event)
     }
-    if (mode === 'high') startLoop()
+    startLoop()
   }
   function tick(ts) {
-    if (mode !== 'high' || document.hidden || !ctx) {
+    if (mode === 'low' || document.hidden || !ctx) {
       raf = 0
+      return
+    }
+    const active = particles.length || shapes.length
+    if (!active) {
+      ctx.clearRect(0, 0, window.innerWidth, window.innerHeight)
+      raf = 0
+      return
+    }
+    const interval = 1000 / (mode === 'high' ? 60 : 30)
+    if (ts < lastTs + interval - 0.5) {
+      raf = requestAnimationFrame(tick)
       return
     }
     const dt = Math.min(0.05, Math.max(0.001, (ts - lastTs) / 1000))
@@ -821,21 +816,6 @@ const EmberFX = (() => {
     const w = window.innerWidth,
       h = window.innerHeight
     ctx.clearRect(0, 0, w, h)
-
-    // Subtle ambient hearth embers
-    for (const a of ambients) {
-      a.x += a.vx * dt
-      a.y += a.vy * dt * (heatLevel >= 3 ? 1.45 : 1)
-      if (a.y < h * 0.28 || a.x > w * 0.55) {
-        a.x = Math.random() * w * 0.38
-        a.y = h * (0.85 + Math.random() * 0.18)
-      }
-      ctx.globalAlpha = a.a * (heatLevel >= 3 ? 1.25 : 0.75)
-      ctx.fillStyle = a.hue
-      ctx.beginPath()
-      ctx.arc(a.x, a.y, a.r, 0, Math.PI * 2)
-      ctx.fill()
-    }
 
     // Active card VFX shapes
     for (let i = shapes.length - 1; i >= 0; i--) {
@@ -978,5 +958,5 @@ const EmberFX = (() => {
     raf = requestAnimationFrame(tick)
   }
 
-  return { init, toggle, setSeats, onUpdate, mode: () => mode }
+  return { init, toggle, setSeats, onUpdate, reportFrame, mode: () => mode }
 })()

@@ -22,16 +22,20 @@ body:before {
   content: '';
   position: fixed;
   inset: 0;
-  background:
-    linear-gradient(#110b0b96, #110b0b10 30%, #091a1675 68%, #080e0ff2),
-    url(scene-4p.jpg) center/cover;
+  background: linear-gradient(#110b0b96, #110b0b10 30%, #091a1675 68%, #080e0ff2);
   z-index: -2;
   transition: opacity 0.25s ease;
+}
+body[data-gfx='high']:before,
+body[data-gfx='medium']:before {
+  background:
+    linear-gradient(#110b0b96, #110b0b10 30%, #091a1675 68%, #080e0ff2),
+    url(scene-4p.webp) center/cover;
 }
 body[data-gfx='low']:before {
   background-image:
     linear-gradient(#110b0bcc, #110b0b44 35%, #091a16b0 68%, #080e0ffa),
-    url(scene-low.jpg);
+    url(scene-low.webp);
 }
 #stage3d {
   position: fixed;
@@ -511,9 +515,6 @@ body[data-gfx='low'] .card,
 body[data-gfx='low'] .stack {
   box-shadow: 0 2px 6px #0006;
 }
-body[data-gfx='low'] dialog::backdrop {
-  backdrop-filter: none;
-}
 dialog {
   color: inherit;
   width: min(94vw, 530px);
@@ -522,6 +523,8 @@ dialog {
 }
 dialog::backdrop {
   background: #080606b5;
+}
+body[data-gfx='high'] dialog::backdrop {
   backdrop-filter: blur(5px);
 }
 .close {

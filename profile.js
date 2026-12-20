@@ -89,7 +89,7 @@ window.VT = (() => {
             prefix +
             'cast-' +
             i +
-            '.png" alt="">' +
+            '.webp" alt="">' +
             roster[i] +
             '</button>',
         )

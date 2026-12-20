@@ -8,7 +8,16 @@ const XaoHUD = (() => {
   const q = (s) => document.querySelector(s)
   const hand = q('#hand'),
     controls = q('#actions'),
-    notice = q('#notice')
+    notice = q('#notice'),
+    qualityEl = q('#quality'),
+    resultEl = q('#result'),
+    againBtn = q('#again'),
+    playBtn = q('#play'),
+    passBtn = q('#pass'),
+    timeEl = q('time'),
+    turnEl = q('#turn'),
+    promptEl = q('#prompt'),
+    panelEl = q('#panel')
   const cache = new Map()
   const gold = '#efc673',
     paper = '#fff3d6',
@@ -83,10 +92,13 @@ const XaoHUD = (() => {
         c.fill()
       }
     })
+    const lowGfx = qualityEl.value === 'low'
     ctx.save()
-    ctx.shadowColor = glow ? '#ffd063' : '#060404bb'
-    ctx.shadowBlur = glow ? 14 : 5
-    ctx.shadowOffsetY = glow ? 0 : 3
+    if (!lowGfx) {
+      ctx.shadowColor = glow ? '#ffd063' : '#060404bb'
+      ctx.shadowBlur = glow ? 14 : 5
+      ctx.shadowOffsetY = glow ? 0 : 3
+    }
     ctx.drawImage(img, x - w / 2, y - h / 2, w, h)
     ctx.restore()
   }
@@ -134,9 +146,11 @@ const XaoHUD = (() => {
         active ? '#43230ecc' : '#07131082',
         active ? '#fdd480' : null,
       )
-      ctx.shadowColor = '#05060b'
-      ctx.shadowBlur = 3
-      ctx.shadowOffsetY = 1
+      if (qualityEl.value !== 'low') {
+        ctx.shadowColor = '#05060b'
+        ctx.shadowBlur = 3
+        ctx.shadowOffsetY = 1
+      }
     }
     strip(cx, top, bar)
     type(ctx, line, cx - 14, top, size, paper, bar - 48)
@@ -233,8 +247,9 @@ const XaoHUD = (() => {
   }
   let lastKey = '',
     until = 0
-  const dirty = () => {
-    until = performance.now() + 250
+  const dirty = (ev) => {
+    if (!ev || ev.type === 'resize' || ev.type === 'scroll' || ev.target?.closest?.('button'))
+      until = performance.now() + 250
   }
   for (const type of ['focusin', 'pointerover', 'pointerout']) picker.addEventListener(type, paintPicker)
   new ResizeObserver(paintPicker).observe(picker)
@@ -252,27 +267,30 @@ const XaoHUD = (() => {
     const w = innerWidth,
       h = innerHeight
     const duel = e?.type === 'call'
-    const dpr = Math.min(devicePixelRatio, q('#quality').value === 'low' ? 1.3 : 2)
+    const qval = qualityEl.value
+    const dpr = Math.min(devicePixelRatio || 1, qval === 'low' ? 1 : qval === 'medium' ? 1.25 : 2)
     const key = [
       w,
       h,
       dpr,
-      q('#result').hidden,
-      q('#again').textContent,
+      qval,
+      resultEl.hidden,
+      againBtn.textContent,
       v.rev,
       v.phase,
       v.paused,
       v.resume,
       !!e,
       selected,
-      q('time').textContent,
-      q('#turn').textContent,
+      timeEl.textContent,
+      turnEl.textContent,
       notice.textContent,
-      q('#play').disabled,
+      playBtn.disabled,
       hand.scrollLeft,
       names.join('/'),
     ].join('|')
-    if (lastKey === key && !e && performance.now() > until) return
+    // During the opening riffle only the 3D cards move.
+    if (lastKey === key && (!e || (e.type === 'deal' && t < 1200)) && performance.now() > until) return
     lastKey = key
     if (layer.width !== Math.round(w * dpr) || layer.height !== Math.round(h * dpr)) {
       layer.width = Math.round(w * dpr)
@@ -281,9 +299,9 @@ const XaoHUD = (() => {
     }
     ctx.clearRect(0, 0, w, h)
     if (!duel) seats(v, names, e, t, w, h)
-    if (!q('#result').hidden) {
-      const result = q('#result'),
-        again = q('#again')
+    if (!resultEl.hidden) {
+      const result = resultEl,
+        again = againBtn
       const r = result.getBoundingClientRect(),
         x = w / 2,
         y = r.y + r.height / 2
@@ -321,15 +339,15 @@ const XaoHUD = (() => {
         type(ctx, notice.lastChild.textContent, w / 2 + 17, y, 16, paper, width - 74)
       } else type(ctx, notice.textContent, w / 2, y, w < 600 ? 15 : 19, paper, width - 30)
     }
-    const r = q('#prompt').getBoundingClientRect(),
-      time = q('time').textContent
-    const inline = q('#panel').classList.contains('opening') && r.bottom > hand.getBoundingClientRect().bottom
+    const r = promptEl.getBoundingClientRect(),
+      time = timeEl.textContent
+    const inline = panelEl.classList.contains('opening') && r.bottom > hand.getBoundingClientRect().bottom
     const aside = !inline && !duel && h <= 380 && w >= 600
     const width = inline ? Math.min(260, r.width) : Math.round(Math.min(aside ? w*.34 : w - 12, Math.max(170, r.width + 32)))
     const lowPrompt = duel ? t >= 1800 && !(e.draw && t >= e.ms - 420) : !v.life[v.i]
     const y = lowPrompt ? h - (h < 520 ? 24 : !duel && w < 490 ? 102 : 42) : r.top + r.height / 2
     const center = inline ? r.left + r.width / 2 : aside ? 8 + width / 2 : w / 2
-    const compactTurn = w <= 480 && !e && !q('#pass').hidden
+    const compactTurn = w <= 480 && !e && !passBtn.hidden
     if (inline || compactTurn) rounded(ctx, center - width / 2, y - 15, width, 30, 8, '#071310b8')
     else if (aside) rounded(ctx,8,y-11,width,22,6,'#071310a8')
     else plaque(center, y, width, h < 520 ? 26 : 32)
@@ -337,7 +355,7 @@ const XaoHUD = (() => {
       ctx,
       inline ? 'Chọn lá mở vòng'
         : compactTurn ? 'Đánh ' + Xao.ranks[v.claim] + (v.pass ? ' · Lượt bạn' : ' · Không thể bỏ')
-        : q('#turn').textContent,
+        : turnEl.textContent,
       center - (time ? 16 : 0),
       y,
       inline ? 13 : h < 520 ? 12 : 15,
@@ -355,12 +373,13 @@ const XaoHUD = (() => {
           id = Number(b.dataset.card)
         if (r.right <= 0 || r.left >= w) continue
         ctx.save()
-        ctx.shadowColor = '#0e0806a8'
-        ctx.shadowBlur = 6
-        ctx.shadowOffsetY = 3
-        if (id === selected || b.matches(':focus-visible')) {
-          ctx.shadowColor = gold
-          ctx.shadowBlur = 12
+        const isSel = id === selected || b.matches(':focus-visible')
+        if (qval !== 'low') {
+          ctx.shadowColor = isSel ? gold : '#0e0806a8'
+          ctx.shadowBlur = isSel ? 12 : 6
+          ctx.shadowOffsetY = isSel ? 0 : 3
+        }
+        if (isSel) {
           rounded(ctx, r.x - 2, r.y - 2, r.width + 4, r.height + 4, 7, gold)
         }
         ctx.drawImage(card(id), r.x, r.y, r.width, r.height)
@@ -401,5 +420,10 @@ const XaoHUD = (() => {
       )
     }
   }
+  // Prime the canvas text, gradients and shadow pipeline on the hidden menu
+  // canvas. The first real frame resizes/clears it before showing any hand.
+  plaque(110, 40, 170, 32)
+  lives(2, 110, 40, 12)
+  ctx.drawImage(card(0), 40, 10, 32, 45)
   return { draw, paintPicker }
 })()

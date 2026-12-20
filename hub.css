@@ -18,7 +18,7 @@ body {
   background:
     radial-gradient(ellipse at 15% 18%, #6a342238, transparent 55%),
     linear-gradient(180deg, #150e10ad, #0e1011fa 86%),
-    url(docs/art/study-ember.jpg) center/cover fixed;
+    url(games/ember/scene-4p.webp) center/cover fixed;
 }
 header,
 main {
@@ -197,12 +197,12 @@ label {
   position: relative;
   background:
     radial-gradient(ellipse at 50% 90%, #ed853ab5, #5f170d45),
-    url(docs/art/study-ember.jpg) center 40% / cover;
+    url(games/ember/scene-4p.webp) center 40% / cover;
 }
 .guess .cover {
   background:
     radial-gradient(ellipse at 50% 95%, #49c3a193, #0a383969),
-    url(docs/art/study-board.jpg) center 45% / cover;
+    url(docs/art/study-board.webp) center 45% / cover;
 }
 #bomb,
 #people {

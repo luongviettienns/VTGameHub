@@ -4,10 +4,7 @@ const path = require('node:path')
 const api = require('../../shared/rooms.cjs')
 const files = [
   'index.html',
-  'cast-1.png',
-  'cast-2.png',
-  'cast-3.png',
-  'cast-4.png',
+  ...[1,2,3,4].map(i => 'cast-' + i + '.webp'),
   'rules.js',
   'game.js',
   'game.css',
@@ -18,11 +15,8 @@ const files = [
   'stage3d.js',
   'fx.js',
   '0.svg',
-  '1.svg',
-  '2.svg',
-  '3.svg',
-  'scene-4p.jpg',
-  'scene-low.jpg',
+  'scene-4p.webp',
+  'scene-low.webp',
 ]
 const mime = {
   html: 'text/html',
@@ -49,9 +43,13 @@ const check = (ok, why) => {
 }
 const { WebSocketServer } = require('ws')
 const { createHash } = require('node:crypto')
-const gzip = require('node:util').promisify(require('node:zlib').gzip)
+const zlib = require('node:zlib')
+const { promisify } = require('node:util')
+const gzip = promisify(zlib.gzip)
+const brotli = promisify(zlib.brotliCompress)
 const { mkdirSync, statSync } = require('node:fs')
 const railway = !!process.env.RAILWAY_ENVIRONMENT_ID
+const prod = process.env.NODE_ENV === 'production' || railway
 const domain = process.env.RAILWAY_PUBLIC_DOMAIN
 const origin = process.env.PUBLIC_ORIGIN || (domain ? 'https://' + domain : '')
 if (origin && (new URL(origin).origin !== origin || !origin.startsWith('https://')))
@@ -60,7 +58,7 @@ const volume = process.env.RAILWAY_VOLUME_MOUNT_PATH
 const db = process.env.ROOM_DB || (volume ? path.join(volume, 'rooms.sqlite') :
   process.env.PORT === '0' ? ':memory:' : path.resolve(__dirname, '../../data/rooms.sqlite'))
 if (process.env.NODE_ENV === 'production' || railway) {
-  for (const file of [...hudFiles, 'games/ember/cinema.js']) {
+  for (const file of [...hudFiles, ...files.map(f => 'games/ember/' + f), 'docs/art/study-board.webp']) {
     const asset = statSync(path.resolve(__dirname, '../..', file))
     check(asset.isFile() && asset.size > 0, 'Missing asset: ' + file)
   }
@@ -145,8 +143,7 @@ const server = createServer(async (req, res) => {
       'shared/room.css',
       'hub.css',
       ...hudFiles,
-      'docs/art/study-ember.jpg',
-      'docs/art/study-board.jpg',
+      'docs/art/study-board.webp',
       'tools/decks/portrait.js',
       'games/guess/index.html',
       'games/guess/game.css',
@@ -165,9 +162,13 @@ const server = createServer(async (req, res) => {
       const raw = await readFile(path.join(__dirname, '../..', file))
       const ext = file.split('.').pop()
       const tag = 'W/"' + createHash('sha256').update(raw).digest('hex') + '"'
-      const zipped = ['js','svg','css','html'].includes(ext) ? await gzip(raw, {level: 4}) : null
-      asset = {raw, gzip:zipped, tag, type: mime[ext]}
-      if (process.env.NODE_ENV === 'production' || railway) cache.set(file, asset)
+      const canZip = ['js','svg','css','html'].includes(ext)
+      const zipped = canZip ? await gzip(raw, {level: 9}) : null
+      const br = canZip && raw.length > 100000
+        ? await brotli(raw, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: prod ? 11 : 6 } })
+        : null
+      asset = {raw, gzip:zipped, br, tag, type: mime[ext]}
+      if (prod) cache.set(file, asset)
     }
     res.setHeader('Content-Type', asset.type)
     res.setHeader('Cache-Control', 'public, no-cache')
@@ -177,9 +178,12 @@ const server = createServer(async (req, res) => {
       res.writeHead(304)
       return res.end()
     }
-    const compress = asset.gzip && /\bgzip\b/.test(req.headers['accept-encoding'] || '')
-    if (compress) res.setHeader('Content-Encoding', 'gzip')
-    res.end(compress ? asset.gzip : asset.raw)
+    const accept = req.headers['accept-encoding'] || ''
+    const useBr = asset.br && /\bbr\b/.test(accept)
+    const useGz = !useBr && asset.gzip && /\bgzip\b/.test(accept)
+    if (useBr) res.setHeader('Content-Encoding', 'br')
+    else if (useGz) res.setHeader('Content-Encoding', 'gzip')
+    res.end(useBr ? asset.br : useGz ? asset.gzip : asset.raw)
   } catch (e) {
     recordError(e)
     if (e.code) console.error('http', e.code)
