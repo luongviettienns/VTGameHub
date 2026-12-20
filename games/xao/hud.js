@@ -115,7 +115,7 @@ const XaoHUD = (() => {
     const space = w / 2 - (names.length / 2 - 1) * step - available / 2 - 18
     const singleRow = h <= 520 && space >= (online ? 202 : 166)
     const bar = Math.min(
-      w - (online && w >= 480 ? 239 : 104),
+      w - (online && w >= 480 ? 249 : 122),
       ctx.measureText(line).width + 52,
       compact ? 232 : 288,
       singleRow ? space : Infinity,
@@ -304,7 +304,14 @@ const XaoHUD = (() => {
       }
       return
     }
-    if (notice.textContent) {
+    if (duel && t >= 1800 && t < 3970 && notice.querySelector('strong')) {
+      const left = w > 490
+      const x = left ? 91 : w / 2
+      const y = left ? 26 : 79
+      rounded(ctx, x - 82, y - 14, 164, 28, 10, '#081413df')
+      ctx.drawImage(card(e.card), x - 77, y - 17, 24, 34)
+      type(ctx, notice.lastChild.textContent, x + 13, y, 13, paper, 125)
+    } else if (notice.textContent && (!duel || t < 1800)) {
       const r = notice.getBoundingClientRect(),
         width = Math.round(Math.min(w - 8, Math.max(200, r.width + 12)))
       const y = r.top + r.height / 2
@@ -316,18 +323,24 @@ const XaoHUD = (() => {
     }
     const r = q('#prompt').getBoundingClientRect(),
       time = q('time').textContent
-    const aside = !duel && h <= 380 && w >= 600
-    const width = Math.round(Math.min(aside ? w*.34 : w - 12, Math.max(170, r.width + 32)))
-    const y = r.top + r.height / 2
-    const center = aside ? 8 + width / 2 : w / 2
-    if (aside) rounded(ctx,8,y-11,width,22,6,'#071310a8')
+    const inline = q('#panel').classList.contains('opening') && r.bottom > hand.getBoundingClientRect().bottom
+    const aside = !inline && !duel && h <= 380 && w >= 600
+    const width = inline ? Math.min(260, r.width) : Math.round(Math.min(aside ? w*.34 : w - 12, Math.max(170, r.width + 32)))
+    const lowPrompt = duel ? t >= 1800 && !(e.draw && t >= e.ms - 420) : !v.life[v.i]
+    const y = lowPrompt ? h - (h < 520 ? 24 : !duel && w < 490 ? 102 : 42) : r.top + r.height / 2
+    const center = inline ? r.left + r.width / 2 : aside ? 8 + width / 2 : w / 2
+    const compactTurn = w <= 480 && !e && !q('#pass').hidden
+    if (inline || compactTurn) rounded(ctx, center - width / 2, y - 15, width, 30, 8, '#071310b8')
+    else if (aside) rounded(ctx,8,y-11,width,22,6,'#071310a8')
     else plaque(center, y, width, h < 520 ? 26 : 32)
     type(
       ctx,
-      q('#turn').textContent,
+      inline ? 'Chọn lá mở vòng'
+        : compactTurn ? 'Đánh ' + Xao.ranks[v.claim] + (v.pass ? ' · Lượt bạn' : ' · Không thể bỏ')
+        : q('#turn').textContent,
       center - (time ? 16 : 0),
       y,
-      h < 520 ? 12 : 15,
+      inline ? 13 : h < 520 ? 12 : 15,
       paper,
       width - (time ? 66 : 30),
     )
@@ -352,6 +365,15 @@ const XaoHUD = (() => {
         }
         ctx.drawImage(card(id), r.x, r.y, r.width, r.height)
         ctx.restore()
+      }
+      if (hand.scrollWidth > hand.clientWidth + 2) {
+        const bar = hand.getBoundingClientRect()
+        const length = Math.min(w * .32, 142)
+        const left = (w - length) / 2
+        const ratio = length / hand.scrollWidth
+        rounded(ctx, left, bar.bottom - 3, length, 2, 1, '#100d0baf')
+        rounded(ctx, left + ratio * hand.scrollLeft, bar.bottom - 3,
+          hand.clientWidth * ratio, 2, 1, gold)
       }
     }
     for (const b of controls.children) {

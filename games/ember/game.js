@@ -8,25 +8,14 @@ const esc = (s) =>
     .replaceAll('>', '&gt;')
     .replaceAll('"', '&quot;')
 const { cards, events } = Ember
-const marks = {
-  bomb: 'M23 19V13H35V19A20 20 0 1 1 23 19ZM29 13Q32 4 43 10M49 8L52 3M53 12H59M49 16L53 21M15 37Q16 30 22 28',
-  snow: 'M32 6V58M9 19L55 45M9 45L55 19M25 12L32 19L39 12M25 52L32 45L39 52M11 27L20 25L18 16M53 37L44 39L46 48M11 37L20 39L18 48M53 27L44 25L46 16',
-  bolt: 'M38 5L12 37H30L24 59L53 25H34Z',
-  moon: 'M43 10A23 23 0 1 0 55 43A25 25 0 0 1 43 10ZM43 20V34M36 27H50',
-  eye: 'M5 32Q32 2 59 32Q32 62 5 32ZM42 32A10 10 0 1 1 22 32A10 10 0 1 1 42 32M32 7V12M32 52V57',
-  wind: 'M8 25H34C52 25 42 3 30 15M5 33H49C64 33 55 15 48 23M12 41H35C51 41 40 61 30 51',
-  hook: 'M39 19V42Q39 55 25 55Q11 55 11 34L22 41M46 12A7 7 0 1 1 32 12A7 7 0 1 1 46 12M29 24L48 31M29 30L48 37',
-  shield:
-    'M32 6L53 16Q53 47 32 57Q11 47 11 16ZM32 14L45 21Q44 40 32 48Q20 40 19 21Z',
-  turn: 'M12 30A20 20 0 0 1 50 22L53 12M50 22L39 20M52 34A20 20 0 0 1 14 42L11 52M14 42L25 44',
-  spade: 'M20 33L32 45L12 55L8 52ZM26 39L48 17M39 9L56 26Q36 30 39 9Z',
-}
-function icon(k) {
-  return (
-    '<svg class="icon" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"><path d="' +
-    marks[k] +
-    '"/></svg>'
-  )
+// Eight columns in the same order as the offline print sheets. Events have
+// a separate namespace because two different illustrations are called swap.
+const faceIds = Object.keys(cards)
+const eventIds = Object.keys(events)
+function illustration(k, event = false) {
+  const index = event ? faceIds.length + eventIds.indexOf(k) : faceIds.indexOf(k)
+  return '<span class="illustration" aria-hidden="true" style="--col:' +
+    (index % 8) + ';--row:' + Math.floor(index / 8) + '"></span>'
 }
 const button = (a, label, css = '', disabled = false) =>
   '<button class="' +
@@ -44,7 +33,7 @@ function eventCard(k) {
   const n = String(Object.keys(events).indexOf(k) + 1).padStart(2, '0')
   return (
     '<div class="omen"><div>' +
-    printArt(k, true) +
+    illustration(k, true) +
     '<small>✦ ' +
     n +
     '</small></div><div><strong>' +
@@ -61,7 +50,7 @@ function card(k, a = 'info') {
     '<strong>' +
       title +
       '</strong>' +
-      printArt(k) +
+      illustration(k) +
       '<small>' +
       Ember.cues[k]
         .map(
@@ -87,7 +76,7 @@ let game,
   timer,
   epoch = 0
 window.onDeckClick3D = () => {
-  if (v && v.actions?.includes('draw') && !modal.open && !$('.in-flight'))
+  if (v && !targeting && v.actions?.includes('draw') && !modal.open && !$('.in-flight'))
     act('draw')
 }
 window.onSortOrderChange = (perm) => {
@@ -102,7 +91,7 @@ window.onSortOrderChange = (perm) => {
     el.classList.remove('chosen')
     const k = v.peek[+perm[i]]
     el.setAttribute('aria-label', cards[k][0])
-    el.innerHTML = printArt(k) + '<b>' + (i + 1) + '</b>'
+    el.innerHTML = illustration(k) + '<b>' + (i + 1) + '</b>'
   })
 }
 function slotOf(i, me, n) {
@@ -352,6 +341,11 @@ async function sendRequest(op, action) {
       v = data.state
       render()
     } else {
+      if (v) {
+        resetPresentation()
+        Stage3D.clearTablePiles()
+        v = prevV = null
+      }
       document.body.classList.remove('playing')
       document.body.dataset.phase = 'lobby'
       closeMenu()
@@ -416,33 +410,18 @@ function act(a) {
     render()
   }
 }
-const glyphs = {
-  skull:
-    'M9 24Q3 21 3 14A13 12 0 1 1 29 14Q29 21 23 24V29H9ZM13 29V25M19 29V25M13 14A3 3 0 1 1 7 14A3 3 0 1 1 13 14M25 14A3 3 0 1 1 19 14A3 3 0 1 1 25 14M14 21L16 18L18 21',
-  menu: 'M5 6H27M5 16H23M5 26H27',
-  clock: 'M16 6a12 12 0 1 0 .01 0M16 10V18L21 21M12 2H20',
-  cards: 'M12 6H25V25H12ZM8 10H6V29H20V28',
-  fan: 'M11 7H21V25H11ZM10 10L3 13L9 28L15 26M22 10L29 13L23 28L17 26',
-  siren:
-    'M4 26H28M7 23V16A9 9 0 0 1 25 16V23ZM11 17Q11 12 15 12M16 1V4M3 6L6 9M29 6L26 9',
-  draw: 'M16 4V24M8 17L16 25L24 17',
-  target: 'M16 5A11 11 0 1 0 16.01 5M16 1V10M16 22V31M1 16H10M22 16H31',
-  check: 'M4 16L12 24L28 7',
-  close: 'M7 7L25 25M25 7L7 25',
-  arrow: 'M5 20A12 12 0 1 1 25 24M25 15V24H16',
-  star: 'M16 2L20 12L30 16L20 20L16 30L12 20L2 16L12 12Z',
-  trophy:
-    'M8 4H24V12Q24 21 16 21Q8 21 8 12ZM8 7H3Q3 17 9 16M24 7H29Q29 17 23 16M16 21V28M10 28H22',
-  sound: 'M3 12H9L16 5V27L9 20H3ZM21 11Q26 16 21 21M25 7Q34 16 25 25',
-  mute: 'M3 12H9L16 5V27L9 20H3ZM21 12L29 20M29 12L21 20',
-}
+// Rows on hud/icons.svg, from top left.
+const icons = [
+  'menu', 'clock', 'sound', 'mute',
+  'cards', 'fan', 'siren', 'draw',
+  'bomb', 'shield', 'arrow', 'skull',
+  'eye', 'target', 'close', 'trophy',
+  'star', 'bolt', 'wind', 'hook',
+]
 function glyph(k) {
-  if (!glyphs[k]) return icon(k)
-  return (
-    '<svg aria-hidden="true" class="icon" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="' +
-    glyphs[k] +
-    '"/></svg>'
-  )
+  const i = icons.indexOf(k)
+  return '<i class="icon" aria-hidden="true" style="--col:' +
+    (i % 4) + ';--row:' + Math.floor(i / 4) + '"></i>'
 }
 function tool(action, key, label, cls = '') {
   return (
@@ -470,7 +449,18 @@ let targeting = '',
   drag = null,
   turnTimer
 let sound = false,
-  audioCtx
+  audioCtx, output
+function audioOutput() {
+  if (!output) {
+    output = audioCtx.createGain()
+    output.connect(audioCtx.destination)
+  }
+  return output
+}
+function silence() {
+  output?.disconnect()
+  output = null
+}
 function chime(notes) {
   if (!sound || !audioCtx) return
   notes.forEach((hz, i) => {
@@ -480,7 +470,7 @@ function chime(notes) {
     osc.frequency.value = hz
     gain.gain.setValueAtTime(0.035, at)
     gain.gain.exponentialRampToValueAtTime(0.0001, at + 0.25)
-    osc.connect(gain).connect(audioCtx.destination)
+    osc.connect(gain).connect(audioOutput())
     osc.start(at)
     osc.stop(at + 0.26)
   })
@@ -510,11 +500,14 @@ window.alignTableHUD = () => {
     const el = $('.seat[data-slot="' + slot + '"]')
     if (!el) continue
     el.classList.toggle('offscreen', pos.x < 0 || pos.x > innerWidth)
-    const margin = Math.min(102, innerWidth * 0.16)
+    // Reserve room for the 1.12x target highlight and its outline.
+    const margin = innerWidth > 760 && innerHeight > 550
+      ? Math.max(102, Math.ceil(el.offsetWidth * .56) + 7)
+      : Math.min(102, innerWidth * .16)
     moveAnchor(el, {
       x: Math.min(innerWidth - margin, Math.max(margin, pos.x)),
       y: Math.max(
-        innerHeight < 480 ? 28 : 85,
+        innerHeight < 480 ? 28 : Math.max(87, Math.min(28, innerWidth * .02) + 67),
         Math.min(innerHeight * 0.15, pos.y - 18),
       ),
     })
@@ -536,12 +529,12 @@ function seatMarkup(x, i) {
     '" tabindex="-1" data-a="seat:' +
     i +
     '" title="' +
-    esc(x.name) +
+    (game && i !== 0 ? 'BOT · ' : '') + esc(x.name) +
     (x.alive ? ' · ' + x.count + ' lá' : '') +
     '"><img src="cast-' +
     v.cast[i] +
     '.png" alt=""><span>' +
-    (game && i !== 0 ? 'BOT · ' : '') + esc(x.name) +
+    (game && i !== 0 ? '<small>BOT · </small>' : '') + esc(x.name) +
     '</span>' +
     glyph(x.alive ? 'cards' : 'skull') +
     (x.alive
@@ -605,7 +598,7 @@ function privateAction() {
   if (v.phase === 'block')
     return (
       '<div class="prompt">' +
-      printArt('hook') +
+      illustration('hook') +
       button(
         'do:block',
         glyph('shield') + ' Chặn',
@@ -682,7 +675,7 @@ function privateAction() {
             '" aria-label="' +
             esc(cards[k][0]) +
             '">' +
-            printArt(k) +
+            illustration(k) +
             '<b>' +
             (i + 1) +
             '</b></button>',
@@ -841,7 +834,10 @@ function effect(before, after, step) {
         ' lá',
       'bad',
     )
-  if (key === 'shuffle') showEffect('wind', 'Đã xáo chồng rút', 'swap')
+  if (key === 'shuffle') {
+    if (Stage3D.ready()) $('.table > .sr').textContent = 'Đã xáo chồng rút'
+    else showEffect('wind', 'Đã xáo chồng rút', 'swap')
+  }
   if (key === 'ice' && i === me && after.players[me].alive)
     showEffect('shield', 'Gỡ bom thành công', 'good')
   if (key === 'back') showEffect('arrow', 'Đảo chiều chơi', 'swap')
@@ -916,11 +912,11 @@ function readCard(step, next) {
         '"><strong>' +
         esc(text[0]) +
         '</strong>' +
-        printArt(k, event) +
+        illustration(k, event) +
         '<p>' +
         esc(text[1]) +
         '</p></div>'
-      : '<div class="red-back">✦</div>') +
+      : '<div class="red-back"></div>') +
     (target === null
       ? ''
       : '<div class="victim">' +
@@ -940,6 +936,7 @@ function dismissReading() {
   else reading.advance()
 }
 function resetPresentation() {
+  silence()
   clearTimeout(unlockTimer)
   unlockTimer = null
   clearTimeout(noticeTimer)
@@ -1020,14 +1017,18 @@ function present(before, next, steps, commit) {
             isDeep: next.move.kind === 'deep',
           })
         state.advance = () => {}
+        const shuffle = skipOwn && Stage3D.ready() && ['wind', 'shuffle'].includes(step.key)
+        const ownFlight = shuffle ? Stage3D.shuffleMs : 580
         const nextAt = room
           ? started + end
-          : performance.now() + (skipOwn ? 580 : step.duration - hold)
+          : performance.now() + (skipOwn ? ownFlight : step.duration - hold)
         elapsed = end
-        state.timer = setTimeout(
-          stepStart,
-          Math.max(0, nextAt - performance.now()),
-        )
+        function continuePlay() {
+          if (reading !== state) return
+          if (!room && shuffle && Stage3D.isMoving()) return requestAnimationFrame(continuePlay)
+          stepStart()
+        }
+        state.timer = setTimeout(continuePlay, Math.max(0, nextAt - performance.now()))
       }
     }
     state.advance = advance
@@ -1106,10 +1107,10 @@ function board(mine, can) {
     '/4">' +
     glyph('siren') +
     [0, 1, 2, 3]
-      .map((j) => '<i class="' + (j < v.heat ? 'lit' : '') + '"></i>')
+      .map((j) => '<span class="' + (j < v.heat ? 'lit' : '') + '"></span>')
       .join('') +
     '</button></div>' +
-    '<div class="hand-tools">' +
+    '<div class="hand-bar"><div class="hand-tools">' +
     tool('fan', 'fan', fanOpen ? 'Thu gọn bài' : 'Xòe rộng bài', 'fan-btn') +
     '</div>' +
     '<div class="turn-status" title="' +
@@ -1125,8 +1126,9 @@ function board(mine, can) {
     (v.bonus ? ' +' + v.bonus : '') +
     '</div>' +
     drawHUD +
+    '<output class="range"></output></div>' +
     spectator +
-    '<output class="range"></output><div class="hand"><div class="strip" style="--n:' +
+    '<div class="hand"><div class="strip" style="--n:' +
     Math.max(1, taking ? v.actions.length : v.hand.length) +
     '">' +
     (taking ? v.actions : v.hand)
@@ -1138,7 +1140,7 @@ function board(mine, can) {
             (i + 1) +
             '" style="--i:' +
             i +
-            '"><span>✦</span><small>' +
+            '"><small>' +
             (i + 1) +
             '</small></button>'
           : k === 'fog'
@@ -1148,7 +1150,7 @@ function board(mine, can) {
               i +
               '" aria-label="Lá úp ' +
               (i + 1) +
-              '">✦<small>' +
+              '"><small>' +
               (i + 1) +
               '</small></button>'
             : card(k, 'hand').replace(
@@ -1180,6 +1182,8 @@ function board(mine, can) {
   )
 }
 function cancelTarget() {
+  const draw = $('.drawable .draw')
+  if (targeting && draw) draw.disabled = false
   targeting = ''
   delete document.body.dataset.target
   document.querySelectorAll('.eligible').forEach((el) => {
@@ -1188,6 +1192,8 @@ function cancelTarget() {
   })
 }
 function startTarget(k) {
+  const draw = $('.drawable .draw')
+  if (draw) draw.disabled = true
   targeting = k
   document.body.dataset.target = k
   document.querySelectorAll('.seat').forEach((el) => {
@@ -1434,11 +1440,40 @@ window.finishCardMotion = () => {
   table.inert = false
   startClock()
 }
-window.cardSound = (type, pan) => {
+window.emberCue = (cue) => {
+  if (!sound || !audioCtx) return
+  if (cue === 'shuffle') {
+    for (let i = 0; i < 10; i++)
+      window.cardSound('riffle', i % 2 ? .21 : -.34, .035 * i)
+    return
+  }
+  if (cue === 'fuse') return window.cardSound('fuse', 0)
+  if (cue === 'crown') return chime([1047, 1568, 2093])
+  const tease = cue === 'tease'
+  // Two lilting syllables, then a shorter, cheeky upward inflection.
+  const notes = tease
+    ? [[0, 535, 403, .22], [.26, 466, 329, .29], [.64, 420, 618, .14]]
+    : [[0, 1468, 1047, .13], [.17, 1244, 784, .14], [.37, 988, 587, .22]]
+  for (const [delay, hz, end, duration] of notes) {
+    const osc = audioCtx.createOscillator(), gain = audioCtx.createGain()
+    const t = audioCtx.currentTime + delay
+    osc.type = tease ? 'triangle' : 'sine'
+    osc.frequency.setValueAtTime(hz, t)
+    osc.frequency.exponentialRampToValueAtTime(end, t + duration)
+    gain.gain.setValueAtTime(.0001, t)
+    gain.gain.linearRampToValueAtTime(tease ? .055 : .024, t + .023)
+    gain.gain.exponentialRampToValueAtTime(.0001, t + duration)
+    osc.connect(gain).connect(audioOutput())
+    osc.start(t)
+    osc.stop(t + duration + .01)
+  }
+}
+window.cardSound = (type, pan, delay = 0) => {
   if (!sound || !audioCtx) return
   const boom = type === 'boom',
     land = type === 'land'
-  const len = boom ? 0.65 : land ? 0.085 : 0.16
+  const fuse = type === 'fuse'
+  const len = boom ? .65 : fuse ? .4 : type === 'riffle' ? .052 : land ? .085 : .16
   const buffer = audioCtx.createBuffer(
     1,
     Math.ceil(audioCtx.sampleRate * len),
@@ -1450,23 +1485,23 @@ window.cardSound = (type, pan) => {
     filter = audioCtx.createBiquadFilter()
   const volume = audioCtx.createGain(),
     pos = audioCtx.createStereoPanner(),
-    t = audioCtx.currentTime
+    t = audioCtx.currentTime + delay
   src.buffer = buffer
   filter.type = boom ? 'lowpass' : 'bandpass'
-  filter.frequency.setValueAtTime(boom ? 650 : land ? 800 : 3800, t)
+  filter.frequency.setValueAtTime(boom ? 650 : fuse ? 1200 : land ? 800 : 3800, t)
   filter.frequency.exponentialRampToValueAtTime(
-    boom ? 55 : land ? 350 : 1300,
+    boom ? 55 : fuse ? 7100 : land ? 350 : 1300,
     t + len,
   )
   volume.gain.setValueAtTime(0.001, t)
   volume.gain.linearRampToValueAtTime(
     boom ? 0.45 : land ? 0.13 : 0.055,
-    t + 0.012,
+    t + (fuse ? .36 : .012),
   )
   volume.gain.exponentialRampToValueAtTime(0.001, t + len)
   pos.pan.value = Math.max(-1, Math.min(1, pan))
-  src.connect(filter).connect(volume).connect(pos).connect(audioCtx.destination)
-  src.start()
+  src.connect(filter).connect(volume).connect(pos).connect(audioOutput())
+  src.start(t)
 }
 
 function render() {
@@ -1490,6 +1525,10 @@ function handRange() {
   const visible = cards
     .map((c, i) => [c.offsetLeft - strip.scrollLeft + c.offsetWidth / 2, i + 1])
     .filter(([x]) => x >= 0 && x <= strip.clientWidth)
+  if (visible.length === cards.length) {
+    label.hidden = true
+    return
+  }
   if (visible.length)
     label.textContent =
       (strip.scrollLeft > 2 ? '‹ ' : '') +
@@ -1543,7 +1582,7 @@ function drawBoard(presentation) {
   clearTimeout(turnTimer)
   document.body.classList.add('playing')
   if (v.phase !== 'play') document.body.dataset.hand = ''
-  if (prevV?.actor !== v.actor && mine) chime([440, 660])
+  if (v.phase !== 'end' && prevV?.actor !== v.actor && mine) chime([440, 660])
   main.innerHTML = board(mine, can)
   if (room) Live.tools(room, request)
   const table = $('.table')
@@ -1720,6 +1759,7 @@ document.addEventListener('click', (e) => {
     audioCtx ||= new AudioContext()
     audioCtx.resume()
     sound = !sound
+    if (!sound) silence()
     chime([440, 660])
     e.target.closest('button').outerHTML = tool(
       'sound',
@@ -1821,7 +1861,7 @@ document.addEventListener('click', (e) => {
           .map(
             ([k, c]) =>
               '<div class="entry">' +
-              printArt(k) +
+              illustration(k) +
               '<div><strong>' +
               c[0] +
               '</strong><p>' +

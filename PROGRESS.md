@@ -71,3 +71,47 @@ Bỏ nền đặc, viền và đinh quanh thông tin ghế. Vòng/bốc, tên, s
 - Chống cấp ghế trùng khi thử lại trong cùng trang. Heartbeat không chặn đồng bộ. SQLite ghi định kỳ trong transaction, báo 503 khi lỗi, mở lại sau lần lưu toàn bộ thành công. Tách lỗi người dùng và lỗi vận hành.
 - XẠO! hòa nếu tất cả ghế còn sống cùng hết quỹ kết nối. Người kế tiếp giữ kết quả khi host rời giữa trận. Cả ba game dùng điều kiện sẵn sàng chung khi chơi lại.
 - Bản sao sạch từ Git index cài được bằng npm ci --omit=dev. 59/59 test, Chrome check_hub, check_xao, check_recovery, smoke Bom Nổ đạt. Bài --mixed chạy cùng Chrome trên localhost đạt 100 kết nối, 25 phòng, 2.312 yêu cầu, p95 64,5 ms, không lỗi. Bài ngắn dùng phòng tạo sẵn. Chưa chạy 24 giờ, HTTPS/WSS thật hoặc chuyển mạng trên thiết bị thật.
+
+## 18 · Đồng bộ thời gian cinematic hai lần thua
+- Dùng chung mốc thời gian trong Xao.duel cho khóa lượt, camera, HUD, tiếng tát và tiếng chạm bàn. Còn mạng 4.300 ms, bị loại 5.800 ms. Chỉ POV thua có ù tai nhẹ và chớp tối, bỏ mờ hình ở mức Thấp. Cập nhật công cụ đo âm thanh. Chờ nghiệm thu sau khi dựng xong hai góc máy.
+
+## 19 · Dựng hình và chuyển động
+- Hai hướng đánh theo mắt còn lành, cổ tay mở, tai và mũ trễ, lắc đầu và đưa tay xin tha. Tách camera người thua từ 2.290 ms. Dùng cánh tay 3D ở gần camera, quạt bài úp, cú đổ có gia tốc, nảy và chuyển về góc xem tại ghế cũ. Người thắng cúi nhìn và phủi tay. Đang kiểm tra khung hình và khoảng chạm.
+
+## 20 · Rà khung hình trên Chrome
+- Kiểm tra người thua, người thắng, người hô sai và người đánh sai. Thu nhỏ bằng chứng lá bài sau khi lật, dời thông báo xuống đáy, sửa tay áo bị cụt và kéo tay lấy đà vào khung dọc. Giữ góc xem khi hết khóa, hạ đầu xuống mép dưới và tách tay ra hai bên. Đã thêm --truth vào tools/xao_cinema.py để tái hiện cú tát ngược.
+
+## 21 · Nghiệm thu đối chất
+- Đã cập nhật GAME_DESIGN.md, kiểm tra mốc khóa 4.300 / 5.800 ms, hai kết quả đối chất, tạm dừng và phục hồi giữa cảnh. npm test 60/60. Chrome tools/check_xao.py đạt offline, online, nối lại và chuyển phòng. Đã khởi động lại localhost:4173 khi không có phòng.
+- Đã xem khung 512×288, 360×800, 844×390 giảm chuyển động. Gỡ lỗi giữ khung 3D cũ khi chuyển từ hoạt cảnh sang chờ. Đỉnh draw call WebGL khi đối chất trên mẫu tools/xao_draws.py lần lượt 23 / 24 / 25 ở Thấp / Vừa / Cao.
+- Video có tiếng build/xao/duel-review.mp4 (960×540, 30 fps, 15,9 giây) gồm hai POV thua rồi góc người thắng khi bị bắt sai. build/xao/truth-out1-844x390/truth-out1-844x390-60.mp4 là POV người hô sai. OfflineAudioContext đo tiếng tát tại 2.750 và 2.800 ms, tiếng chạm bàn tại 4.650,12 ms. Đây là thời gian âm thanh kết xuất, chưa đo độ trễ loa, FPS thực và trải nghiệm trên máy di động thật. File video nằm trong build, không đưa vào Git.
+
+## 22 · Bộ ảnh HUD cho Bom Nổ và Guess Who?
+- Đã xuất 25 file WebP và SVG vào `games/ember/hud` và `games/guess/hud`. Bom Nổ dùng khung đồng, đèn, kim báo, mặt lưng, 22 hình thẻ và 16 hình sự kiện. Guess Who? có bàn nỉ, khung gỗ, hồ sơ giấy và 3 bộ 24 chân dung. Sảnh chỉ tải ảnh mẫu. Chữ, dữ liệu ván, tiêu điểm và điều khiển cảm ứng vẫn do trình duyệt quản lý.
+- Công cụ xuất ảnh nằm tại `tools/art-direction/bake_hud.py`. Đã thêm đường dẫn tĩnh và MIME WebP vào `games/ember/server.cjs`. Cách xuất lại ghi trong README.md. Không đổi luật hoặc dữ liệu phòng.
+
+## 23 · Thu gọn HUD trên điện thoại và kiểm tra PC
+- Bom Nổ gom các chỉ báo trên tay bài, chuyển cảnh báo lên góc trái và đặt tên ghế ngang hàng khi màn thấp. Chọn đối thủ tạm khóa rút bài, hủy chọn khôi phục thao tác. Guess Who? đặt Gửi cạnh câu hỏi và cho mở Gợi ý khi cần trên màn nhỏ. Bảng dọc trên máy tính bảng dùng hết bề ngang. XẠO! đặt lời nhắc mở vòng cạnh Đánh, chỉ vị trí cuộn tay bài và trở về đầu bộ bài sau khi chia.
+- Kiểm tra `python tools/check_hud.py --capture` trên Chrome đạt 36 bố cục của ba game ở 12 kích thước từ 320×568 đến 1920×1080 và 3 trạng thái bổ sung khi chọn mục tiêu, chặn cướp và đối chất. Ở 320×568, diện tích khung bao của đầu trang, thanh lượt và khung hỏi Guess Who? giảm từ 58,4% còn 35,8% trong lượt hỏi hai người. Cả 24 chân dung nằm trong màn hình. Phép đo dùng khung giao diện, không suy ra FPS hoặc cảm giác người dùng.
+- `npm test` đạt 60/60. `tools/check_hub.py`, `games/ember/smoke.py` và `tools/check_xao.py` đạt. Đã xác minh 72 ảnh đối chiếu tại `build/hud/review.html` trong thư mục build cục bộ. Có kiểm tra thao tác chạm mô phỏng, chưa đo trên thiết bị di động thật.
+
+## 24 · Bom Nổ — xáo bài, vụ nổ và ăn mừng
+- Bộ bài 3D tách đôi, nhả lá xen kẽ rồi gom lại. Máy quay giữ cả hai xấp trong khung dọc. Tạm ẩn nhãn ghế và chỉ báo chồng rút khi xáo. Các lá vẫn úp.
+- Cảnh nổ dài 2,65 giây. Ngòi cháy, mắt mở to, tiếng nổ tại 400 ms trùng khung 13 của Blender, sóng xung kích và khói tản ra để lộ mặt ám muội và sao quay. Nếu ván còn tiếp tục, trả góc nhìn về bàn. Nếu đã có người thắng, cắt sang đúng ghế người thắng.
+- Clip xương `VictoryTease` dài 3 giây. Người thắng ưỡn ngực, giơ hai tay vẫy ngón, lè lưỡi trêu, nháy mắt và giơ chữ V khi vương miện hạ xuống. Nút chơi lại hoạt động ngay khi hết khóa của lượt. Chế độ giảm chuyển động bỏ rung máy, chớp sáng và giấy màu, chuyển thẳng sang tư thế kết màn. Vào lại trận đã kết thúc cũng dùng tư thế cuối.
+- Mẫu nhân vật và chuyển động do `tools/art-direction/build_ember_glb.py` xuất qua Blender 5.3 với đối số `-- game`. `games/ember/cinema.js` gắn đạo cụ chung vào xương đầu và dùng một InstancedMesh cho các mảnh văng hoặc giấy màu. Đã kiểm tra 4 kiểu nhân vật và 4 vị trí ghế.
+
+## 25 · Kiểm thử và video Bom Nổ
+- `npm test` đạt 60/60. `python games/ember/smoke.py` đạt cả kiểm tra xáo bài, chơi lại giữa cảnh thắng, dọn cảnh khi sang ván mới và giảm chuyển động ở 320×568. `python tools/check_hub.py` và 39 bố cục của `python tools/check_hud.py` đều đạt.
+- Dựng lại bằng `python tools/ember_cinema.py --video --size 1280x720` và `python tools/ember_cinema.py --video --size 360x800 --winner 1 --style 3 --low`. Hai bản `preview.mp4` dưới `build/ember-cinema/duel-*` có 270 khung hình H.264 và âm thanh AAC, cùng dài 9 giây. `python tools/ember_cinema.py --size 320x568 --reduced --low` kiểm tra bản ít chuyển động.
+- Video dùng bài đặt trước, bỏ qua thời gian đọc lá và ghi theo bước cố định 30 khung hình/giây. Kiểm thử trên Chrome với kích thước màn hình mô phỏng. Chưa đo tốc độ khung hình trên điện thoại thật.
+
+## 26 · Đóng gói và sửa 7 mục kiểm tra trước phát hành
+- Đưa cinema.js và đủ 25 tệp HUD vào Git. Khi khởi động bản production, máy chủ kiểm tra tệp rỗng hoặc thiếu. Trình duyệt vẫn có thể chơi Bom Nổ ở chế độ dự phòng nếu mạng làm mất cinema.js.
+- Guess Who chờ giải mã ảnh của bộ đang chọn trước khi chơi với máy hoặc báo sẵn sàng. Đổi bộ đề xóa trạng thái sẵn sàng của cả phòng. Nếu ảnh lỗi, người chơi có thể thử lại.
+- Bom Nổ gom bài úp vào InstancedMesh, chờ xáo xong mới hiện sự kiện khi chơi Gió với máy, đồng bộ cảnh thắng sau khi tab bị ngắt và giữ nút chọn mục tiêu trong màn hình máy tính bảng. Khi xáo 44 lá, lần đo trên Chrome giảm từ 887 xuống 371 lệnh vẽ ở mức cao và từ 447 xuống 189 ở mức thấp. Mô phỏng gián đoạn 12 giây đã vào thẳng tư thế kết màn, không phát lại âm thanh đã qua.
+
+## 27 · Bản kiểm thử sạch và vận hành
+- Xuất Git index ra thư mục sạch, cài bằng npm ci. Qua 62 kiểm thử Node, smoke.py, check_hub.py, check_hud.py (39 bố cục), check_xao.py, check_recovery.py, xao_draws.py và check_gallery.py. Bài tải cục bộ hỗn hợp có 25 phòng, 100 kết nối, 2.302 yêu cầu, 0 lỗi và p95 khoảng 35 ms. Chưa đo trên máy chủ Internet.
+- railway.json khởi động một tiến trình Node, kiểm tra /healthz. /status theo dõi kết nối, phòng, CPU, RAM, phản hồi và lỗi khi mở tab. Đã thử mất kết nối và phục hồi trên trình duyệt, thử Origin HTTPS và ổ SQLite bằng biến môi trường Railway giả lập. Xem docs/production.md.
+- Chờ Railway cho phép triển khai miễn phí. Không dùng chung ổ dữ liệu của dịch vụ khác. Khi được phép, kết nối nhánh codex/railway-free, tạo tên miền, kiểm tra lại /status và thử hai trình duyệt trên HTTPS và WSS.

@@ -8,6 +8,7 @@ args.add_argument('--fps',type=int,choices=[30,60])
 args.add_argument('--size',default='960x540')
 args.add_argument('--pov',type=int,default=0,choices=range(4))
 args.add_argument('--first',action='store_true')
+args.add_argument('--truth',action='store_true',help='Caller loses instead of the previous player')
 args.add_argument('--reverse',action='store_true')
 args.add_argument('--reduced',action='store_true')
 args.add_argument('--action',choices=['call','deal','play','pass'],default='call')
@@ -17,10 +18,11 @@ opt=args.parse_args()
 w,h=map(int,opt.size.split('x'))
 root=Path(__file__).resolve().parents[1]
 name=('first' if opt.first else 'out')+str(opt.pov)+'-'+opt.size+('-reduced' if opt.reduced else '')
+if opt.truth: name='truth-'+name
 if opt.action!='call': name=opt.action+'-'+name
 out=root/'build'/'xao'/name
 out.mkdir(parents=True,exist_ok=True)
-duration=4200 if opt.first else 4800
+
 with sync_playwright() as api:
     browser=api.chromium.launch(channel='chrome',args=['--enable-unsafe-swiftshader'])
     p=browser.new_page(viewport={'width':w,'height':h},reduced_motion='reduce' if opt.reduced else 'no-preference')
@@ -28,7 +30,7 @@ with sync_playwright() as api:
     p.on('pageerror',lambda err:errors.append(str(err)))
     p.add_init_script('window.requestAnimationFrame = () => 0')
     p.goto((root/'games/xao/index.html').as_uri())
-    p.evaluate("""({me,first,reverse,action})=>{
+    p.evaluate("""({me,first,reverse,action,truth})=>{
       const g=Xao.start(4,0,()=>0)
       names=['An','Bình','Cường','Dũng']
       g.dir=reverse?-1:1
@@ -38,12 +40,12 @@ with sync_playwright() as api:
         return
       }
       g.life[3]=0
-      g.life[0]=first?2:1
+      g.life[truth?(reverse?2:1):0]=first?2:1
       const card=g.hands[0][0]
       update(Xao.view(g,me,g.unlock))
       elapsed=v.lock
       playedRect=document.querySelector('.card')?.getBoundingClientRect()
-      Xao.act(g,0,{type:'play',card,claim:(Xao.rank(card)+1)%13},g.unlock)
+      Xao.act(g,0,{type:'play',card,claim:(Xao.rank(card)+Number(!truth))%13},g.unlock)
       if(action==='call') Xao.act(g,g.turn,{type:'call'},g.unlock)
       if(action==='pass'){
         Xao.act(g,g.turn,{type:'play',card:g.hands[g.turn][0]},g.unlock)
@@ -51,7 +53,7 @@ with sync_playwright() as api:
       }
       update(Xao.view(g,me,g.unlock-g.event.ms))
       window.seek=t=>{elapsed=t;frameUI()}
-    }""",dict(me=opt.pov,first=opt.first,reverse=opt.reverse,action=opt.action))
+    }""",dict(me=opt.pov,truth=opt.truth,first=opt.first,reverse=opt.reverse,action=opt.action))
     duration=p.evaluate('v.event.ms')
     assert p.evaluate("!!document.querySelector('#world').getContext('webgl2')")
     p.evaluate("""()=>{
@@ -112,8 +114,9 @@ with sync_playwright() as api:
         pcm=out/'cues.s16'
         pcm.write_bytes(array.array('h',map(int,samples)).tobytes())
         if opt.action=='call':
-            for t in [350,2760]+([] if opt.first else [4200]):
+            for t in [350,2750 if opt.first else 2800]+([] if opt.first else [4650]):
                 start=next(i for i in range((t-35)*48,(t+35)*48) if abs(samples[i])>3000)
+                assert abs(start/48-t) < 35, 'Impact outside audio tolerance'
                 print('Audio',t,'ms, onset',round(start/48,2),flush=True)
         cmd=['ffmpeg','-y','-v','error','-f','image2pipe','-framerate',str(opt.fps),'-vcodec','mjpeg','-i','-',
              '-f','s16le','-ar','48000','-ac','1','-i',str(pcm),'-c:a','aac','-b:a','128k',
@@ -126,7 +129,8 @@ with sync_playwright() as api:
         pcm.unlink()
         print(target)
     else:
-        for t in (opt.frames or [300,570,960,1120,1200,1450,1700,2100,2450,2670,2780,2950,3290,3600,3900,4210,4650]):
+        times = [300,570,960,1120,1200,1450,1700,2100,2450,2670,2750,2800,2950,3290,3600,3900,4210,4650,5150,5670]
+        for t in (opt.frames or [ms for ms in times if ms < duration]):
             (out/f'{t}.jpg').write_bytes(frame(t))
         print(out)
     browser.close()

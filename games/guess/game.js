@@ -16,16 +16,14 @@ const escapeText = (s) =>
     .replaceAll('&', '&amp;')
     .replaceAll('<', '&lt;')
     .replaceAll('"', '&quot;')
-const images = new Map()
-function portrait(deck, i) {
-  const c = deck.cards[i]
-  if (!images.has(c.id))
-    images.set(
-      c.id,
-      'data:image/svg+xml;charset=utf-8,' +
-        encodeURIComponent(drawPortrait(deck.id, c)),
-    )
-  return '<img src="' + images.get(c.id) + '" alt="' + c.name + '">'
+// Each deck is one six-by-four contact sheet. The lobby loads only nine samples.
+function portrait(deck, i, sample) {
+  const sheet = sample == null ? deck.id : 'samples'
+  const columns = sample == null ? 6 : 3
+  const cell = sample ?? i
+  return '<span class="portrait" style="--col:' + (cell % columns) +
+    ';--row:' + Math.floor(cell / columns) + '"><img draggable="false" src="hud/' +
+    sheet + '.webp" alt="' + deck.cards[i].name + '"></span>'
 }
 const cast = (id) =>
   '<img class="avatar" src="../ember/cast-' + id + '.png" alt="">'
@@ -44,6 +42,8 @@ function watchRoom() {
 }
 function disconnect() {
   Live.close()
+  Live.ready(false)
+  sheet = loading = null
   $('#switch-game').hidden = true
   hostEpoch++
   waiting = false
@@ -66,7 +66,7 @@ function home() {
         '" aria-pressed="' +
         (d === deck) +
         '"><div>' +
-        [0, 5, 8].map((k) => portrait(deck, k)).join('') +
+        [0, 5, 8].map((k, j) => portrait(deck, k, i * 3 + j)).join('') +
         '</div>' +
         deck.title +
         '</button>',
@@ -90,10 +90,41 @@ function reset() {
 function saveName() {
   if ($('#nick')) VT.rename($('#nick').value)
 }
+let sheet, loading
+function prepareSheet(playSolo = false) {
+  const deck = d, epoch = hostEpoch
+  const image = new Image()
+  loading = image
+  const note = document.createElement('p')
+  note.role = 'status'
+  note.id = 'sheet-status'
+  note.textContent = 'Đang tải chân dung…'
+  main.append(note)
+  image.src = 'hud/' + deck.id + '.webp'
+  const current = () => epoch === hostEpoch && d === deck && loading === image
+  return image.decode().then(() => {
+    if (!current()) return
+    if (image.naturalWidth !== 2400 || image.naturalHeight !== 1800) throw Error()
+    sheet = {deck, image}
+    loading = null
+    note.remove()
+    if (playSolo) startDemo()
+    else Live.ready(deck.id)
+  }).catch(() => {
+    if (!current()) return
+    note.innerHTML = 'Không tải được chân dung. <button data-op="retry">Thử lại</button>'
+  })
+}
 function demo() {
   saveName()
   disconnect()
   clearTimeout(timer)
+  game = v = null
+  main.replaceChildren()
+  $('#exit').hidden = false
+  return prepareSheet(true)
+}
+function startDemo() {
   game = R.start(
     [VT.name || VT.roster[VT.cast], 'Linh · BOT'],
     [VT.cast, VT.cast === 2 ? 4 : 2],
@@ -165,7 +196,10 @@ async function send(op, action) {
       return
     }
     $('#exit').hidden = false
-    if (data.state) show(data.state)
+    const needsSheet = sheet?.deck !== d
+    const note = $('#sheet-status')
+    if (data.state && needsSheet) main.replaceChildren()
+    else if (data.state) show(data.state)
     else {
       $('dialog').close()
       document.body.className = ''
@@ -187,9 +221,13 @@ async function send(op, action) {
         (room.i
           ? 'Đang chờ chủ phòng…'
           : '<button class="gold" data-op="start" ' +
-            (!Live.canStart(room) ? 'disabled' : '') +
+            (needsSheet || !Live.canStart(room) ? 'disabled' : '') +
             '>Bắt đầu</button>') +
         '</div>'
+    }
+    if (needsSheet) {
+      if (note && loading?.getAttribute('src') === 'hud/' + d.id + '.webp') main.append(note)
+      else prepareSheet()
     }
   } catch {
     if (epoch === hostEpoch) warn(room ? 'Mất kết nối. Đang nối lại…' : 'Không thể kết nối. Bấm Tạo phòng hoặc Tham gia để thử lại.')
@@ -272,7 +310,7 @@ function controls() {
     s +=
       '<h3>Hỏi ' +
       target +
-      '</h3><div class="picker"><span aria-hidden="true">' +
+      '</h3><div class="ask-row"><div class="picker"><span aria-hidden="true">' +
       d.questions[0].text +
       '</span><select aria-label="Câu hỏi" id="question">' +
       d.questions
@@ -280,11 +318,12 @@ function controls() {
         .join('') +
       '</select></div><p id="cue">' +
       d.questions[0].cue +
-      '</p><button class="gold" data-op="ask">Gửi câu hỏi</button><p>' +
+      '</p><button class="gold" data-op="ask">Gửi<span> câu hỏi</span></button></div>' +
+      '<div class="ask-help"><p>' +
       (me.mustAsk
         ? 'Bạn vừa đoán sai. Lượt này cần hỏi.'
-        : 'Hoặc chọn một chân dung để đoán.') +
-      '</p>'
+        : 'Chạm chân dung để đoán.') +
+      '</p><button data-op="cue" aria-controls="cue" aria-expanded="false">Gợi ý</button></div>'
   } else if (v.phase === 'turn')
     s += '<h3>Lượt của ' + name + '</h3><p>Mục tiêu · ' + target + '</p>'
   else {
@@ -343,9 +382,9 @@ function show(state) {
           (v.phase !== 'end' && v.actor === i ? 'active' : '') +
           '">' +
           cast(p.cast) +
-          escapeText(p.name) +
+          '<span class="player-name">' + escapeText(p.name) +
           (v.me === i && p.name !== 'Bạn' ? ' · Bạn' : '') +
-          (p.done ? ' ✓' : '') +
+          '</span>' + (p.done ? ' ✓' : '') +
           '</span>',
       )
       .join('') +
@@ -360,7 +399,7 @@ function show(state) {
           staged.has(i) +
           '">' +
           portrait(d, i) +
-          '<span>' +
+          '<span aria-hidden="true" class="caption">' +
           c.name +
           '</span></button>',
       )
@@ -418,7 +457,15 @@ document.addEventListener('click', (e) => {
       .forEach((b) => b.setAttribute('aria-pressed', b === el))
     return
   }
+  if (op === 'cue') {
+    el.setAttribute('aria-expanded', el.getAttribute('aria-expanded') !== 'true')
+    return
+  }
   if (op === 'bot') return demo()
+  if (op === 'retry') {
+    $('#sheet-status').remove()
+    return prepareSheet(!room)
+  }
   if (['create', 'join', 'start', 'lobby'].includes(op)) return send(op)
   if (op === 'secret') return zoom(v.seats[v.me].secret, false)
   if (op === 'ask') return act('ask', +$('#question').value)
@@ -447,7 +494,6 @@ document.addEventListener('click', (e) => {
   }
 })
 home()
-Live.ready()
 if (online) {
   room = JSON.parse(sessionStorage.getItem('vt.room') || 'null')
   if (room) {

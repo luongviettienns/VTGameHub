@@ -136,7 +136,8 @@ function processRequest(
     return redirect()
   }
   if (ready === false && op === 'sync' && !room.game) room.ready[i] = false
-  if (ready === true && match === room.match) room.ready[i] = true
+  if (ready === true && match === room.match && (!guess || !deck || deck === room.d.id))
+    room.ready[i] = true
   if (['lock', 'kick', 'lobby'].includes(op)) {
     check(i === (op === 'lobby' ? room.keys.findIndex(Boolean) : 0) && match === room.match, 'Chỉ chủ phòng được thực hiện.')
     if (op === 'lobby') {
@@ -168,6 +169,7 @@ function processRequest(
     const d = decks.find(d => d.id === deck)
     check(guess && i === 0 && !room.game && match === room.match && d,
       'Chỉ chủ phòng được chọn bộ đề ở sảnh.')
+    if (room.d !== d) room.ready.fill(false)
     room.d = d
   }
   if (op === 'character') {

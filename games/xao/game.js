@@ -44,6 +44,7 @@ function sound(kind, at = audio?.currentTime, gain = 1, ctx = audio) {
     swish: 0.22,
     pulse: 0.18,
     thud: 0.34,
+    ring: 0.76,
     tick: 0.085,
   }[kind]
   const buffer = ctx.createBuffer(1, Math.ceil(seconds * ctx.sampleRate), ctx.sampleRate)
@@ -80,6 +81,9 @@ function sound(kind, at = audio?.currentTime, gain = 1, ctx = audio) {
       case 'tick':
         value = 0.12 * tone(660) * env
         break
+      case 'ring':
+        value = 0.044 * tone(1190 - 45 * t) * Math.min(1, t * 28) * (1 - x) ** 2
+        break
       case 'pulse':
         value = 0.16 * tone(68) * Math.sin(Math.PI * x) ** 2
         break
@@ -99,6 +103,8 @@ function cues(state) {
   const e = state.event,
     list = []
   if (e?.type === 'call') {
+    const out = !state.life[e.loser]
+    const { hit, land } = out ? Xao.duel.out : Xao.duel.first
     list.push(
       [350, 'hit'],
       [1000, 'swish', 0.48],
@@ -107,10 +113,14 @@ function cues(state) {
       [1810, 'pulse'],
       [2090, 'pulse'],
       [2280, 'pulse', 0.75],
-      [2535, 'swish'],
-      [2760, 'slap'],
+      [hit - 226, 'swish', 0.75],
+      [hit, 'slap'],
     )
-    if (!state.life[e.loser]) list.push([3230, 'card'], [3360, 'card'], [4200, 'thud'])
+    if (e.loser === state.i && !reduced.matches) list.push([hit + 65, 'ring'])
+    if (out) {
+      if (state.counts[e.loser]) list.push([3640, 'card'], [3750, 'card', 0.6])
+      list.push([4170, 'hit', 0.4], [land, 'thud'], [land + 155, 'hit', 0.18])
+    }
     if (e.draw) list.push([e.ms - 100, 'card'])
   }
   if (e?.type === 'deal' || e?.recycle) {
@@ -232,6 +242,7 @@ async function send(op, extras = {}) {
     $('#exit').hidden = false
     if (!data.state) {
       document.body.classList.remove('duel')
+      $('#world').style.filter = ''
       stopCues()
       v = null
       previous = ''
@@ -323,6 +334,8 @@ function renderHand(cards, incoming = null) {
     }),
   )
   for (const b of hand.children) b.classList.toggle('incoming', Number(b.dataset.card) === incoming)
+  // Return to the first rank after the last dealt card has flown in.
+  if (v.event?.type === 'deal' && cards.length === 13 && incoming === null) hand.scrollLeft = 0
   if (incoming !== null) {
     const b = hand.querySelector('.incoming')
     if (b.offsetLeft + b.offsetWidth > hand.scrollLeft + hand.clientWidth)
@@ -373,6 +386,10 @@ function frameUI() {
     locked = v.paused ? v.lock > 0 : elapsed < v.lock,
     t = e ? e.ms - v.lock + (v.paused ? 0 : elapsed) : 0
   const acting = locked && e
+  const duel = !!acting && e.type === 'call'
+  const out = duel && !v.life[e.loser]
+  const shot = out ? Xao.duel.out : Xao.duel.first
+  const pov = duel && !reduced.matches && e.loser === v.i
   const self = v.turn === v.i
   const last = v.phase === 'last'
   const canCall = last ? v.last !== v.i && v.life[v.i] > 0 : self && v.phase === 'play'
@@ -386,17 +403,28 @@ function frameUI() {
     t >= 1200,
     t >= 1450,
     t >= 1600,
-    t >= 2760,
+    t >= shot.hit,
+    t >= shot.povEnd,
     t >= e?.ms - 420,
   ].join(':')
-  const duel = !!acting && e.type === 'call'
   document.body.classList.toggle('duel', duel)
-  const returnAt = duel && !v.life[e.loser] ? 4450 : 3770
-  const cut =
-    duel && !reduced.matches
-      ? Math.max(0, 1 - Math.min(Math.abs(t - 1800), Math.abs(t - returnAt)) / 105)
-      : 0
-  document.body.style.setProperty('--cut', cut * 0.84)
+  // Fade only the world. Card proof and the connection overlay stay legible.
+  const pulse = (at, width) => Math.max(0, 1 - Math.abs(t - at) / width)
+  let cut = 0, blur = 0
+  if (duel && !reduced.matches) {
+    cut = 0.84 * Math.max(pulse(1800, 96), pulse(pov && out ? shot.povEnd : shot.wide, 108))
+    if (pov) {
+      const since = t - shot.hit
+      cut = Math.max(cut, pulse(2290, 65), 0.88 * pulse(shot.hit + 54, 83))
+      if (!out) cut = Math.max(cut, pulse(shot.povEnd, 75))
+      else if (t >= shot.land - 35)
+        cut = Math.max(cut, Math.min(1, (t - shot.land + 35) / 65, (5190 - t) / 290))
+      if (since >= 0 && t < shot.povEnd)
+        blur = 3 * Math.max(0, 1 - since / 370) + (out ? 1.6 * pulse(shot.land, 770) : 0)
+    }
+  }
+  document.body.style.setProperty('--cut', cut)
+  $('#world').style.filter = blur > 0.1 && $('#quality').value !== 'low' ? 'blur(' + blur.toFixed(1) + 'px)' : ''
   if (duel) $('#notice').classList.toggle('reveal', t >= 1450)
   else $('#notice').classList.remove('reveal')
   document.body.classList.toggle('receiving', duel && e.draw && t >= e.ms - 420)
@@ -412,6 +440,7 @@ function frameUI() {
     $('#panel').hidden = end
     $('#pause').hidden = !v.paused
     const canAct = !acting && !v.paused && !end && !v.auto
+    $('#panel').classList.toggle('opening', !!(canAct && self && v.phase === 'open'))
     $('#pass').hidden = !(canAct && self && v.phase === 'play')
     $('#pass').disabled = !v.pass
     $('#play').hidden = !(canAct && self)
@@ -437,7 +466,7 @@ function frameUI() {
             ? e.last === v.i
               ? 'Lật bài của bạn'
               : 'Lật bài của ' + names[e.last]
-            : t < 2760
+            : t < shot.hit
               ? nameOf(e.lie ? e.i : e.last) + ' thắng đối chất'
               : nameOf(e.loser) +
                 (e.empty ? ' hết đường lui' : v.life[e.loser] ? ' mất một mạng' : ' bị loại')
@@ -454,9 +483,11 @@ function frameUI() {
         v.phase === 'open'
           ? who + (self ? ' · Chọn lá để mở vòng' : ' mở vòng')
           : who + ' · Đánh ' + Xao.ranks[v.claim] + (self && !v.pass ? ' · Không thể bỏ' : '')
+      if (!v.life[v.i]) prompt = 'Đang xem · ' + prompt
       if (self && v.hand.length === 1 && !v.stock) $('#notice').textContent = 'Bị bắt đúng sẽ bị loại'
     }
-    $('#turn').textContent = v.auto && v.life[v.i] ? 'Máy đang chơi thay' : prompt
+    if (out && v.i === e.loser && t >= shot.povEnd && v.phase !== 'end') prompt = 'Bạn đã bị loại · Đang xem'
+    $('#turn').textContent = !acting && v.auto && v.life[v.i] ? 'Máy đang chơi thay' : prompt
   }
   if (v.paused) {
     const j = v.wait.findIndex((x) => x > 0)

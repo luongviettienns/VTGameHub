@@ -19,6 +19,14 @@ try:
             return p
         a=new(1120,760)
         btab=new(844,390)
+        # Every shipped HUD image must resolve on the allowlisted HTTP server.
+        assets = [f.relative_to(root).as_posix() for mode in ('guess','ember')
+                  for f in (root/'games'/mode/'hud').iterdir() if f.suffix in ('.webp','.svg')]
+        a.evaluate("""async paths => Promise.all(paths.map(async path => {
+            const img = new Image()
+            img.src = path
+            try { await img.decode() } catch { throw Error('Unreadable HUD asset: ' + path) }
+        }))""", assets)
         for i,t in enumerate([a,btab]):
          t.fill('#nick',['A','B'][i])
          t.click(f'[data-cast="{i+2}"]')
@@ -36,6 +44,11 @@ try:
         a.click('[data-op=start]')
         for t in [a,btab]:
          t.wait_for_selector('[data-id]')
+         assert t.evaluate("""async () => {
+            const photos = [...document.querySelectorAll('.gallery img')]
+            await Promise.all(photos.map(img => img.decode()))
+            return photos.length === 24 && photos.every(img => img.src.endsWith('/hud/studio.webp'))
+         }""")
          assert t.evaluate("d.id==='studio' && v.seats.filter(s=>'secret' in s).length===1 && v.seats[v.me].cast===v.me+2")
         t,o=(a,btab) if a.evaluate("v.me===v.turn") else (btab,a)
         sizes = [p.viewport_size for p in (t,o)]
@@ -48,10 +61,16 @@ try:
             return box['y'] >= 0 and box['y'] + box['height'] <= p.viewport_size['height']
         t.click('[data-op=ask]')
         o.wait_for_selector('[data-op=yes]')
-        for who in (t,o):
-            who.evaluate('phaseEnd=Date.now()+24000;clock()')
-        assert t.inner_text('#timer').startswith('Chờ ')
-        assert o.inner_text('#timer').startswith('Bạn cần trả lời')
+        # Read the simulated countdown in one tick, before a live sync can
+        # restore the server's actual time.
+        for who, prefix in ((t, 'Chờ '), (o, 'Bạn cần trả lời')):
+            who.wait_for_selector('#timer')
+            label = who.evaluate('''() => {
+                phaseEnd=Date.now()+24000
+                clock()
+                return document.querySelector('#timer').innerText
+            }''')
+            assert label.startswith(prefix), label
         assert all(on_screen(o, f'[data-op={op}]') for op in ('yes','no'))
         o.click('[data-op=yes]')
         t.wait_for_selector('[data-op=fold]')
@@ -84,6 +103,8 @@ try:
         for user in (a,btab):
             assert user.locator('.bar .active').count()==0
             assert user.locator('.reveal-result img').count()==2
+            assert user.locator('.reveal-result img').first.evaluate(
+                'img => img.offsetWidth === 6 * img.parentElement.clientWidth')
         print("Guess LAN ok")
         assert a.locator('#room-tools').is_visible()
         keys=[p.evaluate("room.key") for p in (a,btab)]
@@ -110,8 +131,14 @@ try:
             p.wait_for_url('**/games/guess/')
             p.wait_for_selector('.lobby')
             assert p.evaluate('[room.code,room.key,room.i,d.id]') == [code,keys[i],i,'studio']
+        btab.route('**/hud/trail.webp', lambda r:r.abort())
         a.select_option('#room-deck','trail')
         btab.wait_for_function("d.id==='trail'")
+        btab.wait_for_selector('[data-op=retry]')
+        assert a.is_disabled('[data-op=start]')
+        btab.unroute('**/hud/trail.webp')
+        btab.click('[data-op=retry]')
+        a.wait_for_function("room.ready.every(Boolean)")
         btab.reload()
         btab.wait_for_selector('.lobby')
         assert btab.evaluate('[room.key,d.id]') == [keys[1],'trail']
@@ -160,7 +187,7 @@ try:
                 })
                 const pending = guess ? send('create') : request('create')
                 window.fetch = original
-                if (guess) demo()
+                if (guess) await demo()
                 else solo(2)
                 resume()
                 await pending
@@ -198,6 +225,30 @@ try:
         host.click('[data-op=create]')
         host.wait_for_function("document.querySelector('output').textContent.includes('thử lại')")
         assert 'Đang thử lại' not in host.inner_text('output')
+        host.route('**/hud/night.webp',lambda r:r.abort())
+        host.click('[data-op=bot]')
+        host.wait_for_selector('[data-op=retry]')
+        assert host.evaluate("!game && !document.querySelector('.gallery')")
+        host.unroute('**/hud/night.webp')
+        host.click('[data-op=retry]')
+        host.wait_for_selector('.gallery')
+        assert host.locator('.gallery img').count() == 24
+        host.route('**/cinema.js',lambda r:r.abort())
+        host.goto(url+'games/ember/')
+        host.click('[data-a=solo]')
+        host.wait_for_selector('.table')
+        assert host.evaluate("!!game && !Stage3D.ready()")
+        host.goto(url+'status')
+        host.wait_for_selector('[data-state=warn]')
+        assert host.evaluate('document.documentElement.scrollWidth <= innerWidth')
+        host.route('**/healthz',lambda r:r.abort())
+        host.click('#refresh')
+        host.wait_for_selector('[data-state=down]')
+        assert host.inner_text('#connections') == '—'
+        host.unroute('**/healthz')
+        host.click('#refresh')
+        host.wait_for_selector('[data-state=warn]')
+        print("Missing assets, retry and server status OK")
         assert not errors,errors
         browser.close()
 finally:

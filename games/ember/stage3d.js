@@ -8,6 +8,7 @@ const Stage3D = (() => {
   let clockAccum = 0
   let currentSeats = 4
   let activeView = null
+  let cinema, victory = null
 
   // Lights & room animated elements
   let hearthLight = null
@@ -29,6 +30,9 @@ const Stage3D = (() => {
   const discardGroup = T ? new T.Group() : null
   const fxGroup = T ? new T.Group() : null
   const deckCards = []
+  const maxDeck = 64
+  const shuffleMs = 1200
+  let deckBatch
   const discardCards = []
   const flights = []
   let deckAnim = null // { type, t, dur }
@@ -65,6 +69,9 @@ const Stage3D = (() => {
   const faceMats = new Map()
 
   const DECK_POS = T ? new T.Vector3(-0.091, 0.7545, 0.065) : null
+  const shufflePos = T ? new T.Vector3(-.094, 1.286, .849) : null
+  const shuffleAim = T ? new T.Vector3(-.091, .89, .065) : null
+  const shuffleLook = T ? new T.Vector3() : null
   const DISCARD_POS = T ? new T.Vector3(0.091, 0.7545, 0.065) : null
   const POV_HAND_POS = T ? new T.Vector3(0, 0.9, 0.88) : null
 
@@ -281,25 +288,34 @@ const Stage3D = (() => {
 
   function syncDeckCount(count) {
     if (!deckGroup) return
-    const want = Math.max(0, Math.min(count, 64))
-    while (deckCards.length < want) {
-      const m = createCardMesh(null)
-      const i = deckCards.length
-      m.position.set(
-        (((i * 7) % 5) - 2) * 0.0005,
-        i * 0.00115,
-        (((i * 11) % 5) - 2) * 0.0005,
-      )
-      // Face-down: rotate Z by PI so crimson back (-Y) faces UP (+Y)
-      m.rotation.set(0, (((i * 13) % 7) - 3) * 0.012, Math.PI)
-      deckGroup.add(m)
-      deckCards.push(m)
+    if (!deckBatch) {
+      // All stock cards have the same back. Keep individual poses for
+      // riffling and hiding cards in flight, batch only visible cards.
+      const model = createCardMesh()
+      deckBatch = new T.InstancedMesh(model.geometry, model.material, maxDeck)
+      deckBatch.instanceMatrix.setUsage(T.DynamicDrawUsage)
+      deckBatch.castShadow = deckBatch.receiveShadow = true
+      deckBatch.count = 0
+      deckGroup.add(deckBatch)
     }
-    while (deckCards.length > want) {
-      const m = deckCards.pop()
-      deckGroup.remove(m)
-    }
+    const want = Math.max(0, Math.min(count, maxDeck))
+    while (deckCards.length < want) deckCards.push(new T.Object3D())
+    deckCards.length = want
     needsLowRender = true
+  }
+
+  function syncDeckBatch() {
+    let count = 0
+    for (const card of deckCards) {
+      if (!card.visible) continue
+      card.updateMatrix()
+      deckBatch.setMatrixAt(count++, card.matrix)
+    }
+    deckBatch.count = count
+    deckBatch.visible = count > 0
+    deckBatch.instanceMatrix.needsUpdate = true
+    // Both raycasting and frustum culling need the current fan bounds.
+    if (count) deckBatch.computeBoundingSphere()
   }
 
   function pushDiscardCard(cardKey) {
@@ -322,6 +338,8 @@ const Stage3D = (() => {
     needsLowRender = true
   }
 
+  // Blender exports frame 1 at 1/30 s. Hit frame 13 is 400 ms into the shot.
+  const firstFrame = 1 / 30
   // SootBurst and BlastReact share a 30 fps Blender timeline. One burst
   // is reused across seats. The mask is a second, identically skinned head.
   let burstRoot,
@@ -432,28 +450,91 @@ const Stage3D = (() => {
     burstRoot.visible = false
     burstMixer.stopAllAction()
     blastLight.intensity = 0
+    cinema.reset()
     document.body.classList.remove('blast-shot')
     setSeats(currentSeats)
     needsLowRender = true
   }
-  function startBlast(slot) {
+  function seatCamera(slot) {
+    const ch = chars[slot]
+    const origin = ch.root.position.clone()
+    const axis = new T.Vector3(0, 1, 0)
+    return (x, y, z) => new T.Vector3(x, y, z)
+      .applyAxisAngle(axis, ch.baseRotY).add(origin)
+  }
+
+  // An end pose is cosmetic. It must never extend isMoving(), the server
+  // lock or the time until the host can start another match.
+  function startVictory(slot, restored = false) {
+    const ch = chars[slot]
+    if (victory || !ch?.actions.VictoryTease) return
+    const reduced = reducedMotion.matches || restored
+    victory = { ch, slot, world: seatCamera(slot), age: reduced ? 3 : 0, reduced }
+    setSeats(currentSeats)
+    ch.fanGroup.visible = false
+    ch.mixer.stopAllAction()
+    ch.curAct = ch.actions.VictoryTease
+    ch.curAct.reset().setLoop(T.LoopOnce, 1).play()
+    ch.curAct.clampWhenFinished = true
+    cinema.attach(ch, true)
+    document.body.classList.add('victory-shot')
+    needsLowRender = true
+  }
+  function endVictory() {
+    if (!victory) return
+    const { ch } = victory
+    victory = null
+    cinema.reset()
+    ch.fanGroup.visible = true
+    ch.mixer.stopAllAction()
+    ch.curAct = ch.actions.IdleHold
+    ch.curAct.reset().play()
+    ch.mixer.update(0)
+    ch.baseHead.copy(ch.head.quaternion)
+    ch.gaze = ch.nod = 0
+    facialPose(ch, 0)
+    blastLight.intensity = 0
+    document.body.classList.remove('victory-shot')
+    setSeats(currentSeats)
+  }
+  function sampleVictory(delta) {
+    const b = victory
+    const previous = b.age
+    b.age = Math.min(3, b.age + delta)
+    const t = b.age
+    if (previous < .62 && t >= .62 && t < .82) window.emberCue?.('tease')
+    if (previous < 2.34 && t >= 2.34 && t < 2.54) window.emberCue?.('crown')
+    if (!b.posed || previous !== t) {
+      b.posed = true
+      b.ch.mixer.setTime(t + firstFrame)
+      b.ch.baseHead.copy(b.ch.head.quaternion)
+      cinema.tease(b.ch, t, quality === 'low', b.reduced)
+    }
+    const close = cinema.smooth(t,.24,.86) - cinema.smooth(t,1.89,2.53)
+    const sway = b.reduced ? 0 : Math.sin(t*2.3)*.065
+    const portrait = camera.aspect < .9
+    const distance = Math.max(.76, (portrait ? .55 : .65)/camera.aspect)
+    camera.position.copy(b.world(sway, 1.14 - .055*close, -distance + .095*close))
+    camera.lookAt(b.world(0, 1.085 + .035*close, -.04))
+    blastLight.position.copy(b.world(-.14, 1.26, -.48))
+    blastLight.intensity = .19 + .09*close
+  }
+
+  function startBlast(slot, winner) {
     const ch = chars[slot]
     if (!burstRoot || !ch || !burstClip) return
-    const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
-    const cfg = slot === 'self' ? selfShot : SEAT_CFG[slot]
+    const reduced = reducedMotion.matches
+    const world = seatCamera(slot)
     const origin = ch.root.position.clone()
-    const world = (x, y, z) =>
-      new T.Vector3(x, y, z)
-        .applyAxisAngle(new T.Vector3(0, 1, 0), cfg.rotY)
-        .add(origin)
     if (slot === 'self') chars.across.root.visible = false
     ch.root.visible = true
+    cinema.attach(ch, false)
     ch.curAct.reset().play()
     ch.mixer.setTime(0)
     ch.baseHead.copy(ch.head.quaternion)
     soot(ch, false)
     burstRoot.position.copy(origin)
-    burstRoot.rotation.y = cfg.rotY
+    burstRoot.rotation.y = ch.baseRotY
     burstRoot.visible = true
     for (const o of burstRoot.children) {
       const i = Number(o.name.slice(-2))
@@ -468,7 +549,8 @@ const Stage3D = (() => {
     burstClip.reset().setLoop(T.LoopOnce, 1).play()
     burstClip.clampWhenFinished = true
     blastLight.position.copy(world(0, 1.14, -0.33))
-    blast = { ch, slot, world, reduced, age: 0, hit: false }
+    blast = { ch, slot, winner, world, reduced, age: 0, hit: false }
+    window.emberCue?.('fuse')
     document.body.classList.add('blast-shot')
     needsLowRender = true
   }
@@ -477,20 +559,33 @@ const Stage3D = (() => {
     b.age += delta
     if (b.age >= 2.65) {
       endBlast()
+      if (b.winner) {
+        startVictory(b.winner)
+        if (victory) sampleVictory(b.age - 2.65)
+      }
       return
     }
     const t = b.age,
       age = t - 0.4
-    const frame = Math.min(t, 2.4)
+    const frame = Math.min(t + firstFrame, 2.4)
     b.ch.mixer.setTime(frame)
     b.ch.baseHead.copy(b.ch.head.quaternion)
-    burstMixer.setTime(frame)
+    if (!burstClip.paused) burstMixer.setTime(frame)
+    cinema.surprise(b.ch, t, quality === 'low', b.reduced)
     if (age >= 0 && !b.hit) {
       b.hit = true
-      window.cardSound?.('boom', 0)
-      for (const c of Object.values(chars)) if (!c.eliminated) c.smile = 1.6
+      if (age < .2) window.cardSound?.('boom', 0)
+      for (const c of Object.values(chars)) {
+        if (c.eliminated) continue
+        c.recoil = .55
+        c.smile = 1.6
+      }
     }
-    if (age > 0.13) soot(b.ch, true)
+    if (age > .13) soot(b.ch, true)
+    if (age >= .81 && !b.ringing) {
+      b.ringing = true
+      if (age < 1.01) window.emberCue?.('dazed')
+    }
     smokeHeat.value = b.reduced || age < 0 ? 0 : 1.65 * Math.exp(-age * 5)
     blastLight.intensity = b.reduced
       ? 0
@@ -504,8 +599,8 @@ const Stage3D = (() => {
       : easeOutCubic(Math.min(1, Math.max(0, (t - 0.82) / 1.5)))
     const pull =
       b.reduced || age < 0 ? 0 : 0.16 * Math.sin(Math.min(Math.PI, age * 4.6))
-    const distance =
-      (innerWidth / innerHeight < 0.95 ? 1.25 : 0.98) - 0.225 * push + pull
+    const brace = b.reduced ? 0 : .08 * cinema.smooth(t, 0, .39) * (1-cinema.smooth(t,.4,.51))
+    const distance = Math.max(.86, .52/camera.aspect) - .164 * push + pull - brace
     camera.position.copy(
       b.world(0.105 + 0.012 * kick, 1.155 + 0.018 * kick, -distance),
     )
@@ -513,6 +608,7 @@ const Stage3D = (() => {
   }
   function clearTablePiles() {
     endBlast()
+    endVictory()
     activeView = null
     direction(null)
     for (const ch of Object.values(chars)) {
@@ -524,6 +620,9 @@ const Stage3D = (() => {
     if (hearthLight) hearthLight.color.setHex(0xff7824)
     directionPulse = null
     deckAnim = null
+    document.body.classList.remove('shuffling')
+    deckGroup?.position.copy(DECK_POS)
+    deckGroup?.rotation.set(0,0,0)
     while (discardCards.length) discardGroup.remove(discardCards.pop())
     while (flights.length) {
       const f = flights.pop()
@@ -954,22 +1053,35 @@ const Stage3D = (() => {
     node.geometry = node.geometry.clone()
     const pos = node.geometry.attributes.position
     const rest = Float32Array.from({ length: pos.count }, (_, i) => pos.getY(i))
-    return { pos, rest, white: node.name.startsWith('EyeW'), weight: null }
+    return { node, pos, rest, white: node.name.startsWith('EyeW'), weight: null }
   }
   function facialPose(ch, dt) {
     const cycle = (clockAccum + ch.blinkPhase) % 4.1
-    const closed =
+    const closed = victory?.ch === ch ? 0 :
       blast?.ch === ch && blast.age > 0.35 && blast.age < 0.86
         ? 1
         : Math.max(0, 1 - Math.abs(cycle - 0.105) / 0.105)
     const dazed = ch.eliminated && ch.ash?.visible
     for (const eye of ch.eyes) {
-      const height = (1 - closed * 0.96) * (dazed && eye.white ? 2.1 : 1)
+      const time = victory?.ch === ch ? victory.age : 0
+      const wink = eye.pos.getX(0) > 0 && time ? cinema.smooth(time,2.27,2.47) : 0
+      const squint = time && !victory.reduced ? .49 * Math.sin(Math.PI * cinema.smooth(time,.47,2.1)) : 0
+      const wide = blast?.ch === ch && blast.age < .35 ? 1 + blast.age * 1.7 : 1
+      const height = (1 - Math.max(closed, wink, squint) * .96) *
+        (dazed && eye.white ? 2.1 : wide)
       if (eye.weight === height) continue
       eye.weight = height
       for (let j = 0; j < eye.rest.length; j++)
         eye.pos.setY(j, 1.186 + (eye.rest[j] - 1.186) * height)
       eye.pos.needsUpdate = true
+    }
+    for (const brow of ch.brows) {
+      const amount = victory?.ch === ch ? (brow.pos.getX(0)>0 ? -.003 : .008) :
+        blast?.ch === ch && blast.age < .40 ? .008 : dazed ? .004 : 0
+      if (amount === brow.weight) continue
+      for (let j = 0; j < brow.rest.length; j++) brow.pos.setY(j, brow.rest[j] + amount)
+      brow.pos.needsUpdate = true
+      brow.weight = amount
     }
     const mouth = ch.mouth
     ch.smile = Math.max(0, ch.smile - dt)
@@ -994,7 +1106,7 @@ const Stage3D = (() => {
     }[currentSeats]
     for (const [slot, ch] of Object.entries(chars)) {
       ch.root.visible =
-        blast?.slot === 'self' && (slot === 'self' || slot === 'across')
+        (blast || victory)?.slot === 'self' && (slot === 'self' || slot === 'across')
           ? slot === 'self'
           : !!vis[slot]
     }
@@ -1010,7 +1122,8 @@ const Stage3D = (() => {
     ) {
       directionPulse = { age: 0, dir: v.dir }
     }
-    const out = activeView && v?.rev === activeView.rev + 1 ? v.move?.out : null
+    const fresh = activeView && v?.rev === activeView.rev + 1
+    const out = fresh ? v.move?.out : null
     activeView = v
     if (!readyFlag || !v) return
     setSeats(v.players.length)
@@ -1033,7 +1146,9 @@ const Stage3D = (() => {
         setEliminated(ch, !p.alive)
       }
     }
-    if (out != null) startBlast(slotFn(out, v.me, v.players.length))
+    const winner = v.phase === 'end' ? slotFn(v.actor, v.me, v.players.length) : null
+    if (out != null) startBlast(slotFn(out, v.me, v.players.length), winner)
+    if (winner && !blast) startVictory(winner, !fresh)
     const duel =
       v.players.filter((p) => p.alive).length === 2 && v.players.length > 2
     turnLight.color.setHex(duel ? 0xff7248 : 0xffce88)
@@ -1137,7 +1252,7 @@ const Stage3D = (() => {
         })
       }
       if (['wind', 'shuffle'].includes(cardKey))
-        deckAnim = { type: 'shuffle', t: 0, dur: 1.2 }
+        deckAnim = { type: 'shuffle', t: 0, dur: shuffleMs / 1000 }
       if (cardKey === 'swap' || cardKey === 'back')
         deckAnim = { type: cardKey, t: 0, dur: 0.58 }
     }
@@ -1271,7 +1386,7 @@ const Stage3D = (() => {
         },
       )
       if (['storm', 'bounty'].includes(cardKey))
-        deckAnim = { type: 'shuffle', t: 0, dur: 1.2 }
+        deckAnim = { type: 'shuffle', t: 0, dur: shuffleMs / 1000 }
       if (['swap', 'thief'].includes(cardKey))
         deckAnim = { type: 'swap', t: 0, dur: 0.58 }
       if (cardKey === 'bottom') deckAnim = { type: 'flip', t: 0, dur: 0.64 }
@@ -1372,6 +1487,7 @@ const Stage3D = (() => {
       !camera ||
       !raycaster ||
       !activeView ||
+      blast || victory || deckAnim ||
       e.defaultPrevented ||
       document.body.dataset.target
     )
@@ -1412,8 +1528,8 @@ const Stage3D = (() => {
     const canDraw =
       activeView?.actions?.includes('draw') &&
       !document.querySelector('dialog[open]')
-    if (canDraw && deckCards.length) {
-      const hits = raycaster.intersectObjects(deckCards, false)
+    if (canDraw && deckBatch?.count) {
+      const hits = raycaster.intersectObject(deckBatch, false)
       deckHovered = hits.length > 0
       document.body.style.cursor = deckHovered ? 'pointer' : ''
       if (
@@ -1456,7 +1572,10 @@ const Stage3D = (() => {
   }
 
   function init() {
-    if (!T || !window.EMBER_GLB_B64) { fallback = true; return }
+    if (!T || !window.EMBER_GLB_B64 || typeof createEmberCinema !== 'function') {
+      fallback = true
+      return
+    }
     canvas = document.getElementById('stage3d')
     if (!canvas) return
     try {
@@ -1476,6 +1595,7 @@ const Stage3D = (() => {
     renderer.shadowMap.type = T.PCFShadowMap
 
     scene = new T.Scene()
+    cinema = createEmberCinema(T, scene)
     scene.background = new T.Color(0x0b1218)
     scene.fog = new T.FogExp2(0x0d151a, 0.08)
 
@@ -1619,11 +1739,13 @@ const Stage3D = (() => {
             clone.scale.set(1, 1, 1)
 
             let fanSocketL = null
-            const eyes = []
+            const eyes = [], brows = []
             let ash, face
             let head, mouth
             let cardSocketR = null
             clone.traverse((node) => {
+              // The raised wrist can move entirely outside its cached resting bounds.
+              if (node.name.startsWith('CharHand')) node.frustumCulled = false
               if (node.name === 'CharHead') face = node
               if (node.name === 'AshMask') {
                 ash = node
@@ -1636,6 +1758,8 @@ const Stage3D = (() => {
                 mouth = expressionMesh(node)
               if (node.name.startsWith('Eye') && node.isMesh)
                 eyes.push(expressionMesh(node))
+              if (node.name.startsWith('Brow') && node.isMesh)
+                brows.push(expressionMesh(node))
               if (node.name === 'FanSocket_L') fanSocketL = node
               if (node.name === 'CardSocket_R') cardSocketR = node
               if (node.name.startsWith('Style'))
@@ -1679,6 +1803,7 @@ const Stage3D = (() => {
               face,
               head,
               eyes,
+              brows,
               mouth,
               baseHead: head?.quaternion.clone(),
               smile: 0,
@@ -1732,6 +1857,7 @@ const Stage3D = (() => {
 
     const busyMotion =
       !!blast ||
+      (victory && victory.age < 3) ||
       flights.length > 0 ||
       deckAnim !== null ||
       directionPulse !== null ||
@@ -1748,7 +1874,16 @@ const Stage3D = (() => {
     camLook.lerp(camTargetLook, camLerp)
     camera.position.copy(camPos)
     camera.lookAt(camLook)
+    if (deckAnim?.type === 'shuffle' && !reducedMotion.matches) {
+      const u = (deckAnim.t + motionDt) / deckAnim.dur
+      const focus = cinema.smooth(u, 0, .29) - cinema.smooth(u, .67, 1)
+      // Fit both packets even on tall 20:9 phones.
+      shufflePos.z = Math.max(.849, .47 / camera.aspect)
+      camera.position.lerp(shufflePos, focus)
+      camera.lookAt(shuffleLook.copy(camLook).lerp(shuffleAim, focus))
+    }
     if (blast) sampleBlast(motionDt)
+    else if (victory) sampleVictory(motionDt)
 
     // Update characters' AnimationMixers, subtle turn yaw & dynamic card fan spring
     for (const ch of Object.values(chars)) {
@@ -1759,7 +1894,7 @@ const Stage3D = (() => {
         busyMotion ||
         ch.curAct !== ch.actions.IdleHold
       ) {
-        if (!ch.eliminated) ch.mixer.update(dt)
+        if (!ch.eliminated && victory?.ch !== ch) ch.mixer.update(dt)
         if (ch.head) ch.baseHead.copy(ch.head.quaternion)
         facialPose(ch, dt)
       }
@@ -1777,7 +1912,7 @@ const Stage3D = (() => {
         Math.min(1, dt * 8)
       ch.recoil = Math.max(0, ch.recoil - dt)
       const kick = Math.sin(Math.min(1, ch.recoil / 0.55) * Math.PI)
-      if (ch.head && !ch.eliminated) {
+      if (ch.head && !ch.eliminated && victory?.ch !== ch) {
         ch.head.rotateY(ch.gaze)
         ch.head.rotateX(ch.nod + kick * 0.2)
       }
@@ -1812,6 +1947,21 @@ const Stage3D = (() => {
       }
     }
 
+    if (deckAnim) deckAnim.t += motionDt
+    const deckU = deckAnim ? Math.min(1, deckAnim.t / deckAnim.dur) : 0
+    const shuffling = deckAnim?.type === 'shuffle'
+    if (shuffling && !deckAnim.started) {
+      deckAnim.started = true
+      document.body.classList.add('shuffling')
+    }
+    if (shuffling && deckU >= .31 && !deckAnim.riffled) {
+      deckAnim.riffled = true
+      if (deckU < .76) window.emberCue?.('shuffle')
+    }
+    if (shuffling && deckU >= .91 && !deckAnim.landed) {
+      deckAnim.landed = true
+      if (deckU < 1 || motionDt < .2) window.cardSound?.('land', -.14)
+    }
     // Hover top card lift on Deck3D + Bomb reinsertion deck parting
     hoverLift += ((deckHovered ? 0.005 : 0) - hoverLift) * Math.min(1, dt * 12)
     for (let i = 0; i < deckCards.length; i++) {
@@ -1829,22 +1979,10 @@ const Stage3D = (() => {
         }
       }
       if (i === deckCards.length - 1) baseY += hoverLift
-      if (deckAnim) {
-        const u = Math.min(1, deckAnim.t / deckAnim.dur)
+      if (deckAnim && !shuffling) {
+        const u = deckU
         const env = Math.sin(Math.PI * u)
-        if (deckAnim.type === 'shuffle') {
-          const half = i % 2 === 0 ? -1 : 1
-          const split = Math.sin(Math.PI * Math.min(1, u * 1.28))
-          const riffle = Math.max(
-            0,
-            Math.sin(
-              Math.PI * Math.max(0, Math.min(1, (u - 0.34 - i * 0.005) * 2.4)),
-            ),
-          )
-          offX += half * 0.062 * split
-          baseY += 0.032 * split + riffle * 0.019
-          rotY += half * 0.2 * split
-        } else if (
+        if (
           deckAnim.type === 'swap' &&
           (i === 0 || i === deckCards.length - 1)
         ) {
@@ -1857,10 +1995,10 @@ const Stage3D = (() => {
         }
       }
       c.position.set(offX, baseY, offZ)
-      c.rotation.y = rotY
+      c.rotation.set(0, rotY, Math.PI)
+      if (shuffling) cinema.riffle(c, i, deckCards.length, deckU, reducedMotion.matches)
     }
     if (deckAnim) {
-      deckAnim.t += motionDt
       if (deckAnim.type === 'flip') {
         const u = Math.min(1, deckAnim.t / deckAnim.dur)
         deckGroup.position.y = DECK_POS.y + 0.085 * Math.sin(Math.PI * u)
@@ -1870,6 +2008,7 @@ const Stage3D = (() => {
         deckGroup.position.copy(DECK_POS)
         deckGroup.rotation.set(0, 0, 0)
         deckAnim = null
+        document.body.classList.remove('shuffling')
       }
     }
 
@@ -1894,6 +2033,7 @@ const Stage3D = (() => {
     }
 
     stepFlights(motionDt)
+    syncDeckBatch()
     if (!isMoving() && activeView) window.finishCardMotion?.()
     if (inlay?.visible) {
       const pulse = directionPulse
@@ -1923,6 +2063,7 @@ const Stage3D = (() => {
     previewBombSlot,
     ready: () => readyFlag,
     fallback: () => fallback,
+    shuffleMs,
     isMoving,
     debugState: () => ({
       ready: readyFlag,
@@ -1939,9 +2080,12 @@ const Stage3D = (() => {
         ),
       ],
       blast: blast && { slot: blast.slot, age: blast.age },
+      victory: victory && { slot: victory.slot, age: victory.age, reduced: victory.reduced },
+      deckMotion: deckAnim && { ...deckAnim },
       soot: Object.keys(chars).filter((k) => chars[k].ash?.visible),
       clips: glbClips.map((c) => c.name),
       deckCount: deckCards.length,
+      visibleStock: deckBatch?.count ?? 0,
       previewBombs: bombPreview.cards.filter((c) => c.visible).length,
       discardCount: discardCards.length,
       peekCards: peekState.active ? peekState.cards.length : 0,

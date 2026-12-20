@@ -14,6 +14,7 @@ const files = [
   'art.js',
   'three-bundle.min.js',
   'assets3d.js',
+  'cinema.js',
   'stage3d.js',
   'fx.js',
   '0.svg',
@@ -30,18 +31,41 @@ const mime = {
   svg: 'image/svg+xml',
   jpg: 'image/jpeg',
   png: 'image/png',
+  webp: 'image/webp',
 }
+const hudFiles = [
+  ...['plate', 'lit', 'danger', 'brass', 'dial', 'faces', 'gauge', 'on', 'off', 'stock']
+    .map(name => 'games/ember/hud/' + name + '.webp'),
+  'games/ember/hud/back.svg',
+  'games/ember/hud/icons.svg',
+  'games/ember/hud/needle.svg',
+  ...['felt', 'rail', 'paper', 'jade', 'ruby', 'ivory', 'samples', 'night', 'trail', 'studio']
+    .map(name => 'games/guess/hud/' + name + '.webp'),
+  'games/guess/hud/kit.svg',
+  'games/guess/hud/eliminated.svg',
+]
 const check = (ok, why) => {
   if (!ok) throw Error(why)
 }
 const { WebSocketServer } = require('ws')
 const { createHash } = require('node:crypto')
 const gzip = require('node:util').promisify(require('node:zlib').gzip)
-const { mkdirSync } = require('node:fs')
-const origin = process.env.PUBLIC_ORIGIN
+const { mkdirSync, statSync } = require('node:fs')
+const railway = !!process.env.RAILWAY_ENVIRONMENT_ID
+const domain = process.env.RAILWAY_PUBLIC_DOMAIN
+const origin = process.env.PUBLIC_ORIGIN || (domain ? 'https://' + domain : '')
 if (origin && (new URL(origin).origin !== origin || !origin.startsWith('https://')))
   throw Error('PUBLIC_ORIGIN phải là https://tên-miền, không thêm dấu / ở cuối.')
-const db = process.env.ROOM_DB || (process.env.PORT === '0' ? ':memory:' : path.resolve(__dirname, '../../data/rooms.sqlite'))
+const volume = process.env.RAILWAY_VOLUME_MOUNT_PATH
+const db = process.env.ROOM_DB || (volume ? path.join(volume, 'rooms.sqlite') :
+  process.env.PORT === '0' ? ':memory:' : path.resolve(__dirname, '../../data/rooms.sqlite'))
+if (process.env.NODE_ENV === 'production' || railway) {
+  for (const file of [...hudFiles, 'games/ember/cinema.js']) {
+    const asset = statSync(path.resolve(__dirname, '../..', file))
+    check(asset.isFile() && asset.size > 0, 'Missing asset: ' + file)
+  }
+}
+if (railway && !volume) console.warn('No volume attached. Rooms may be lost on redeployment.')
 mkdirSync(path.dirname(db), { recursive: true })
 api.open(db)
 const cache = new Map()
@@ -57,7 +81,7 @@ function allowedOrigin(req) {
   return req.headers.origin === (origin || 'http://' + req.headers.host)
 }
 function limit(req, op) {
-  const ip = (origin && req.headers['x-real-ip']) || req.socket.remoteAddress
+  const ip = (!railway && origin && req.headers['x-real-ip']) || req.socket.remoteAddress
   const auth = op === 'join' || op === 'create'
   const id = ip + (auth ? 'entry' : 'play')
   const now = Date.now()
@@ -84,7 +108,7 @@ const server = createServer(async (req, res) => {
     const url = req.url.split('?')[0]
     if (url === '/healthz') {
       res.writeHead(draining || !api.storageReady ? 503 : 200, {'Content-Type':'application/json'})
-      res.end(JSON.stringify({rooms:api.count(), connections:sockets.clients.size, errors:errors + api.storageErrors, rejected, connectionErrors, storageReady:api.storageReady, draining, uptime:Math.round(process.uptime()), cpu:process.cpuUsage(), rss:process.memoryUsage().rss}))
+      res.end(JSON.stringify({rooms:api.count(), connections:sockets.clients.size, errors:errors + api.storageErrors, rejected, connectionErrors, storageReady:api.storageReady, temporary:db === ':memory:' || (railway && !volume), draining, uptime:Math.round(process.uptime()), cpu:process.cpuUsage(), rss:process.memoryUsage().rss}))
       return
     }
     if (req.method === 'POST' && ['/api', '/guess-api', '/xao-api'].includes(url)) {
@@ -105,6 +129,7 @@ const server = createServer(async (req, res) => {
     const routes = {
       '/': 'index.html',
       '/index.html': 'index.html',
+      '/status': 'status.html',
       '/games/xao/': 'games/xao/index.html',
       '/games/ember/': 'games/ember/index.html',
       '/games/guess/': 'games/guess/index.html',
@@ -113,11 +138,13 @@ const server = createServer(async (req, res) => {
     const file = Object.hasOwn(routes, url) ? routes[url] : url.slice(1)
     const allowed = [
       'index.html',
+      'status.html',
       'profile.js',
       ...['index.html','game.js','game.css','rules.js','stage.js','salon.js','hud.js'].map(f => 'games/xao/'+f),
       'shared/online.js',
       'shared/room.css',
       'hub.css',
+      ...hudFiles,
       'docs/art/study-ember.jpg',
       'docs/art/study-board.jpg',
       'tools/decks/portrait.js',
@@ -140,7 +167,7 @@ const server = createServer(async (req, res) => {
       const tag = 'W/"' + createHash('sha256').update(raw).digest('hex') + '"'
       const zipped = ['js','svg','css','html'].includes(ext) ? await gzip(raw, {level: 4}) : null
       asset = {raw, gzip:zipped, tag, type: mime[ext]}
-      if (process.env.NODE_ENV === 'production') cache.set(file, asset)
+      if (process.env.NODE_ENV === 'production' || railway) cache.set(file, asset)
     }
     res.setHeader('Content-Type', asset.type)
     res.setHeader('Cache-Control', 'public, no-cache')
@@ -204,7 +231,7 @@ process.on('SIGTERM', shutdown)
 process.on('SIGINT', shutdown)
 server.listen(
   Number(process.env.PORT || 4173),
-  process.env.HOST || '127.0.0.1',
+  process.env.HOST || (railway ? '0.0.0.0' : '127.0.0.1'),
   function () {
     console.log(
       'VTGameHub · http://' +

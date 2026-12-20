@@ -64,11 +64,11 @@ try:
         a.evaluate("""() => {
             const draw=XaoStage.draw
             XaoStage.draw=()=>{}
-            const event={...v.event,ms:4800}
+            const event={...v.event,lifeBefore:1,ms:Xao.duel.out.duration}
             v.life[event.loser]=0
             window.pose=ms=>draw(v,event,ms,false)
         }""")
-        for t in [2780,3280,4250,4700]:
+        for t in [2800,3280,4250,4650,5600]:
             a.wait_for_timeout(120)
             a.evaluate('ms=>pose(ms)',t)
             a.screenshot(path=out/f'pose{t}.jpg')

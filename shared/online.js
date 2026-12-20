@@ -57,7 +57,7 @@ const Live = (() => {
   async function rpc(url, body) {
     if (body.op === 'act') body.actionId = Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-')
     if (body.op === 'join' || body.op === 'create') body.entryId = VT.entryId(body.op, body.code, url)
-    body.ready = loaded
+    body.ready = loaded === true || loaded === body.deck
     const start = performance.now()
     let data
     if (ws?.readyState === 1 && body.key) {
@@ -175,7 +175,7 @@ const Live = (() => {
   function label(r,i) {
     return !r.connected[i] ? 'Mất kết nối' : r.ready[i] ? 'Sẵn sàng' : 'Đang tải…'
   }
-  function ready() { loaded = true; refresh() }
+  function ready(deck = true) { loaded = deck; refresh() }
   function canStart(r) {
     return r.names.length >= 2 && r.ready.every(Boolean) && r.connected.every(Boolean)
   }

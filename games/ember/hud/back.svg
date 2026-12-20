@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="300" height="420" viewBox="0 0 300 420" preserveAspectRatio="none">
+ <defs>
+  <linearGradient id="foil" x2=".5" y2="1">
+   <stop stop-color="#ffdd8c"/><stop offset=".24" stop-color="#fff2c7"/>
+   <stop offset=".5" stop-color="#d5974d"/><stop offset=".8" stop-color="#ffe79a"/>
+   <stop offset="1" stop-color="#b86a29"/>
+  </linearGradient>
+  <radialGradient id="velvet"><stop stop-color="#b33020"/><stop offset="1" stop-color="#5b1119"/></radialGradient>
+  <pattern id="brocade" patternUnits="userSpaceOnUse" width="36" height="48">
+   <path d="M18 0L36 24L18 48L0 24Z" fill="none" stroke="#e77b36" stroke-width="2" opacity=".4"/>
+   <path d="M18 18L22 24L18 30L14 24Z" fill="#e79d55" opacity=".46"/>
+  </pattern>
+  <path id="end" d="M28 90V59Q59 59 59 28H114L150 43L186 28H241Q241 59 272 59V90M124 63L150 55L176 63L150 71Z"/>
+  <path id="spark" d="M150 74L158 113L150 123L142 113Z"/>
+ </defs>
+ <rect width="300" height="420" rx="18" fill="url(#foil)"/>
+ <rect x="8" y="8" width="284" height="404" rx="15" fill="url(#velvet)"/>
+ <rect x="16" y="16" width="268" height="388" rx="12" fill="url(#brocade)" stroke="url(#foil)" stroke-width="3"/>
+ <g fill="none" stroke="#ecb061" stroke-width="4"><use href="#end"/><use href="#end" transform="rotate(180 150 210)"/></g>
+ <g fill="#ffcc77">
+  <use href="#spark"/><use href="#spark" transform="rotate(180 150 210)"/>
+  <use href="#spark" transform="rotate(45 150 210)"/><use href="#spark" transform="rotate(135 150 210)"/>
+  <use href="#spark" transform="rotate(225 150 210)"/><use href="#spark" transform="rotate(315 150 210)"/>
+ </g>
+ <circle cx="150" cy="210" r="86" fill="#5a1418" stroke="url(#foil)" stroke-width="7"/>
+ <circle cx="150" cy="210" r="74" fill="#85201a" stroke="#f2a14a" stroke-width="7" stroke-dasharray="2 7.69"/>
+ <path d="M150 135L163 182L199 161L178 197L225 210L178 223L199 259L163 238L150 285L137 238L101 259L122 223L75 210L122 197L101 161L137 182Z" stroke="#491511" stroke-width="4" fill="url(#foil)"/>
+ <path d="M150 174L159 201L186 210L159 219L150 246L141 219L114 210L141 201Z" fill="#811617"/>
+ <circle cx="150" cy="210" r="8" fill="#ffeec4"/>
+</svg>

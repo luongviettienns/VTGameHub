@@ -21,7 +21,7 @@ try:
         p=page((root/'index.html').as_uri(),1920,1080)
         p.wait_for_function("typeof Stage3D !== 'undefined' && Stage3D.ready() === true")
         clips=set(p.evaluate("Stage3D.debugState().clips"))
-        expected={'IdleHold','FanCards','PlayCard','DrawCard','StealCard','StealReact','PeekCards','BlastReact','PowderBurst'}
+        expected={'IdleHold','FanCards','PlayCard','DrawCard','StealCard','StealReact','PeekCards','BlastReact','PowderBurst','VictoryTease'}
         assert expected.issubset(clips), f"Missing clips: {expected - clips}"
         assert p.evaluate("document.body.dataset.gfx")=='high'
         choose(p,'gfx')
@@ -31,6 +31,12 @@ try:
         assert p.evaluate("document.body.dataset.gfx")=='high'
         choose(p,'catalog')
         assert p.locator('.entry').count()==22
+        # Every action and event (including the two swaps) has its own print.
+        assert p.evaluate('''() => {
+            const positions = [...document.querySelectorAll('dialog .illustration')]
+                .map(el => getComputedStyle(el, '::before').backgroundPosition)
+            return new Set(positions).size === Object.keys(Ember.cards).length + Object.keys(Ember.events).length
+        }''')
         choose(p,'close')
         choose(p,'solo')
         assert p.locator('.seat').count()==4
@@ -138,7 +144,9 @@ try:
         choose(p,'hand:shuffle')
         choose(p,'do:shuffle')
         assert not p.locator('.reading').count()
+        assert p.evaluate("Stage3D.debugState().deckMotion?.type==='shuffle'")
         settled()
+        assert p.evaluate("!Stage3D.debugState().deckMotion && !document.body.classList.contains('shuffling')")
         assert p.evaluate('[v.due,v.heat]')==[2,2]
         p.evaluate('''game.turn=2;game.players[2].hand=[];game.deck.unshift('coal');v=Ember.view(game,0);render();clearTimeout(turnTimer);
             Ember.act(game,2,'draw');v=Ember.view(game,0);render();dismissReading();clearTimeout(turnTimer)''')
@@ -147,10 +155,51 @@ try:
         settled()
         assert p.evaluate("Stage3D.debugState().soot.includes('across') && !document.body.classList.contains('blast-shot')")
         assert p.locator('.seat.out b').count()==0
-        assert p.locator('.seat.out svg').is_visible()
+        assert p.locator('.seat.out .icon').is_visible()
         assert p.locator('.draw-due').count()==0
         p.evaluate("solo(4);clearTimeout(turnTimer)")
         assert p.evaluate("Stage3D.debugState().soot.length===0")
+        # Final blast cuts to the winner, but the host can replay mid-gesture.
+        def duel(page, loser):
+            page.evaluate("""loser=>{
+                solo(2);game.turn=loser;game.players[loser].hand=['look'];game.deck=['coal'];
+                v=Ember.view(game,0);render();clearTimeout(turnTimer);
+                Ember.act(game,loser,'draw');v=Ember.view(game,0);render();dismissReading();clearTimeout(turnTimer)
+            }""", loser)
+            page.wait_for_function("Stage3D.debugState().victory && !document.querySelector('.in-flight')")
+            assert page.locator('.winner').is_visible()
+            assert page.locator('.hand').is_hidden()
+            assert page.evaluate("!Stage3D.isMoving() && !document.querySelector('.table').inert")
+        duel(p,1)
+        assert p.evaluate("""()=>{const s=Stage3D.debugState()
+            return s.victory.slot==='self' && s.victory.age<3 && s.seatsVisible.self && !s.seatsVisible.across
+        }""")
+        choose(p,'again')
+        assert p.evaluate("""()=>{const s=Stage3D.debugState()
+            return !s.victory && !s.blast && !s.seatsVisible.self && s.seatsVisible.across &&
+              !s.soot.length && !document.body.classList.contains('victory-shot') && v.phase==='play'
+        }""")
+        p.close()
+        p=page(url+'/games/ember/',768,1024)
+        p.wait_for_function('Stage3D.ready()')
+        p.evaluate("""solo(4);game.turn=0;game.players[1].name='NguyenHoangLong1';
+            game.players[1].held=game.players[1].marked=true;game.players[0].hand=['hook','look','aim'];
+            v=Ember.view(game,0);render();clearTimeout(turnTimer);startTarget('hook')""")
+        for w,h in [(768,1024),(800,1080),(1024,768)]:
+            p.set_viewport_size(dict(width=w,height=h))
+            p.wait_for_timeout(350)
+            assert p.locator('.eligible').evaluate_all("""els => els.length===3 && els.every(el=>{
+                const r=el.getBoundingClientRect()
+                return r.left>=0 && r.right<=innerWidth
+            })"""), (w,h)
+        p.reload()
+        p.wait_for_function('Stage3D.ready()')
+        p.evaluate("""solo(4);game.turn=0;game.players[0].hand=['wind','look','ice'];
+            game.heat=3;game.events=['reverse'];v=Ember.view(game,0);render();clearTimeout(turnTimer);
+            window.startedWind=performance.now();act('wind')""")
+        p.wait_for_selector('.reading-event',state='attached')
+        assert p.evaluate("""performance.now()-startedWind >= Stage3D.shuffleMs-16 &&
+            !Stage3D.debugState().deckMotion""")
         p.close()
         p1366=page((root/'index.html').as_uri(),1366,768)
         choose(p1366,'solo')
@@ -183,6 +232,10 @@ try:
         mobile.wait_for_function("!document.querySelector('.in-flight')")
         mobile.locator('[data-a="hand:aim"]').tap()
         mobile.locator('[data-a="target:aim"]').tap()
+        assert mobile.locator('.target-mode').is_visible()
+        assert mobile.locator('.draw-due').is_hidden()
+        assert mobile.locator('.target-mode').evaluate('''el =>
+            el.getBoundingClientRect().top >= document.querySelector('.meter').getBoundingClientRect().bottom''')
         mobile.locator('[data-seat="3"]').tap()
         assert mobile.evaluate('game.turn')==3
         assert mobile.locator('.reading:not(.reading-event)').count()==0
@@ -228,7 +281,15 @@ try:
         assert mobile.evaluate("document.body.dataset.gfx==='low' && Stage3D.debugState().blast?.slot==='self'")
         mobile.wait_for_function("!Stage3D.isMoving() && !document.querySelector('.in-flight')")
         assert mobile.evaluate("!Stage3D.debugState().seatsVisible.self && Stage3D.debugState().seatsVisible.across && Stage3D.debugState().soot.includes('self')")
-        assert mobile.locator('.spectator svg').is_visible()
+        assert mobile.locator('.spectator .icon').is_visible()
+        mobile.set_viewport_size({'width':320,'height':568})
+        mobile.emulate_media(reduced_motion='reduce')
+        duel(mobile,0)
+        assert mobile.evaluate("Stage3D.debugState().victory")=={'slot':'across','age':3,'reduced':True}
+        rect=mobile.locator('.winner').bounding_box()
+        assert rect['x']>=0 and rect['x']+rect['width']<=320 and rect['y']>360
+        mobile.locator('[data-a=again]').tap()
+        assert mobile.evaluate("!Stage3D.debugState().victory && v.phase==='play'")
         mobile.close()
         url+='/games/ember/'
         a,b=page(url),page(url,390,844)

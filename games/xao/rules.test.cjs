@@ -14,6 +14,37 @@ function final(n, lie = true) {
   go(g, 'play', 0, g.hands[0][0], (X.rank(g.hands[0][0]) + Number(lie)) % 13)
   return g
 }
+test('both challenge outcomes share one lock across seats, including a mid-shot reconnect', () => {
+  for (const lie of [true, false]) for (const lives of [2, 1]) {
+    const g = start(4)
+    const card = g.hands[0][0]
+    go(g, 'play', 0, card, (X.rank(card) + Number(lie)) % 13)
+    const caller = g.turn
+    const loser = lie ? 0 : caller
+    g.life[loser] = lives
+    const at = g.unlock
+    go(g, 'call', caller)
+    const ms = lives === 2 ? 4300 : 5800
+    assert.equal(g.unlock, at + ms)
+    for (let i = 0; i < 4; i++) {
+      const v = X.view(g, i, at + 3000)
+      assert.equal(v.event.loser, loser)
+      assert.equal(v.event.lifeBefore, lives)
+      assert.equal(v.lock, ms - 3000)
+      assert.equal(v.life[loser], lives - 1)
+      assert.equal(X.view(g, i, g.unlock).event, null)
+    }
+    assert.equal(X.act(g, g.turn, {type:'play',card:g.hands[g.turn][0],claim:0}, g.unlock - 1), false)
+    const seen = Array(4).fill(at + 3300)
+    seen[g.turn] = at - 300
+    X.tick(g, at + 3300, seen)
+    assert.equal(X.view(g, loser, at + 4400).lock, ms - 3300)
+    X.tick(g, at + 4400, seen.fill(at + 4400))
+    X.tick(g, at + 7400, seen.fill(at + 7400))
+    assert.equal(X.view(g, loser, at + 7400).lock, ms - 3300)
+    assert.equal(X.view(g, loser, g.unlock).remaining, 15000)
+  }
+})
 test('final bluff with no stock preserves the previous bruise for the cinematic', () => {
   for (const life of [1, 2]) {
     const g = final(4)

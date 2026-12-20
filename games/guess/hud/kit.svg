@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="128" viewBox="0 0 256 128">
+ <defs>
+  <linearGradient id="g" x2=".4" y2="1"><stop stop-color="#fffbdf"/><stop offset=".53" stop-color="#f5c778"/><stop offset="1" stop-color="#bd7339"/></linearGradient>
+  <linearGradient id="v" x2=".3" y2="1"><stop stop-color="#bff1dd"/><stop offset="1" stop-color="#28786e"/></linearGradient>
+ </defs>
+ <g fill="url(#g)" stroke="#452516" stroke-linejoin="round" stroke-width="2.4">
+  <g id="glass">
+   <path d="M36 43L43 36L61 52Q63 62 52 61Z"/><circle cx="25" cy="25" r="22"/><circle cx="25" cy="25" r="16" fill="url(#v)"/>
+   <path d="M14 25Q15 17 23 14" fill="none" stroke="#fff9df" stroke-width="4" stroke-linecap="round"/>
+  </g>
+  <g id="file" transform="translate(64)">
+   <path d="M4 11H25L30 17H56V54H4Z"/><path fill="#fff2cb" d="M10 6H51V48H10Z"/><path d="M17 13H43M17 20H34"/><path d="M5 54L11 26H62L56 54Z"/>
+   <path d="M19 40H44M33 34L39 40L33 46" stroke-width="4" fill="none"/>
+  </g>
+  <g id="key" transform="translate(128)">
+   <path fill-rule="evenodd" d="M5 52L29 28A18 18 0 1 1 37 37L32 43L37 48L31 54L25 49L21 53L25 58L19 63ZM39 17A6 6 0 1 0 51 17A6 6 0 1 0 39 17Z"/>
+  </g>
+  <g id="down" transform="translate(192)"><path d="M6 19H58L32 46Z" fill="#2e4436" stroke="none"/></g>
+  <g id="clock" transform="translate(0 64)">
+   <circle cx="32" cy="34" r="25"/><circle cx="32" cy="34" r="20" fill="#fff5da"/>
+   <path d="M32 15V35L45 42M27 4H37" stroke-width="5" fill="none" stroke-linecap="round"/>
+  </g>
+  <g id="yes" transform="translate(64 64)"><path d="M3 34L13 24L25 36L51 7L61 16L25 56Z"/></g>
+  <g id="no" transform="translate(128 64)"><path d="M6 15L15 6L32 23L49 6L58 15L41 32L58 49L49 58L32 41L15 58L6 49L23 32Z"/></g>
+  <g id="turn" transform="translate(192 64)"><path d="M3 12L31 29L4 48H20L49 29L20 12ZM34 12H44L63 29L44 48H33L52 29Z" stroke="none"/></g>
+ </g>
+</svg>

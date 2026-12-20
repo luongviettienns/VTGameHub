@@ -16,6 +16,16 @@ function table() {
   return {host,guest,call}
 }
 
+test('Switching portraits invalidates readiness, including late acknowledgements', () => {
+  const {host,guest,call} = table()
+  call(guest,'sync',{deck:'night'})
+  assert.deepEqual(call(host,'deck',{deck:'trail'}).ready, [false,false])
+  call(guest,'sync',{deck:'night'})
+  assert.throws(() => call(host,'start',{deck:'trail'}), /tải xong/)
+  call(guest,'sync',{deck:'trail'})
+  assert.ok(call(host,'start',{deck:'trail'}).state)
+})
+
 test('Lock, guest restrictions, kick and a fresh roster', () => {
   const {host,guest,call} = table()
   assert.throws(() => call(guest,'lock',{locked:true}))
@@ -49,6 +59,36 @@ test('A duplicate action is harmless and the host can exit the result screen', (
   assert.equal(remaining.i,0)
   assert.deepEqual(remaining.names,['B'])
   assert.ok(!remaining.state)
+})
+
+test('Railway uses the public HTTPS origin and stores SQLite on its volume', async t => {
+  const dir = mkdtempSync(path.join(tmpdir(),'vt-railway-'))
+  const proc = spawn(process.execPath,[path.join(__dirname,'../games/ember/server.cjs')],{
+    env:{...process.env,ROOM_DB:'',HOST:'127.0.0.1',PORT:'0',PUBLIC_ORIGIN:'',
+      RAILWAY_ENVIRONMENT_ID:'test',RAILWAY_PUBLIC_DOMAIN:'game.example',
+      RAILWAY_VOLUME_MOUNT_PATH:dir},
+    stdio:['ignore','pipe','inherit']
+  })
+  t.after(async () => {
+    if (proc.exitCode === null && !proc.signalCode) {
+      const exit = once(proc,'exit')
+      proc.kill()
+      await exit
+    }
+    rmSync(dir,{recursive:true,force:true})
+  })
+  const [line] = await once(proc.stdout,'data')
+  const url = line.toString().trim().split(' ').at(-1)
+  const health = await (await fetch(url+'/healthz')).json()
+  assert.equal(health.temporary,false)
+  assert.equal(health.storageReady,true)
+  assert.ok(require('node:fs').existsSync(path.join(dir,'rooms.sqlite')))
+  assert.equal((await fetch(url+'/status')).status,200)
+  assert.equal((await fetch(url+'/rooms.sqlite')).status,404)
+  const ws = new WebSocket(url.replace('http','ws')+'/live',{origin:'https://game.example'})
+  await once(ws,'open')
+  ws.close()
+  await once(ws,'close')
 })
 
 test('SQLite restores a live private board after restart, HTTP cache and WS origin checks', async t => {

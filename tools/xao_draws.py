@@ -33,16 +33,25 @@ with sync_playwright() as pw:
           Xao.act(g,0,{type:'play',card,claim:1},g.unlock)
           Xao.act(g,g.turn,{type:'call'},g.unlock)
           const duel=Xao.view(g,0,g.unlock-g.event.ms)
+          const last=Xao.start(4,0,()=>0)
+          last.life[0]=1
+          Xao.act(last,0,{type:'play',card:last.hands[0][0],claim:1},last.unlock)
+          Xao.act(last,last.turn,{type:'call'},last.unlock)
+          const out=Xao.view(last,0,last.unlock-last.event.ms)
+          const wide=Xao.view(last,2,last.unlock-last.event.ms)
           window.sample=(kind,t)=>{
             window.calls=window.tris=0
-            const state={deal,duel,ready}[kind]
+            const state={deal,duel,out,wide,ready}[kind]
             if(v!==state) update(state)
             window.calls=window.tris=0
             elapsed=t;frameUI()
             return [calls,Math.round(tris)]
           }
         }""")
-        for kind,times in [('deal',[700,1600,1910,3200,3750,4400,4800]),('duel',[350,1100,1500,2150,2760,3500]),('ready',[0])]:
+        shots=[350,1100,1500,2150,2540,2750,2800,3500,3960]
+        knockout=shots+[4490,4650,5150,5700]
+        for kind,times in [('deal',[700,1600,1910,3200,3750,4400,4800]),
+                           ('duel',shots),('out',knockout),('wide',knockout),('ready',[0])]:
             p.evaluate('([k,t])=>sample(k,t)',[kind,0])
             p.wait_for_timeout(100)
             stats=p.evaluate('([k,ts])=>ts.map(t=>sample(k,t))',[kind,times])

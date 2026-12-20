@@ -2,6 +2,20 @@
 
 Mục tiêu là nhóm 2–4 người mỗi phòng, một tiến trình Node.js quản lý tất cả phòng. Mở HTML trực tiếp vẫn chơi với máy. Bản Internet dùng HTTPS và WSS qua reverse proxy.
 
+## Railway
+
+1. Chọn workspace còn hạn mức [Free](https://docs.railway.com/pricing/free-plan). Giữ một dịch vụ Node và một replica. Kiểm tra dung lượng còn lại nếu đã có cơ sở dữ liệu trong dự án. Không gỡ ổ của dịch vụ khác để lấy chỗ.
+2. Tạo dịch vụ từ GitHub `luongviettienns/VTGameHub`, nhánh `codex/railway-free`. Đặt thư mục gốc ở gốc repo. Railway đọc [railway.json](../railway.json), khởi động trực tiếp bằng Node và kiểm tra `/healthz`. Dùng Node 24 trở lên. Tránh tự cập nhật trong lúc chơi.
+3. Trong Networking, chọn Generate Domain. Giữ cổng do nền tảng cấp. Khi có [biến Railway](https://docs.railway.com/variables/reference), server lắng nghe trên mọi giao diện và kiểm tra Origin theo HTTPS của `RAILWAY_PUBLIC_DOMAIN`. Triển khai lại sau khi tạo tên miền nếu cần. Với tên miền riêng đặt `PUBLIC_ORIGIN=https://game.example.org`, thay bằng tên thật và không thêm dấu gạch cuối. Chỉ dùng một tên miền khi mời bạn.
+4. Nếu còn hạn mức, gắn volume riêng tại `/data`. Server lưu `rooms.sqlite` trong `RAILWAY_VOLUME_MOUNT_PATH`. Để trống `ROOM_DB` vì biến này ưu tiên cao hơn. Nếu chỉ có ổ tạm, cảnh báo **Lưu tạm** xuất hiện tại `/status`. Các phòng có thể mất sau khi máy chủ ngủ, khởi động lại hoặc được triển khai lại.
+5. Kiểm tra `/status` và tạo phòng thử bằng hai trình duyệt. Đổi qua cả ba game, tải lại tab khách, kiểm tra kết nối WebSocket. Giới hạn tần suất trên Railway tính theo địa chỉ proxy kết nối tới Node, nên nhiều khách có thể dùng chung hạn mức. Chỉ chia sẻ đường dẫn với nhóm và khóa phòng sau khi đủ người.
+
+### Theo dõi khi chơi
+
+- Mở `/status` trên cùng tên miền. Trang lấy số liệu tổng hợp công khai từ `/healthz`, không hiển thị tên, mã phòng, bài hay khóa phiên. Phòng đang lưu có thể bao gồm phòng vừa rời. Thời gian phản hồi bao gồm đường truyền từ thiết bị đang xem. Đóng tab khi không cần để dịch vụ có thể ngủ.
+- Nếu mất phản hồi, kiểm tra mạng và đo lại sau khi dịch vụ thức dậy. Khi lỗi máy chủ tăng hoặc ghi SQLite lỗi, dừng tạo phòng và xem Logs. Nếu chỉ tăng số yêu cầu bị từ chối, kiểm tra mã phòng, Origin và giới hạn tần suất.
+- Xem lịch sử CPU, RAM và băng thông trong [Railway Metrics](https://docs.railway.com/observability/metrics). Theo dõi hạn mức trong Usage. [Healthcheck](https://docs.railway.com/deployments/healthchecks) kiểm tra lúc triển khai. Trang trạng thái chỉ đo khi mở, không gửi cảnh báo nền. Nếu bản mới lỗi, chọn bản hoạt động trước đó trong Deployments để khôi phục sau khi nhóm ngừng chơi.
+
 ## Những thay đổi đã có
 
 | Hạng mục | Hành vi và cách kiểm tra |

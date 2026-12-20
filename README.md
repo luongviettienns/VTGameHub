@@ -7,6 +7,8 @@ npm ci
 npm start
 ```
 
+[Trạng thái máy chủ](http://127.0.0.1:4173/status) hiển thị độ trễ, RAM, phòng, kết nối và lỗi. Xem [cách đưa game lên Railway](docs/production.md#railway).
+
 Mở [VTGameHub](http://127.0.0.1:4173/). Ba game dùng chung hồ sơ cục bộ và phòng chơi. Máy chủ giữ phòng trong RAM và lưu bản phục hồi SQLite. Xem [checklist production](docs/production.md). Muốn chơi trong mạng nội bộ, xem [hướng dẫn LAN](games/ember/README.md). Mở tệp HTML trực tiếp cũng chơi được với máy.
 
 Tạo phòng ở Bom Nổ, Guess Who? hoặc XẠO!. Bạn bè có thể nhập mã ở game bất kỳ. Chủ phòng chọn game đích trong menu bàn hoặc menu mã phòng để đưa cả nhóm tới sảnh game mới. Trong ván Bom Nổ, nút đổi game nằm trong menu góc trái. Đổi giữa ván cần xác nhận kết thúc ván. Mã phòng, thứ tự ghế, nhân vật và biệt danh được giữ nguyên. Chủ phòng có thể chỉnh bộ đề hoặc tốc độ đọc trước khi bấm **Bắt đầu**. Dùng cùng tab để giữ phiên.
@@ -24,6 +26,10 @@ Bản chơi hiện tại dùng bảng 2D, câu hỏi mẫu, gập và mở thẻ
 ## Bom Nổ
 
 [Mở bàn](games/ember/index.html) · [Luật và hướng dẫn LAN](games/ember/README.md) · [Thẩm định nhân vật Mai](docs/art/mai.md). Bàn 3D có 22 loại thẻ và 16 sự kiện. Chủ phòng chỉnh thời gian đọc trong sảnh.
+
+## Asset HUD của Guess Who? và Bom Nổ
+
+Hai thư mục `games/guess/hud` và `games/ember/hud` chứa ảnh dùng trực tiếp khi chơi. Nếu sửa hình hoặc đổi thứ tự nhân vật, lá bài hay sự kiện, cập nhật danh mục rồi chạy `python tools/art-direction/bake_hud.py` từ thư mục gốc để xuất lại ảnh. Công cụ xuất ảnh dùng NumPy, Pillow, Playwright và Chrome. Chạy game không cần các công cụ này.
 
 ## XẠO! · Bài nói dối
 

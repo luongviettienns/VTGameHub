@@ -1,6 +1,11 @@
 // Shared by the offline table and the authoritative room server. Cards are rank * 4 + suit.
 const Xao = (() => {
   const ranks = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K']
+  // One timeline for the server lock, cameras, HUD and Web Audio.
+  const duel = {
+    first: { hit: 2750, hold: 70, povEnd: 3220, wide: 3860, duration: 4300 },
+    out: { hit: 2800, hold: 100, povEnd: 4900, wide: 5480, duration: 5800, land: 4650 },
+  }
   const rank = (c) => Math.floor(c / 4)
   const label = (c) => ranks[rank(c)] + '♠♥♦♣'[c % 4]
   function random(n) {
@@ -138,7 +143,7 @@ const Xao = (() => {
         g,
         now,
         { type: 'call', i, card, claim, last, loser, lifeBefore, lie, empty, draw },
-        g.life[loser] ? 4200 : 4800,
+        (g.life[loser] ? duel.first : duel.out).duration,
       )
     } else return false
     if (!automatic) g.idle[i] = 0
@@ -281,6 +286,6 @@ const Xao = (() => {
       if (g.phase === 'last') g.decided = g.rev
     }
   }
-  return { start, view, act, bot, tick, forfeit, rank, ranks, label, random }
+  return { duel, start, view, act, bot, tick, forfeit, rank, ranks, label, random }
 })()
 if (typeof module !== 'undefined') module.exports = Xao

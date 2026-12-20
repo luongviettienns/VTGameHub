@@ -228,7 +228,7 @@ const EmberFX = (() => {
     const [title, , mark] = Ember.cards[k]
     const el = document.createElement('div')
     el.className = `fx-fly card ${mark}`
-    el.innerHTML = `<strong>${title}</strong>${printArt(k)}`
+    el.innerHTML = `<strong>${title}</strong>${illustration(k)}`
     const dx = to.x - from.x
     const dy = to.y - from.y
     el.style.left = from.x + 'px'
@@ -679,6 +679,7 @@ const EmberFX = (() => {
       Stage3D.onAction({ type, actorSlot, shown: presentation?.rect, ...props })
     const play = kind === 'block' ? 'wall' : kind === 'release' ? 'ice' : kind
     const fx = (key, delay = 0) => {
+      if (Stage3D.ready() && (key === 'shuffle' || key === 'wind')) return
       if (mode === 'low') {
         if (Ember.cards[key])
           showLowPill(next.players[i].name + ' · ' + Ember.cards[key][0], i)

@@ -529,6 +529,30 @@ output {
     margin: 10px;
   }
 }
+/* On a phone, share the bottom row when the only action is opening a round. */
+@media (max-width: 620px) and (orientation: portrait), (max-height: 380px) and (max-width: 660px) {
+  #panel.opening {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: center;
+    padding-inline: 8px;
+    gap: 0 6px;
+  }
+  #panel.opening #hand {
+    grid-area: 1 / 1 / 2 / -1;
+    width: 100vw;
+    margin-inline: -8px;
+  }
+  #panel.opening #prompt {
+    min-width: 0;
+    padding: 0;
+    max-width: 100%;
+  }
+  #panel.opening #actions { margin: 0; }
+  .playing #options summary { min-width: 44px; }
+  .playing #exit { padding-inline: 4px; }
+  #actions button { padding-inline: 9px; }
+}
 @media (prefers-reduced-motion: reduce) {
   * {
     transition: none !important;

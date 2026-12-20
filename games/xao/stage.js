@@ -122,7 +122,11 @@ const XaoStage = (() => {
       shape(ear, cone, fur, 0, 0, 0, 0.31, 0.68, 0.34)
       shape(ear, cone, 0xc26b63, 0, 0.07, 0.11, 0.18, 0.4, 0.21)
       const eye = group(head, s * 0.27, 0.06, 0.51)
-      const bruise = oval(eye, 0x592558, 0, -0.035, -0.015, 0.225, 0.21, 0.072)
+      const bruise = group(eye, 0, -0.035, -0.015)
+      bruise.rotation.z = -s * 0.19
+      oval(bruise, 0x9a525b, 0, -0.04, -0.34, 1.06, 1, 0.9)
+      oval(bruise, 0x613051, 0, 0, 0, 0.93, 0.87, 0.93)
+      oval(bruise, 0x40233e, 0, -0.16, 0.45, 0.81, 0.52, 0.6)
       const lid = group(eye)
       const shut = oval(eye, dark, 0, 0, 0.078, 0.128, 0.016, 0.02)
       oval(lid, 0xffedbd, 0, 0, 0.01, 0.145, 0.155, 0.075)
@@ -143,7 +147,8 @@ const XaoStage = (() => {
       oval(paw, ivory, 0, 0, 0.07, 0.174, 0.155, 0.163)
       const toes = [-1, 0, 1].map((d) => oval(paw, ivory, 0.086 * d, 0.035, 0.18, 0.062, 0.088, 0.08))
       oval(paw, 0xc6716a, 0, -0.132, 0.09, 0.098, 0.027, 0.074)
-      arms.push({ arm, elbow, paw, toes })
+      const pads = toes.map(toe => oval(toe, 0xd17f73, 0, -0.077, 0.01, 0.039, 0.016, 0.045))
+      arms.push({ arm, elbow, paw, toes, pads })
       oval(body, 0xa2242e, s * 0.125, 0.843, 0.45, 0.14, 0.089, 0.063).rotation.z = s * 0.3
     }
     oval(body, brass, 0, 0.84, 0.51, 0.06, 0.06, 0.055)
@@ -263,7 +268,8 @@ const XaoStage = (() => {
   }
   let w,
     h,
-    last = 0
+    last = -Infinity,
+    wasAnimating = false
   // The near paw is separate from the seated rig, whose head sits behind the POV camera.
   const grip = group(scene)
   oval(grip, ivory, 0.145, -0.085, -0.075, 0.183, 0.145, 0.13)
@@ -276,6 +282,17 @@ const XaoStage = (() => {
   const fingers = [-1, 0, 1].map((j) =>
     oval(grip, ivory, 0.045 + j * 0.073, 0.008, -0.16, 0.051, 0.125, 0.056),
   )
+  // First-person forearms face into the table. They never need a private card face.
+  const nearPaws = [-1, 1].map(s => {
+    const wrist = group(scene)
+    const sleeve = oval(wrist, palettes[0][1], 0.15 * s, 0.015, 0.93, 0.19, 0.17, 0.88)
+    sleeve.rotation.y = s * 0.18
+    oval(wrist, brass, 0.02 * s, 0, 0.133, 0.17, 0.16, 0.058)
+    oval(wrist, ivory, 0, 0, 0, 0.17, 0.14, 0.18)
+    for (let k = -1; k <= 1; k++)
+      oval(wrist, ivory, k * 0.088, 0.01, -0.14, 0.066, 0.092, 0.09)
+    return { wrist, sleeve, s }
+  })
   // Keep the animated hierarchy as the source of transforms. Draw repeated opaque
   // meshes in batches, with a separate instance colour for each original mesh.
   const solids = new T.MeshStandardMaterial({ roughness: 0.68 })
@@ -335,7 +352,8 @@ const XaoStage = (() => {
   }
   setQuality()
   function draw(v, e, t, reduced, target) {
-    if (w === innerWidth && h === innerHeight && !e && performance.now() - last < (v ? 30 : 70)) return
+    if (w === innerWidth && h === innerHeight && !e && !wasAnimating && performance.now() - last < (v ? 30 : 70)) return
+    wasAnimating = !!e
     last = performance.now()
     if (w !== innerWidth || h !== innerHeight) {
       w = innerWidth
@@ -356,16 +374,37 @@ const XaoStage = (() => {
     // Cut on the movement of the card. The two-shot is independent of seat distance.
     const ramp = (a, b) => ease((t - a) / (b - a))
     const out = call && !v.life[e.loser]
-    const returnAt = out ? 4450 : 3770
+    const shot = out ? Xao.duel.out : Xao.duel.first
+    const ownLoss = call && e.loser === me && !reduced
+    const pov = ownLoss && t >= 2290 && t < shot.povEnd
+    const returnAt = ownLoss && out ? shot.povEnd : shot.wide
     const cinematic = call && !reduced && t >= 1800 && t < returnAt
+    const spectator = !!v && !v.life[me] && (!call || reduced || t >= returnAt)
+    const sideHit = call && e.lifeBefore === 1 ? -1 : 1
+    const impact = t - shot.hit
+    const kick = impact - shot.hold
+    const after = (a,b) => ease((kick - a) / (b - a))
+    const recoil = cinematic ? after(0, 165) * (1 - after(275, 765)) : 0
+    const sway = out && cinematic ? sin((t - 3100) / 140) * ramp(3090, 3370) * (1 - ramp(3970,4550)) : 0
+    const dizzy = out ? ramp(3080, 3730) : 0
+    const slump = out ? ramp(3740, 4390) : 0
+    const plunge = out ? clamp((t - 4310) / (shot.land - 4310)) ** 2 : 0
+    const rebound = out ? sin(pi * clamp((t - shot.land) / 175)) : 0
     const intro = call && !reduced && t < 920
     const insert = call && !reduced && t >= 920 && t < 1800
-    const frozen = call ? Math.min(65, Math.max(0, t - 2760)) : 0
+    const frozen = call ? Math.min(shot.hold, Math.max(0, impact)) : 0
     const clock = reduced ? 0 : call ? (t - frozen) * 0.001 : last * 0.001
-    const hit = cinematic ? sin(clamp((t - 2825) / 172) * pi * 3) * (1 - clamp((t - 2825) / 172)) : 0
+    const hit = cinematic ? sin(clamp(kick / 172) * pi * 3) * (1 - clamp(kick / 172)) : 0
     const baseY = compact ? 0.55 : 0.42
     const shotDistance = Math.max(4.52, 4.64 / ratio)
-    const pullback = out ? ramp(3450, 4250) : ramp(3500, returnAt)
+    const pullback = out ? ramp(3880, 4780) : ramp(3500, returnAt)
+    const wind = cinematic ? ramp(2160, shot.hit - 195) * (1 - ramp(shot.hit - 195, shot.hit)) : 0
+    const strike = cinematic ? ramp(shot.hit - 205, shot.hit) * (1 - after(0, 390)) : 0
+    const fov = pov ? Math.min(101, Math.max(64, 2 * Math.atan(0.54 / ratio) * 180 / pi)) : 39
+    if (camera.fov !== fov) {
+      camera.fov = fov
+      camera.updateProjectionMatrix()
+    }
     const aim = new T.Vector3(0, baseY, 0)
     camera.position.set(0, 3.25, 6.4)
     if (intro) {
@@ -383,9 +422,19 @@ const XaoStage = (() => {
       const d = Math.max(1.9, 1.54 / ratio) - 0.17 * ramp(950, 1750)
       camera.position.set(x, d, 0.53 * d)
       aim.set(x, 0.06, 0)
+    } else if (pov) {
+      // The chin dips first, then the shoulders give way. Keep a small near-plane
+      // clearance even during the downward acceleration and the contact bounce.
+      const pan = sideHit * (0.54 * recoil + 0.085 * sway)
+      camera.position.set(
+        -pan * 0.31,
+        1.16 + 0.08 * recoil - 0.18 * dizzy - 0.28 * slump - 0.39 * plunge + 0.035 * rebound,
+        1.96 - (compact ? 0.34 : 0.46) * strike + 0.28 * dizzy - 0.12 * slump - 0.32 * plunge,
+      )
+      aim.set(-pan, 1.03 - 0.17 * recoil - 0.86 * dizzy - 0.16 * slump, 0.13 + 1.32 * dizzy + 0.23 * plunge)
     } else if (cinematic) {
       const close = 1 - ramp(2080, 2550)
-      const focus = close * 0.68
+      const focus = sideHit * close * 0.68
       camera.position.set(
         focus + 0.009 * hit,
         1.53 + 0.55 * pullback,
@@ -394,10 +443,15 @@ const XaoStage = (() => {
       aim.set(focus + 0.006 * hit, 0.92 + 0.23 * close - 0.18 * pullback + 0.008 * hit, 0)
     } else if (call && !reduced) {
       const settle = 1 - ramp(returnAt, e.ms)
+      if (spectator && ownLoss) {
+        camera.position.y -= 0.53 * settle
+        aim.y -= 0.18 * settle
+      }
       camera.position.z -= 0.48 * settle
       camera.position.y -= 0.22 * settle
     }
     camera.lookAt(aim)
+    if (pov) camera.rotateZ(sideHit * (0.18 * recoil + 0.058 * sway + 0.04 * hit + 0.09 * plunge))
     const drama = call && !reduced ? ramp(0, 220) * (1 - ramp(returnAt - 80, e.ms)) : 0
     key.intensity = 2.1 + 0.62 * drama
     rim.intensity = 2.5 + 2.2 * drama
@@ -441,7 +495,7 @@ const XaoStage = (() => {
     pile.position.set(0.33, 0.03, 0)
     pile.rotation.set(-pi / 2, 0, 0)
     if (call && (reduced || t < 1800)) {
-      // Both faces use the same long edge and opposite normals. No face can be seen before 90°.
+      // Both faces use the same long edge and opposite normals. No face can be seen before 90Â°.
       const angle = pi * (reduced ? Number(t >= 1200) : ramp(950, 1450))
       pile.visible = angle < pi / 2
       face.visible = !pile.visible
@@ -456,14 +510,28 @@ const XaoStage = (() => {
       pile.visible = other.visible = top.visible = stock.visible = false
     }
     const positions = []
-    const recoil = cinematic ? ramp(2825, 2995) * (1 - ramp(3100, 3580)) : 0
-    const lag = cinematic ? ramp(2925, 3085) * (1 - ramp(3190, 3750)) : 0
-    const flinch = cinematic ? ramp(2690, 2760) * (1 - ramp(3020, 3180)) : 0
-    const brace = cinematic ? ramp(1800, 2220) * (1 - ramp(2710, 2760)) : 0
-    const compress = cinematic ? ramp(2740, 2760) * (1 - ramp(2825, 2910)) : 0
-    const strike = cinematic ? ramp(2500, 2760) * (1 - ramp(2825, 3180)) : 0
-    const wind = cinematic ? ramp(2200, 2500) * (1 - ramp(2500, 2740)) : 0
-    const bodyLag = cinematic ? ramp(2900, 3070) * (1 - ramp(3210, 3710)) : 0
+    const lag = cinematic ? after(95, 260) * (1 - after(365, 925)) : 0
+    const flinch = cinematic ? ramp(shot.hit - 70, shot.hit) * (1 - after(195, 355)) : 0
+    const brace = cinematic ? ramp(1800, 2220) * (1 - ramp(shot.hit - 50, shot.hit)) : 0
+    const compress = cinematic ? ramp(shot.hit - 20, shot.hit) * (1 - after(0, 85)) : 0
+    const bodyLag = cinematic ? after(75, 245) * (1 - after(385, 885)) : 0
+    const brush = cinematic && out ? ramp(4730, 4930) * (1 - ramp(5210, 5440)) : 0
+    const plea = cinematic && out ? ramp(1860, 2190) * (1 - ramp(2340, 2570)) : 0
+    const widthScale = Math.min(1, ratio * 1.17)
+    nearPaws.forEach(({wrist, sleeve, s}) => {
+      wrist.visible = pov || spectator
+      if (!wrist.visible) return
+      sleeve.material = colors.get(palettes[me][1])
+      const down = s === 1 ? ramp(3370, 4120) : ramp(3760, 4200)
+      const scale = spectator ? widthScale : 1
+      wrist.scale.setScalar(scale)
+      wrist.position.set(
+        s * (spectator ? 0.87 * scale : 0.38 - 0.17 * down),
+        spectator ? 0.15 * scale : 0.15 + (1 - down) * (s > 0 ? 0.41 : 0.31 + 0.16 * plea),
+        spectator ? 2.54 : 1.38 + 0.16 * down,
+      )
+      wrist.rotation.set(spectator ? 0 : (1 - down) * 0.28, s * 0.18, 0)
+    })
     cats.forEach(({ root, body, neck, head, eyes, arms, hat, tuft, mouth, sweat }, i) => {
       const slot = (i - me + n) % n
       const side = slot - n / 2
@@ -474,43 +542,47 @@ const XaoStage = (() => {
       const victim = call && e.loser === i
       const striker = call && i === (e.lie ? e.i : e.last)
       const caller = intro && e.i === i
+      const seatedSelf = spectator && !slot
       root.visible =
         !insert &&
         (v || i !== 2) &&
         i < n &&
-        (cinematic ? victim || striker : intro ? caller : slot !== 0)
-      const lean = striker && cinematic ? ramp(2430, 2760) * (1 - ramp(2825, 3310)) : 0
+        (cinematic ? (victim && !pov) || striker : intro ? caller : slot !== 0 || seatedSelf)
+      const lean = striker ? strike : 0
       root.position.set(
-        cinematic ? (victim ? 0.79 : -0.79 + lean * 0.128) : caller ? 0 : x,
-        0,
-        cinematic ? -0.16 + lean * 0.23 : caller ? -0.56 : z,
+        pov ? 0 : cinematic ? sideHit * (victim ? 0.79 : -0.79 + lean * 0.14) : caller ? 0 : x,
+        pov ? 0.26 * lean : 0.045 * lean,
+        pov ? 0.48 * lean : cinematic ? -0.16 + lean * 0.23 : caller ? -0.56 : seatedSelf ? (compact ? 3.52 : 3.75) + 1.23 * widthScale : z,
       )
-      root.rotation.y = cinematic ? (victim ? -0.44 : 0.61) : caller ? 0.13 : -side * 0.38
-      const size = cinematic || caller ? 1 : Math.min(1, ratio * 1.17)
+      root.rotation.y = pov ? 0 : cinematic ? sideHit * (victim ? -0.44 : 0.61) : caller ? 0.13 : seatedSelf ? pi : -side * 0.38
+      // Turn the fallen torso slightly away from the other actor as it drops.
+      if (cinematic && victim && out) root.rotation.y += 0.31 * sideHit * slump
+      const size = cinematic || caller ? 1 : widthScale
       root.scale.setScalar(size)
       const oldLife = victim ? (e.lifeBefore ?? (e.empty ? 2 : v.life[i] + 1)) : (v?.life[i] ?? 2)
-      const life = victim && t < 2825 ? oldLife : (v?.life[i] ?? 2)
-      const fall = life === 0 ? (victim && !reduced ? ramp(3500, 4200) : 1) : 0
-      const collapse = life === 0 ? (victim && !reduced ? ramp(3600, 4200) : 1) : 0
-      const bounce = victim && !reduced && life === 0 ? 0.048 * sin(pi * clamp((t - 4200) / 190)) : 0
+      const life = victim && kick < 0 ? oldLife : (v?.life[i] ?? 2)
+      const fall = life === 0 ? (victim && !reduced ? 0.32 * slump + 0.68 * plunge : 1) : 0
+      const collapse = life === 0 ? (victim && !reduced ? 0.42 * ramp(3870,4380) + 0.58 * plunge : 1) : 0
+      const bounce = victim && !reduced && life === 0 ? 0.048 * rebound : 0
       const introPose = caller ? ramp(20, 170) * (1 - ramp(180, 350)) : 0
       const point = caller ? ramp(350, 505) * (1 - ramp(600, 765)) : 0
       const tension = victim ? brace : 0
       const guard = victim && life === 1 && !reduced ? ramp(3130, 3510) * (1 - ramp(3650, 4140)) : 0
+      const fluster = victim ? 0.105 * plea * sin((t - 1850) / 63) : 0
       const move = (seat) => !reduced && play && e.i === seat
       const breathing = 0.014 * sin(clock * 1.7 + i) * (cinematic || fall || reduced ? 0 : 1)
       body.position.set(0, -0.18 + breathing + fall * 0.48 + bounce + 0.055 * tension, 0)
       body.rotation.set(
-        fall * 1.17 + 0.07 * point,
-        victim ? 0.1 * bodyLag : striker ? -wind * 0.46 + strike * 0.1 : 0,
-        (victim ? -0.105 * bodyLag : 0) + 0.05 * introPose,
+        fall * 1.17 + 0.07 * point + 0.11 * brush * Number(striker),
+        victim ? sideHit * (0.1 * bodyLag + 0.055 * sway) : striker ? sideHit * (-wind * 0.64 + strike * 0.14) : 0,
+        (victim ? sideHit * (-0.105 * bodyLag + 0.085 * sway) : 0) + 0.05 * introPose,
       )
       neck.rotation.set(
-        0.3 * collapse - 0.1 * tension,
+        0.3 * collapse - 0.1 * tension + (striker ? brush * 0.22 : 0),
         cinematic
           ? victim
-            ? 0.36 * recoil
-            : -0.07 + 0.25 * wind
+            ? sideHit * (0.36 * recoil + 0.1 * sway) + fluster
+            : sideHit * ((pov ? 0 : -0.07) + 0.42 * wind)
           : reduced || fall
             ? 0
             : 0.06 * sin(clock * 0.97 + i),
@@ -525,32 +597,32 @@ const XaoStage = (() => {
       )
       shade.scale.set(size * 2.16, size * (1.35 + fall * 0.36), 1)
       shade.material.opacity = 0.7 + fall * 0.16
-      head.rotation.z = victim ? -0.26 * recoil + 0.065 * tension : caller ? -0.07 * point : 0
+      head.rotation.z = victim ? sideHit * (-0.26 * recoil + 0.065 * tension - 0.11 * sway) : caller ? -0.07 * point : 0
       head.scale.x = 1 - (victim ? 0.065 * compress : 0)
-      const drift = victim ? lag : 0
+      const drift = victim ? sideHit * (lag + 0.34 * sway) : 0
       hat.rotation.z = (i === 1 ? 0.18 : -0.15) - 0.27 * drift
-      hat.position.y = 0.54 + 0.074 * drift
+      hat.position.y = 0.54 + 0.074 * Math.abs(drift)
       tuft.rotation.z = -0.33 * drift
       sweat.visible = tension > 0.01
       sweat.position.y = 0.24 - 0.23 * ramp(1930, 2700)
-      mouth.scale.y = 0.035 + 0.082 * tension + 0.088 * point + (victim ? 0.05 * recoil : 0)
+      mouth.scale.y = 0.035 + 0.082 * tension + 0.012 * guard * sin(t/22) + 0.088 * point + (victim ? 0.05 * recoil : 0)
       mouth.scale.x = 0.078 - 0.036 * tension
       eyes.forEach(({ lid, bruise, brow, ear, pupil, glint, cheek, s, shut }, j) => {
         const bruised = life === 0 || (life === 1 && j === 0)
         const fresh = victim && !reduced && (oldLife === 2 || j === 1)
-        const bloom = bruised ? (fresh ? ramp(3150, life === 0 ? 3500 : 3550) : 1) : 0
+        const bloom = bruised ? (fresh ? ramp(3090, life === 0 ? 3420 : 3510) : 1) : 0
         bruise.visible = bloom > 0
         bruise.scale.set(0.224 * bloom, 0.21 * bloom, 0.079 * bloom)
         const blink = clock > 0 && !call && (clock + i * 0.8) % 4 < 0.12
         const squint = victim ? flinch : 0
         lid.scale.y =
-          blink || fall || squint > 0.98
+          blink || fall || squint > 0.98 || bloom > 0.73
             ? 0.055
             : Math.max(0.05, (1 + 0.16 * tension) * (1 - 0.76 * bloom) * (1 - squint))
         const focus = cinematic
           ? victim
-            ? -0.04
-            : 0.04
+            ? sideHit * (-0.04 + 0.065 * sway)
+            : pov ? 0 : 0.04 * sideHit
           : v && v.turn != null && !reduced
             ? Math.sign(((v.turn - me + n) % n) - slot) * 0.025
             : 0
@@ -565,10 +637,10 @@ const XaoStage = (() => {
         brow.rotation.z = s * (0.19 - 0.53 * tension + 0.2 * point)
         ear.rotation.x =
           0.12 * sin(clock * 1.3 + j) * (reduced || call ? 0 : 1) + drift * 0.65 + tension * 0.22
-        cheek.scale.x = 0.19 * (1 - (victim && j === 0 ? 0.08 * compress : 0))
+        cheek.scale.x = 0.19 * (1 - (victim && s === -sideHit ? 0.08 * compress : 0))
       })
-      arms.forEach(({ arm, elbow, paw, toes }, j) => {
-        const active = striker && j === 1
+      arms.forEach(({ arm, elbow, paw, toes, pads }, j) => {
+        const active = striker && j === (sideHit > 0 ? 1 : 0)
         const toss = move(i) && j === 1 ? sin(pi * clamp(t / 430)) : 0
         const wave = pass && e.i === i && !reduced && j === 1 ? sin(pi * clamp(t / 180)) : 0
         arm.rotation.set(
@@ -582,12 +654,21 @@ const XaoStage = (() => {
         elbow.rotation.set(-(active ? wind * 0.91 : 0) - wave * 0.65, 0, 0)
         paw.rotation.set((active ? -0.35 * wind : 0) + 0.44 * wave, 0, j ? 1.2 * wave - 0.64 * point : 0)
         toes.forEach((toe, k) => {
+          pads[k].visible = active && (wind > 0 || strike > 0)
           const extend = j && k === 0 ? point : 0
+          toe.position.x = (k - 1) * (0.086 + (active ? 0.029 * (wind + strike) : 0))
           toe.scale.z = 0.08 + 0.104 * extend
           toe.position.z = 0.18 + 0.086 * extend - 0.043 * toss
           toe.position.y = 0.035 - 0.058 * toss
           toe.rotation.x = -0.24 * toss
         })
+        arm.visible = !seatedSelf
+        if (victim && plea)
+          reach(arms[j], root.localToWorld(new V(j ? 0.43 : -0.43, 0.92, 0.59)), plea)
+        if (striker && brush) {
+          const sweep = sin((t - 4930) / 56) * 0.13
+          reach(arms[j], root.localToWorld(new V((j ? 1 : -1) * (0.118 + sweep), j ? 0.53 : 0.29, 0.64)), brush)
+        }
         if (j === 0 && guard) reach(arms[j], head.localToWorld(new V(-0.49, -0.33, 0.45)), guard)
         if (caller && j === 1)
           reach(
@@ -601,37 +682,46 @@ const XaoStage = (() => {
         const cards = deal
           ? Math.max(0, 1 + Math.floor((t - 1620 - (((i - v.opener) * v.dir + n) % n) * 65) / (65 * n)))
           : v?.counts[i] || 0
-        const release = cinematic && victim && out && t >= 3080
-        m.visible =
-          !!v && i < n && k < cards && (release || (slot !== 0 && !cinematic && !intro && !insert))
+        // Keep the held fan visible through the entire two-shot. Stagger
+        // the release and keep every back facing up, including at the POV cut.
+        const release = cinematic && victim && out
+        m.visible = !!v && i < n && k < cards && (release || (slot !== 0 && !cinematic && !intro && !insert))
         if (!m.visible) return
-        const drop = life === 0 ? (victim && !reduced ? ramp(3150 + k * 22, 3440 + k * 22) : 1) : 0
+        const flight = clamp((t - 3310 - k * 32) / 330)
+        const drop = life === 0 ? (release ? flight : 1) : 0
         const offset = k - (Math.min(5, cards) - 1) * 0.5
-        const scatter = 0.075 * offset
-        const origin = release ? 0.97 : x * 0.88
+        const startX = pov ? 0.37 : sideHit * 1.03
+        const endX = pov ? 0.32 : sideHit * 1.49
+        const spread = offset * (0.075 + 0.096 * drop)
+        const y = release ? (pov ? 0.56 : 0.39 + plea * 0.42) : 0.44 * size
+        const startZ = pov ? 1.26 : 0.46
+        const endZ = pov ? 1.02 : 1.07
         m.position.set(
-          origin + offset * 0.079 + drop * (scatter + (release ? 0.54 : size * -0.59)),
-          0.045 + k * 0.005 + (1 - drop) * 0.395 * size + 0.08 * sin(drop * pi),
-          (release ? 0.4 : z * 0.72) + k * 0.012 + drop * 0.63,
+          release ? startX + (endX - startX) * ease(drop) + spread : x * 0.88 + spread - drop * size * 0.59,
+          0.038 + k * 0.005 + y * (1 - drop * drop),
+          (release ? startZ + (endZ - startZ) * drop : z * 0.72 + drop * 0.63) + k * 0.012,
         )
-        m.rotation.set(-0.27 - drop * 1.3, 0, offset * (-0.15 + 0.32 * drop))
-        m.scale.setScalar(size * 0.78)
+        const tilt = -0.33 - (pi / 2 - 0.33) * drop
+        m.rotation.set(tilt, 0, offset * (-0.15 + 0.32 * drop))
+        m.scale.setScalar(size * (pov ? 0.55 : 0.78))
       })
     })
     if (cinematic && (wind || strike)) {
-      const hitter = cats[e.lie ? e.i : e.last],
-        target = cats[e.loser]
-      const arm = hitter.arms[1]
-      // Aim below the eye, on the outer cheek. Follow the head through the hold.
-      const cheek = target.head.localToWorld(new V(-0.66, -0.2, 0.43))
-      const swing = ramp(2500, 2760)
-      const start = new V(-0.44, 0.83, 0.52)
-      const path = start.lerp(cheek, swing)
-      path.z += 0.22 * sin(swing * pi)
-      path.y += 0.07 * sin(swing * pi)
-      const weight = ramp(2200, 2500) * (1 - ramp(2825, 3180))
-      reach(arm, path, weight)
-      arm.paw.rotation.z = 1.24 * weight
+      const hitter = cats[e.lie ? e.i : e.last]
+      const arm = hitter.arms[sideHit > 0 ? 1 : 0]
+      const swing = ramp(shot.hit - 195, shot.hit)
+      const weight = ramp(2160, shot.hit - 195) * (1 - after(0, 325))
+      const path = pov ? new V((compact ? 0.61 : 0.91) * sideHit, 0.91, compact ? 0.59 : 0.42) : new V(-0.84 * sideHit, 0.92, 0.55)
+      const contact = pov ? new V((compact ? 0.045 : 0.14) * sideHit, 1.1, 1.29)
+        : cats[e.loser].head.localToWorld(new V(-0.62 * sideHit, -0.23, 0.38))
+      path.lerp(contact, swing)
+      path.z += (pov ? 0.04 : 0.24) * sin(swing * pi)
+      path.y += 0.075 * sin(swing * pi)
+      reach(arm, path, weight, -0.42)
+      // Counter-rotate the forearm so the pads lead the stroke, not the knuckles.
+      const palm = new T.Quaternion().setFromEuler(new T.Euler(-pi / 2, sideHit * (pov ? -0.35 : 1.33), -sideHit * 0.16, 'YXZ'))
+      const local = arm.elbow.getWorldQuaternion(new T.Quaternion()).invert().multiply(palm)
+      arm.paw.quaternion.slerp(local, weight)
     }
     grip.visible = false
     camera.updateMatrixWorld()
