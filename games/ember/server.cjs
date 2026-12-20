@@ -51,7 +51,7 @@ const { mkdirSync, statSync } = require('node:fs')
 const railway = !!process.env.RAILWAY_ENVIRONMENT_ID
 const prod = process.env.NODE_ENV === 'production' || railway
 const domain = process.env.RAILWAY_PUBLIC_DOMAIN
-const origin = process.env.PUBLIC_ORIGIN || (domain ? 'https://' + domain : '')
+const origin = process.env.PUBLIC_ORIGIN || process.env.RENDER_EXTERNAL_URL || (domain ? 'https://' + domain : '')
 if (origin && (new URL(origin).origin !== origin || !origin.startsWith('https://')))
   throw Error('PUBLIC_ORIGIN phải là https://tên-miền, không thêm dấu / ở cuối.')
 const volume = process.env.RAILWAY_VOLUME_MOUNT_PATH

@@ -1,0 +1,16 @@
+services:
+  - type: web
+    name: vtgamehub
+    runtime: node
+    plan: free
+    branch: codex/railway-free
+    buildCommand: npm ci --omit=dev
+    startCommand: node games/ember/server.cjs
+    healthCheckPath: /healthz
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: HOST
+        value: 0.0.0.0
+      - key: ROOM_DB
+        value: /tmp/rooms.sqlite
