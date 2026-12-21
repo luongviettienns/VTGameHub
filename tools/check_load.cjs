@@ -8,7 +8,7 @@ const { setTimeout: wait } = require('node:timers/promises')
 const assert = require('node:assert/strict')
 const WebSocket = require('ws')
 const mixed = process.argv.includes('--mixed')
-const modes = ['guess','ember','xao']
+const modes = ['guess','ember','xao','typhu']
 const api = require('../shared/rooms.cjs')
 
 async function run() {
@@ -34,7 +34,8 @@ async function run() {
     const origin = (await once(proc.stdout,'data'))[0].toString().trim().split(' ').at(-1)
     if (mixed) {
       await Promise.all(['/', '/games/ember/assets3d.js','/games/ember/three-bundle.min.js',
-        '/games/xao/', '/games/guess/'].map(async file => {
+        '/games/typhu/city.js', '/games/typhu/city.js', '/games/typhu/porcelain.js', '/games/typhu/porcelain.js',
+        '/games/xao/', '/games/guess/', '/games/typhu/'].map(async file => {
         const res = await fetch(origin+file)
         assert.ok(res.ok)
         await res.arrayBuffer()
@@ -64,10 +65,10 @@ async function run() {
       const started = Date.now()
       const cpu = process.cpuUsage()
       const hosts = peers.filter((_,i)=>i%4===0)
-      let rounds = 0, actions = {guess:0,ember:0,xao:0}
+      let rounds = 0, actions = {guess:0,ember:0,xao:0,typhu:0}
       do {
         await Promise.all(hosts.map(async (host,i)=>{
-          const target = modes[(i+rounds+1)%3]
+          const target = modes[(i+rounds+1)%modes.length]
           if (!rounds && target === 'guess') return
           await host.send('switch',host.match ?? 0,{target,confirmEnd:true})
           for (const p of peers.slice(4*i,4*i+4)) { p.mode = target; p.match = (p.match ?? 0)+1 }
@@ -89,6 +90,19 @@ async function run() {
             if (p.mode==='ember' && i===s.actor && !remaining && s.phase==='play') action='draw'
             if (p.mode==='xao' && i===s.turn && !s.lock)
               action={type:'play',card:s.hand[0],claim:Math.floor(s.hand[0]/4)}
+            if (p.mode==='typhu') {
+              if (s.phase==='hoa') {
+                if (s.hoa.stage==='bet' && !s.hoa.submitted) action={op:'bet',side:-1,n:0}
+                else if (s.hoa.stage==='raise' && i===s.hoa.actor) action={op:'stop'}
+                else if (s.hoa.stage==='peek' && !s.hoa.submitted) action={op:'keep'}
+                else if (s.hoa.stage==='result' && i===s.current) action={op:'resume'}
+              } else if (i===s.current) {
+                if (s.phase==='pick') action={op:'pick',target:[0,1,2,3].find(h=>!s.hero.includes(h))}
+                else if (s.phase==='choose') action={op:'roll',mode:s.plain[i]?'P':'Y'}
+                else if (s.phase==='swap' || s.phase==='fly') action={op:'skip'}
+                else if (s.phase==='manage') action={op:'done'}
+              }
+            }
             if (action) {
               await p.send('act',p.match,{rev:s.rev,action,actionId:p.match+'-'+j})
               actions[p.mode]++

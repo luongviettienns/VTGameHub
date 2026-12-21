@@ -115,3 +115,71 @@ Bỏ nền đặc, viền và đinh quanh thông tin ghế. Vòng/bốc, tên, s
 - Xuất Git index ra thư mục sạch, cài bằng npm ci. Qua 62 kiểm thử Node, smoke.py, check_hub.py, check_hud.py (39 bố cục), check_xao.py, check_recovery.py, xao_draws.py và check_gallery.py. Bài tải cục bộ hỗn hợp có 25 phòng, 100 kết nối, 2.302 yêu cầu, 0 lỗi và p95 khoảng 35 ms. Chưa đo trên máy chủ Internet.
 - railway.json khởi động một tiến trình Node, kiểm tra /healthz. /status theo dõi kết nối, phòng, CPU, RAM, phản hồi và lỗi khi mở tab. Đã thử mất kết nối và phục hồi trên trình duyệt, thử Origin HTTPS và ổ SQLite bằng biến môi trường Railway giả lập. Xem docs/production.md.
 - Chờ Railway cho phép triển khai miễn phí. Không dùng chung ổ dữ liệu của dịch vụ khác. Khi được phép, kết nối nhánh codex/railway-free, tạo tên miền, kiểm tra lại /status và thử hai trình duyệt trên HTTPS và WSS.
+
+## 28 · Ba mức đồ họa và kiểm tra lại
+- Bom Nổ giới hạn hoạt cảnh ở 30/60/60 FPS, bàn tĩnh ở 0/15/24 FPS theo mức Thấp/Vừa/Cao. Chuẩn bị trước hiệu ứng nổ, HUD XẠO! và giảm dung lượng ảnh WebP. Sảnh giảm từ khoảng 1.592 KB xuống 274 KB trong lần đo đầu.
+- Sau khi đồng bộ các thay đổi mới, npm test đạt 62/62. Lần đo lại Chrome giả lập 390×844 CPU chậm 4 lần ở mức Vừa vẫn khựng, trung bình 18 FPS khi xáo, 48 FPS khi nổ và thắng. Cần xác minh trên điện thoại thật trước khi kết luận.
+
+## 29 · Tỷ Phú Phố Việt, bản đồ 3D
+- Mở rộng từ 28 lên 64 ô theo phác thảo, một vòng có hai phần nhô lên và hai phần nhô xuống. Chia thành 8 nhóm màu. Sắp đặt mô phỏng cho bàn cờ, không theo bản đồ địa lý.
+- Dựng Lăng Bác, Tháp Rùa, phố cà phê đường tàu, ruộng và ly rau má xứ Thanh, đường Trần Duy Hưng có biển xanh chữ trắng trên cột ven đường. Thêm xe bánh mì để cân đầu phố bên trái. Có tàu, thuyền đạp vịt và quân heo đội nón lá.
+- Bộ 197 hình HUD, 6 biển trên mô hình, ánh sáng và bóng đổ được dựng trước. Toàn cảnh dùng 6 lệnh vẽ WebGL trong Chrome, chưa tính lớp Canvas 2D. Bản đồ có 3 mức đồ họa và hỗ trợ giảm chuyển động. Mã nguồn dựng asset nằm trong tools/typhu.
+
+## 30 · Khám phá và kiểm thử bàn 64 ô
+- Đã mở bản thử từ sảnh, /games/typhu/ và tệp HTML. Chạm địa danh để nhìn chính diện, kéo, xoay và thu phóng. Đổ hai viên xúc xắc, chọn một viên hoặc tổng, di chuyển qua ô cuối về ô đầu.
+- tools/check_typhu.py chạy trên Chrome với máy chủ ở chế độ production. 19 kích thước × 4 hướng × 64 tâm ô đều nhận đúng thao tác. Đã thử sáu địa điểm, thẻ trước/sau, đóng thẻ, chọn mức đồ họa, đổ xúc xắc và quay về sảnh. Qua 62 kiểm thử Node, check_hub.py và 39 bố cục trong check_hud.py của các game đã có. Chưa đo trên điện thoại thật.
+- Phạm vi hiện tại là bản đồ chơi thử một người. Chưa làm giao dịch, tiền thuê, thắng thua hay phòng nhiều người. Xem games/typhu/README.md để dựng lại bản đồ và chạy kiểm thử.
+
+## 31 · Khóa xúc xắc và chơi chuyền lượt Tỷ Phú Phố Việt
+- Chọn màu trước khi sinh hai kết quả. Cả Đi thử và bàn 2–4 người đều tự đi sau khi tung. Chế độ chơi chung một máy có mua đất, xây nhà, tiền thuê, thanh lý, luân phiên người đi đầu và xếp hạng. HUD dùng sprite dựng sẵn.
+- games/typhu/rules.js dùng chung cách tính với tools/typhu/balance.cjs. Đã đối chiếu 27 kịch bản, mỗi kịch bản 100.000 ván với seed 5738921. Bàn RBYF đạt 21,22% / 19,42% / 20,99% / 38,38%. Kết quả chỉ áp dụng cho mô hình chiến thuật đã nêu trong games/typhu/README.md.
+- npm test đạt 68/68. tools/check_typhu.py kiểm tra 76 góc nhìn và chơi hết ván 2, 3, 4 người trên Chrome. Chưa có phòng online, thẻ, nhân vật riêng, Chiếu Hoa hay các hiệu ứng địa danh ngoài ô 01, 31, 43.
+
+## 32 · Nhân vật, thẻ và địa danh
+- Đã thêm lượt chọn tướng không trùng, 4 kỹ năng, 6 thẻ, giới hạn tấn công, bán kính mục tiêu và di chuyển theo từng ô trong games/typhu/game.js. Nam châm chọn đất hợp lệ gần nhất. Bảy ô sự kiện dùng thay đổi ±1 vàng.
+- Đã thêm kiểm thử lượt, khiên, đảo chiều, thẻ và dịch chuyển. Phần chọn trên màn hình và phòng online sẽ nối sau khi hoàn thành Chiếu Hoa và mô hình nhân vật.
+
+## 33 · Chiếu Hoa
+- Đã làm ô 14 duy nhất, nghỉ một vòng trọn vẹn, khóa lựa chọn kín, đối ứng +3, hoàn tiền chờ, hé một viên, rút/giữ và chia thưởng bằng số nguyên. Trạng thái gửi từng ghế chỉ chứa thông tin đã mở.
+- Node qua 15/15 bài của Tỷ Phú, gồm cả ván tự chạy hết giờ sau khi tuần tự hóa. Chưa kiểm tra qua mạng ở giai đoạn này.
+
+## 34 · Bộ tượng 3D
+- Dựng tay bốn tượng trong tools/typhu/heroes.cjs. Boy Phố đi xe độ có vành nan, đèn và dép tổ ong. Khô Gà có tai nghe mèo, mic và gói đồ ăn. Cướp 36 có mặt nạ, đồng xu và túi số 36. Shark Water mặc vest, cầm cặp.
+- Đã tính ánh sáng, xuất city.js và kiểm tra 4 chân dung bằng Chrome. Mỗi tượng gồm 10.852–23.308 tam giác, một mesh. tools/typhu/portraits.py kết xuất lại chân dung từ cùng mô hình.
+
+## 35 · Máy chủ phòng chung
+- Thêm typhu vào sảnh, HTTP, WebSocket, đồng hồ tự chuyển lượt và phục hồi thời hạn sau khi mở lại dữ liệu SQLite. Lựa chọn kín ghi riêng, không phát tín hiệu cho cả phòng trước khi chốt.
+- Đã kiểm thử qua shared/rooms.cjs với hai ghế, từ Bom Nổ vào Tỷ Phú và sang XẠO! giữ mã, kiểm tra gửi lặp, sai lượt và ẩn bài. Chưa mở qua hai trình duyệt ở giai đoạn này.
+
+## 36 · Tạo hình Khô Gà theo ba ảnh tham khảo
+- Thay mẫu cũ bằng tóc đen vuốt cao, đầu tạo từ mặt cắt riêng, ánh mắt lệch, nốt ruồi, áo ba lỗ đen và quần trắng. Hạ tai nghe xuống cổ, giữ đũa và gói khô gà. Đã xem ảnh kết xuất, sửa mí và chân mày rồi dựng lại mô hình và chân dung.
+
+## 37 · HUD, chơi tại chỗ và trực tuyến
+- Tạo atlas extras.webp với chân dung, thẻ, bát úp, xúc xắc và các nút. HUD ghép sprite trên canvas. Trên máy chung có màn chuyền máy khi đặt và rút kín. Phòng online tự đồng bộ khi người khác đi.
+- 78/78 kiểm thử Node đạt. tools/check_typhu.py qua 76 góc nhìn, ván chung máy 2, 3, 4 người. tools/typhu/online.py đã chạy hai phiên Chrome độc lập, vào từ Hub, chọn tướng, tải lại, xác nhận chỉ thấy thẻ của mình, đi và đổi sang XẠO! giữ mã. Đã xem ảnh Chiếu Hoa, tăng, hé bát và kết quả trên khổ điện thoại giả lập.
+
+## 38 · Xem cận cảnh 3D và thời gian Chiếu Hoa
+- Chạm ví của một ghế để xem mô hình, kéo xoay và đổi nhân vật bằng hai mũi tên. Màn này dùng lại bộ đệm hình học sẵn có và dừng vẽ bản đồ. Đã xem Khô Gà ở màn dọc 446 × 690 và ngang 720 × 375.
+- Tách hoạt cảnh đến ô khỏi 8 giây đặt cửa online. Kiểm thử xác nhận đi 12 ô vẫn còn đủ 8 giây. Bộ kiểm thử Tỷ Phú hiện qua 17 bài.
+
+## 39 · Kiểm thử toàn ván và phục hồi
+- npm test đạt 80/80. Thêm kiểm thử đóng và mở lại SQLite khi đã có phiếu kín, còn đúng thời gian, không lộ lựa chọn và chỉ cộng tiền một lần. tools/check_hub.py qua các luồng phòng cũ.
+- tools/check_typhu.py chạy cấu hình production, đạt 76 góc nhìn, các ván cùng máy 2–4 người, thao tác cả bốn kỹ năng, Hóa gà, Chiếu Hoa, xoay tượng và hai phiên online. Đo được 6 draw call cho bản đồ và 2 ở chế độ xem tượng.
+- Đã chạy hai ván bằng tools/typhu/online.py --full với bốn phiên Chrome riêng. Mỗi ván đủ 48 lượt, có một lần Chiếu Hoa, cả bốn ví cuối khớp nhau trên bốn máy khách, chuyển sang XẠO! giữ mã. Đã cập nhật hướng dẫn và khởi động lại máy chủ local cổng 4173 với SQLite.
+- Chưa thử trên điện thoại vật lý hoặc mạng Internet thực. Chưa đo lại tỷ lệ thắng khi bật đầy đủ thẻ, nhân vật và Chiếu Hoa.
+
+## 40 · Xúc xắc 3D
+- Thêm khay nỉ, vân sen, khảm vàng và ba loại xúc xắc bo cạnh. Góc xoay cuối phụ thuộc vào kết quả đã khóa. Hai nhịp nảy thấp dần, bóng tiếp xúc theo độ cao. Đã kiểm tra khung hình đang nảy và khi dừng trên Chrome.
+- Tách dữ liệu đã hiển thị của lượt trước khỏi dữ liệu mới cả trên máy chung. Giữ tiền, quyền sở hữu và bẫy trên bàn đến khi quân đến ô. Loại bỏ đổi mặt giả theo chỉ số thời gian âm. Mức giảm chuyển động vẫn bỏ qua hoạt cảnh.
+
+## 41 · Chiếu Hoa 3D
+- Thay bát và ba viên minh họa bằng đĩa sứ, bát úp hoa sen men lam, bóng tiếp xúc và xúc xắc 3D. Camera theo từng giai đoạn lắc, hé và mở. Vàng bay theo phần cược hiển thị công khai và tiền lãi. Chỉ dựng mặt xúc xắc đã công bố.
+- Đã kiểm tra hình ảnh ở 390 × 770, 358 × 570 và 640 × 320. Đã căn lại mép bát để che hai viên cho đến khi mở. Phần lắc trước khi nhận cược online dài thêm 780 ms, giữ nguyên thời gian chọn cửa, tăng và rút. Chưa chạy lại kiểm thử toàn ván ở giai đoạn này.
+
+## 42 · Hiệu ứng thẻ và đất
+- Thêm hình động cho 6 thẻ theo mục tiêu đã được xác nhận, bao gồm nổ phá mái, đổi chỗ hai người, nam châm kéo người và khiên chặn. Mua đất có tiền bay từ ví, cờ cắm xuống đúng ô. Xây nhà dựng tường rồi đặt mái.
+- Đã xem lại các nhịp va chạm ở 380 × 632, giảm khói che mục tiêu và đưa khói xuống dưới lớp nhà. npm test đạt 80/80. Chưa xác nhận mọi hoạt cảnh trong phòng 4 người ở giai đoạn này.
+
+## 43 · Lễ chiến thắng
+- Tượng người thắng xoay vào sân khấu, nhún trên bục, nhận vương miện giữa hai dải pháo giấy. Đồng hạng có nhiều tượng kèm số ghế. Dùng lại mô hình đã nạp.
+- Đã xem khung dọc 375 × 686 và ngang 640 × 320. tools/check_typhu.py chạy qua 76 góc bản đồ, các ván 2–4 người, chuyển phòng và chơi bằng tệp HTML. Cần kiểm tra thêm từng mặt xúc xắc và từng mức đồ họa khi bật hoạt cảnh.

@@ -1,6 +1,7 @@
 const { randomBytes } = require('node:crypto')
 const X = require('../games/xao/rules.js')
-const modes = ['ember','guess','xao']
+const P = require('../games/typhu/game.js')
+const modes = ['ember','guess','xao','typhu']
 const E = require('../games/ember/rules.js')
 const R = require('../games/guess/rules.js')
 const lobby = require('./lobby.cjs')
@@ -105,6 +106,7 @@ function processRequest(
   }
   let i = room.keys.indexOf(key)
   check(typeof key === 'string' && i >= 0, 'Phiên không hợp lệ.')
+  const city = room.mode === 'typhu'
   const xao = room.mode === 'xao'
   if (op === 'leave') {
     check(page === room.mode && match === room.match, 'Phòng đã đổi game hoặc ván.')
@@ -114,6 +116,7 @@ function processRequest(
     }
     if (room.game) {
       // Preserve the ring until the end, even if the user explicitly exits.
+      if (city) P.forfeit(room.game,i,now)
       if (xao) X.forfeit(room.game,i,now)
       room.seen[i] = 0
       room.roster++
@@ -122,6 +125,7 @@ function processRequest(
     }
     return lobby.leave(rooms, code, i)
   }
+  if (city && room.game) P.tick(room.game,now)
   const guess = room.mode === 'guess'
   if (guess && room.game) R.tick(room.game, room.d, room.seen, now)
   if (xao && room.game) X.tick(room.game,now,room.seen)
@@ -198,7 +202,8 @@ function processRequest(
     lobby.prepareStart(room, now)
     check(room.ready.every(Boolean), 'Chờ tất cả người chơi tải xong.')
     room.match++
-    if (xao) room.game = X.start(room.names.length,now)
+    if (city) room.game = {...P.start(room.names.length,now),online:true}
+    else if (xao) room.game = X.start(room.names.length,now)
     else if (guess) room.game = R.start(room.names, room.cast, room.d)
     else {
       room.game = E.start(room.names)
@@ -216,12 +221,16 @@ function processRequest(
         room.match === match &&
         Date.now() >= (room.unlockAt || 0) &&
         room.game.rev === rev &&
-        (xao ? X.act(room.game,i,action,now) : guess
+        (city ? P.act(room.game,i,action,now) : xao ? X.act(room.game,i,action,now) : guess
           ? R.act(room.game, i, action, room.d, now)
           : applyMove(room, i, action)),
       'Lượt đã thay đổi.',
     )
     room.lastAction[i] = actionId || null
+    // Sealed submissions share one revision. Persist them without broadcasting who has voted.
+    if (city && room.game.rev === rev && store) {
+      try { store.save.run(code, snapshot(room, now)) } catch (err) { storageFailure(err) }
+    }
   }
   return {
     key,
@@ -240,7 +249,7 @@ function processRequest(
     match: room.match,
     clockMs: Math.max(0, (room.deadline || 0) - Date.now()),
     remaining: Math.max(0, (room.unlockAt || 0) - Date.now()),
-    state: room.game && (xao ? X.view(room.game,i,now) : guess ? R.status(room.game, i, now) : E.view(room.game, i)),
+    state: room.game && (city ? P.view(room.game,i,now) : xao ? X.view(room.game,i,now) : guess ? R.status(room.game, i, now) : E.view(room.game, i)),
   }
 }
 
@@ -345,6 +354,7 @@ api.open = (file) => {
     r.d = decks.find(d => d.id === r.d)
     const gap = Math.max(0, now - (r.savedAt ?? r.time))
     for (const field of ['deadline', 'unlockAt']) if (r[field]) r[field] += gap
+    if (r.mode === 'typhu' && r.game?.until) r.game.until += gap
     if (r.mode === 'xao' && r.game) {
       for (const k of ['deadline','unlock','paused','resume']) if (r.game[k]) r.game[k]+=gap
       r.game.away = r.game.away.map(t=>t===null ? null : t+gap)
@@ -370,6 +380,7 @@ setInterval(() => {
     if (now - r.time > 60000) continue
     const rev = r.game.rev
     if (r.mode === 'ember') checkClock(r, now)
+    else if (r.mode === 'typhu') P.tick(r.game, now)
     else if (r.mode === 'xao') X.tick(r.game, now, r.seen)
     else R.tick(r.game, r.d, r.seen, now)
     if (r.game.rev !== rev) publish(code)

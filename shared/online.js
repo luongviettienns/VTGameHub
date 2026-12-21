@@ -128,7 +128,7 @@ const Live = (() => {
     }
     const lines = r.names.map((name,i) => {
       const row = document.createElement('div')
-      row.textContent = name + (i === 0 ? ' · Chủ phòng' : '') +
+      row.textContent = (r.mode === 'typhu' ? 'P' + (i + 1) + ' · ' : '') + name + (i === 0 ? ' · Chủ phòng' : '') +
         (i === r.i ? ' · Bạn' : '') + ' · ' + label(r,i)
       if (host && lobby && i !== 0) {
         const btn = document.createElement('button')
@@ -153,9 +153,10 @@ const Live = (() => {
       btn.onclick = () => { el.open = false; send(lobby ? 'lock' : 'lobby',{match:r.match, locked:!r.locked}) }
       panel.append(btn)
     }
-    if (r.i === 0) {
-      const target = r.mode === 'xao' ? 'guess' : 'xao'
-      const title = target === 'guess' ? 'Guess Who?' : 'XẠO!'
+    const games = {ember:'Bom Nổ', guess:'Guess Who?', xao:'XẠO!', typhu:'Tỷ Phú Phố Việt'}
+    const shortcut = r.mode === 'ember' ? 'guess' : 'ember'
+    if (r.i === 0) for (const [target,title] of Object.entries(games)) {
+      if (target === r.mode || (r.mode !== 'typhu' && target === shortcut)) continue
       const change = document.createElement('button')
       change.textContent = 'Đổi sang ' + title
       change.onclick = () => {

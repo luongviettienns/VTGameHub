@@ -117,4 +117,5 @@ unique(allImages,'Duplicate image');
 const fragment=read('gallery.html').replace('/*DECKS*/[]',()=>JSON.stringify(decks)).replace('/*PORTRAIT*/',()=>portraitSource);
 const header='<!doctype html>\n<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>VTGameHub · Sổ chân dung</title><style>body{margin:0;min-height:100dvh;display:grid;align-items:center;background:#0c1b19}#vtdesk{width:min(100%,1200px);margin:auto}</style></head><body>\n';
 out('index.html',header+fragment+'\n</body></html>\n');
+await import('./catalog.cjs');
 console.log('Unique portraits:',allImages.length);

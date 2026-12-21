@@ -9,11 +9,11 @@ npm start
 
 [Trạng thái máy chủ](http://127.0.0.1:4173/status) hiển thị độ trễ, RAM, phòng, kết nối và lỗi. Xem [cách đưa game lên Railway](docs/production.md#railway).
 
-Mở [VTGameHub](http://127.0.0.1:4173/). Ba game dùng chung hồ sơ cục bộ và phòng chơi. Máy chủ giữ phòng trong RAM và lưu bản phục hồi SQLite. Xem [checklist production](docs/production.md). Muốn chơi trong mạng nội bộ, xem [hướng dẫn LAN](games/ember/README.md). Mở tệp HTML trực tiếp cũng chơi được với máy.
+Mở [VTGameHub](http://127.0.0.1:4173/). Bốn game dùng chung hồ sơ cục bộ và phòng chơi. Máy chủ giữ phòng trong RAM và lưu bản phục hồi SQLite. Xem [checklist production](docs/production.md). Muốn chơi trong mạng nội bộ, xem [hướng dẫn LAN](games/ember/README.md). Mở tệp HTML trực tiếp cũng chơi được với máy.
 
-Tạo phòng ở Bom Nổ, Guess Who? hoặc XẠO!. Bạn bè có thể nhập mã ở game bất kỳ. Chủ phòng chọn game đích trong menu bàn hoặc menu mã phòng để đưa cả nhóm tới sảnh game mới. Trong ván Bom Nổ, nút đổi game nằm trong menu góc trái. Đổi giữa ván cần xác nhận kết thúc ván. Mã phòng, thứ tự ghế, nhân vật và biệt danh được giữ nguyên. Chủ phòng có thể chỉnh bộ đề hoặc tốc độ đọc trước khi bấm **Bắt đầu**. Dùng cùng tab để giữ phiên.
+Tạo phòng ở Bom Nổ, Guess Who?, XẠO! hoặc Tỷ Phú Phố Việt. Bạn bè có thể nhập mã ở game bất kỳ. Chủ phòng chọn game đích trong menu bàn hoặc menu mã phòng để đưa cả nhóm tới sảnh game mới. Trong ván Bom Nổ, nút đổi game nằm trong menu góc trái. Đổi giữa ván cần xác nhận kết thúc ván. Mã phòng, thứ tự ghế, nhân vật và biệt danh được giữ nguyên. Chủ phòng có thể chỉnh bộ đề hoặc tốc độ đọc trước khi bấm **Bắt đầu**. Dùng cùng tab để giữ phiên.
 
-Trong sảnh chờ của cả ba game, **Rời bàn** trả ghế ngay. Nếu chỉ mất kết nối, phòng giữ ghế 60 giây. Khi chủ phòng rời sảnh hoặc hết hạn giữ ghế, người tiếp theo nhận quyền chủ phòng. Chỉ bắt đầu khi có ít nhất hai người và tất cả ghế còn giữ đều kết nối.
+Trong sảnh chờ, rời phòng sẽ trả ghế ngay. Nếu chỉ mất kết nối, phòng giữ ghế 60 giây. Khi chủ phòng rời sảnh hoặc hết hạn giữ ghế, người tiếp theo nhận quyền chủ phòng. Chỉ bắt đầu khi có ít nhất hai người và tất cả ghế còn giữ đều kết nối.
 
 Ngay trên Hub, chọn game đầu tiên rồi bấm **Tạo phòng**. Bạn bè chỉ cần nhập mã và bấm **Tham gia**, không cần chọn đúng game. Nếu quay về Hub trong cùng tab, chọn **Về phòng** để nối lại phiên.
 
@@ -22,6 +22,10 @@ Ngay trên Hub, chọn game đầu tiên rồi bấm **Tạo phòng**. Bạn bè
 [Mở bàn](games/guess/index.html) · Chơi với máy hoặc tạo phòng Đua suy luận. Ba bộ đề có 72 chân dung gốc. Mỗi người tìm bí mật của người kế bên. Đoán đúng vẫn trả lời câu hỏi, đoán sai phải hỏi ở lượt sau. Cuối vòng, xếp hạng theo vòng hoàn thành rồi số lần sai.
 
 Bản chơi hiện tại dùng bảng 2D, câu hỏi mẫu, gập và mở thẻ riêng, một ván mỗi lần. Các phần bàn 3D, ảnh tự tải, Hardcore và đấu chuỗi thuộc đặc tả mở rộng. Sau khi sửa dữ liệu JSON, chạy `node tools/decks/catalog.cjs` để tạo lại danh mục trình duyệt.
+
+## Tỷ Phú Phố Việt · Phòng online và chơi trên cùng máy
+
+[Mở bàn 64 ô](games/typhu/index.html) hoặc xem [luật chơi](games/typhu/README.md). Chọn Đi thử để khám phá hoặc chọn 2–4 người để chơi chuyền lượt trên cùng máy. Khóa màu trước khi tung, mua đất, xây nhà và thu tiền thuê. Để chơi online, chọn Tỷ Phú Phố Việt trong **Game đầu tiên** hoặc đổi game qua menu mã phòng. Chạm ví vàng để xem và xoay tượng.
 
 ## Bom Nổ
 

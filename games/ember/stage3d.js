@@ -1686,6 +1686,9 @@ const Stage3D = (() => {
   function prepareBlast() {
     const ch = Object.values(chars).find(c => c.root.visible && c.ash)
     if (!ch || !burstRoot) return
+    // A side seat can be outside a portrait camera during warm-up.
+    const cullAsh = ch.ash.frustumCulled
+    ch.ash.frustumCulled = false
     cinema.attach(ch, false)
     cinema.surprise(ch, .55, quality === 'low', reducedMotion.matches)
     ch.ash.visible = burstRoot.visible = true
@@ -1695,6 +1698,7 @@ const Stage3D = (() => {
       renderer.render(scene, camera)
     } finally {
       renderer.setScissorTest(false)
+      ch.ash.frustumCulled = cullAsh
       cinema.reset()
       ch.ash.visible = burstRoot.visible = false
     }

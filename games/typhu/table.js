@@ -1,0 +1,307 @@
+'use strict'
+// Server snapshots and same-device play use the same view, including sealed votes.
+let gallery=-1,displayStage,heading=0
+let room=null,localGame=null,me=0,busy='',request=0,closeAt=0,lastSecond=-1
+let menu='',aim=null,cover=false,stake=1,problem=0
+const extras=new Image()
+extras.src='extras.webp'
+function watchRoom(){
+  if(location.protocol==='file:')return
+  try {room=JSON.parse(sessionStorage.getItem('vt.room'))}catch{}
+  if(room?.mode!=='typhu'){room=null;return}
+  Live.ready()
+  Live.watch('typhu',()=>room,()=>{
+    if(busy)return false
+    sendRoom('sync')
+    return true
+  })
+  sendRoom('sync')
+}
+async function sendRoom(op,args={}){
+  if(!room||busy&&!(busy==='sync'&&op!=='sync'))return
+  const id=++request
+  busy=op
+  try{
+    const data=await Live.rpc('/typhu-api',{code:room.code,key:room.key,match:room.match,op,...args})
+    if(id!==request)return
+    if(data.left||data.error&&op==='sync'){
+      Live.close();room=null;sessionStorage.removeItem('vt.room');location.replace('../../');return
+    }
+    if(data.error)throw Error(data.error)
+    if(VT.followRoom(data,'typhu'))return
+    const changed=room.match!==data.match
+    room=data;me=data.i
+    Live.tools(room,sendRoom)
+    if(changed){game=null;menu='';cover=false;aim=null}
+    receive(data.state)
+  }catch(err){
+    if(id!==request)return
+    guide.textContent=err.message
+    problem=performance.now()+1900;dirty=true
+    setTimeout(()=>sendRoom('sync'),900)
+  }finally{if(id===request)busy=''}
+}
+function localView(){
+  const g=localGame,h=g.hoa
+  me=g.current
+  if(h?.stage==='bet')me=h.bets.indexOf(null)
+  if(h?.stage==='peek')me=h.fold.indexOf(null)
+  if(h?.stage==='raise')me=h.actor
+  cover=h?.stage==='bet'||h?.stage==='peek'
+  stake=1
+  receive(structuredClone(PhoGame.view(g,me)))
+}
+function receive(snapshot){
+  const old=game,now=performance.now()
+  Show.enter(old,snapshot,now)
+  TownFx.change(old,snapshot,now)
+  game=snapshot
+  if(!game||old?.turn!==game.turn||old.phase!==game.phase)gallery=-1
+  if(!game){
+    picking=building=false;travel=rolling=null;player=0;seats=1;dirty=true;overview();return
+  }
+  if(!old)queueCinema()
+  closeAt=now+game.ms
+  const same=old&&old.rev===game.rev&&old.turn===game.turn
+  if(!same){
+    aim=null;menu='';building=false;stake=1
+    picking=game.phase==='choose'
+    rolling=travel=null
+    player=game.pos[game.current]
+    if(game.last&&old?.phase==='choose'&&old.turn===game.turn&&game.last.seq===game.turn){
+      player=game.last.start
+      rolling={...game.last,start:now,before:old}
+    }
+    if(!old||old.turn!==game.turn||rolling||old.phase==='pick')overview()
+    else setCamera()
+    guide.textContent=rolling?'Đang tung xúc xắc':'P'+(game.current+1)+' · '+stops[player].name+' · '+game.bank[game.current]+' vàng'
+  }
+  dirty=true
+}
+function submit(op,fields={}){
+  const action={op,...fields}
+  if(room)return sendRoom('act',{action,rev:game.rev})
+  if(PhoGame.act(localGame,me,action))localView()
+}
+function playAction(key){
+  if(key==='room'){
+    const panel=document.getElementById('room-tools')
+    if(panel)setTimeout(()=>{panel.open=!panel.open},0)
+    return
+  }
+  if(room&&!game){
+    if(key==='invite')VT.copyInvite(room.code,guide)
+    if(key==='startGame')sendRoom('start')
+    return
+  }
+  if(!game)return
+  if(/^inspect[0-3]$/.test(key)){
+    gallery=Number(key.slice(7));heading=-.097
+    return
+  }
+  if(key==='again'){
+    if(room)return sendRoom('lobby')
+    localGame=game=null;player=0;picking=true;seats=1;first=0;overview();return
+  }
+  if(cover){if(key==='show')cover=false;return}
+  if(game.phase==='hoa'){
+    if(key.startsWith('stake'))stake=Number(key.slice(5))
+    if(['tai','xiu','skip'].includes(key))submit('bet',{side:key==='skip'?-1:Number(key==='tai'),n:key==='skip'?0:stake})
+    if(['keep','fold','stop','add','resume'].includes(key))submit(key)
+    return
+  }
+  if(me!==game.current)return
+  const tile=key.startsWith('tile')?Number(key.slice(4)):-1
+  if(key==='cancel'||key==='close'){aim=null;menu='';building=false;return}
+  if(game.phase==='pick'){
+    if(/^hero[0-3]$/.test(key))submit('pick',{target:Number(key.slice(4))})
+    return
+  }
+  if(key==='skip'){submit('skip');return}
+  if(aim||['swap','fly'].includes(game.phase)){
+    const t=key.startsWith('rival')?Number(key.slice(5)):tile
+    if(PhoGame.targets(game,aim?.kind||game.phase).includes(t)&&
+       (tile>=0)===tileAim())submit(aim?.op||game.phase,{target:t,card:aim?.kind})
+    return
+  }
+  if(building){
+    if(PhoRules.canBuild(game,tile))submit('build',{target:tile})
+    return
+  }
+  if(['hand','skill'].includes(key)){menu=key;return}
+  if(key==='use'||key.startsWith('cardUse')){
+    const op=key==='use'?'skill':'card'
+    const kind=op==='skill'?PhoGame.powers[game.hero[me]]:game.hand[me][Number(key.slice(7))]
+    if(['donate','reverse'].includes(kind))submit(op)
+    else if(PhoGame.targets(game,kind).length){aim={kind,op};menu=''}
+    return
+  }
+  if(menu)return
+  if(key==='build')building=true
+  if(['buy','done'].includes(key))submit(key)
+  if(/^go[0-2]$/.test(key)&&game.phase==='choose'&&!game.plain[me])submit('roll',{mode:PhoRules.modes[Number(key.slice(2))]})
+  if(key==='plain'&&game.phase==='choose'&&game.plain[me])submit('roll',{mode:'P'})
+}
+function tileAim(){
+  return ['fly','banana','deal','bomb'].includes(aim?.kind||game?.phase)
+}
+function stripNumber(value,x,y,size){
+  const str=String(value)
+  for(let j=0;j<str.length;j++)put('digit'+str[j],x+(j-(str.length-1)/2)*size*.83,y,size)
+}
+function dimTable(){
+  regions=[]
+  ctx.save()
+  ctx.fillStyle='rgba(14,32,61,.72)'
+  ctx.fillRect(0,0,W,H);ctx.restore()
+}
+function roomHud(){
+  dimTable()
+  const s=Math.min((W-16)/442,(H-14)/396,1.26),cx=W/2,cy=H/2
+  put('logo',cx,cy-132*s,267*s)
+  if(!room.names){put('join',cx,cy,199*s);return}
+  put('yourRoom',cx-69*s,cy-63*s,118*s)
+  stripNumber(room.code,cx+62*s,cy-63*s,22*s)
+  const n=room.names.length
+  for(let i=0;i<n;i++){
+    const x=cx+(i-(n-1)/2)*105*s
+    put('seatPin'+i,x,cy-7*s,61*s)
+    put(!room.connected[i]?'offline':!room.ready[i]?'waiting':me===i?'me':'readySeat',x,cy+44*s,99*s)
+  }
+  button('invite','invite',cx-119*s,cy+113*s,125*s)
+  button('room','room',cx,cy+113*s,105*s)
+  button('home','home',cx+106*s,cy+110*s,54*s)
+  if(room.host===me&&Live.canStart(room))button('startGame','startGame',cx,cy+173*s,158*s)
+  else put('waiting',cx,cy+171*s,201*s)
+}
+function draftHud(){
+  dimTable()
+  const cols=W/H>1.27?4:2,rows=4/cols
+  const w=Math.min((W-safe[1]-safe[3]-12)/cols,(H-safe[0]-safe[2]-94)/(rows*1.5),298)
+  const y=H/2-w*.75*rows+8,s=Math.min(1.2,W/391,H/365)
+  put('selectHero',W/2-51*s,y-30*s,179*s)
+  put('your'+game.current,W/2+95*s,y-30*s,99*s)
+  for(let i=0;i<4;i++){
+    const x=W/2+(i%cols-(cols-1)/2)*w,cy=y+(Math.floor(i/cols)+.5)*w*1.5
+    const taken=game.hero.indexOf(i)
+    if(taken<0&&game.current===me)button('hero'+i,'hero'+i,x,cy,w*.969)
+    else{
+      ctx.globalAlpha=taken<0?1:.55;put('hero'+i,x,cy,w*.969);ctx.globalAlpha=1
+      if(taken>=0)put('seatPin'+taken,x,cy,w*.41)
+    }
+  }
+  put('hintHero',W/2,y+rows*w*1.5+19*s,Math.min(W-14,465*s))
+}
+function inventory(){
+  dimTable()
+  const i=game.current,skill=menu==='skill'
+  const data=skill?['hero'+game.hero[i]]:game.hand[i].map(k=>'card'+k)
+  const n=data.length,cx=W/2,cy=H/2
+  const w=Math.min((W-16)/Math.max(1,n),(H-118)/(skill?1.5:1.18),262)
+  const row=cy+w*(skill?.75:.59)
+  if(!n)put('emptyHand',cx,cy-41,157)
+  data.forEach((key,j)=>{
+    const x=cx+(j-(n-1)/2)*w,kind=skill?PhoGame.powers[game.hero[i]]:game.hand[i][j]
+    put(key,x,cy-27,w*.96)
+    let reason=''
+    if(kind==='shield')reason='shielded'
+    else if(game.spent||game.plain[i])reason='taken'
+    else if(skill&&!PhoGame.unlocked(game,i))reason=game.uses[i]===2?'taken':PhoGame.round(game)-game.usedAt[i]<=1?'cool':'unlock'
+    else if(!['reverse','donate'].includes(kind)&&!PhoGame.targets(game,kind).length)reason='noTarget'
+    if(reason)put(reason,x,row,Math.min(w-5,stickers[reason][2]/2))
+    else button(skill?'use':'cardUse'+j,'use',x,row,Math.min(127,w))
+  })
+  button('cancel','cancel',cx,n?row+50:cy+34,106)
+}
+function targetHud(mid,bottom,s,width){
+  const kind=aim?.kind||game.phase,list=PhoGame.targets(game,kind)
+  const y=bottom-32*s,tiles=tileAim()
+  const label=kind==='fly'?'fly':kind==='swap'&&!aim?'swap':tiles?'choosePlot':'chooseSeat'
+  put(label,mid,y-52*s,Math.min(width,stickers[label][2]*s/2))
+  const dx=Math.min(102*s,width/(tiles?1:list.length+1))
+  if(!tiles)list.forEach((k,j)=>{
+    const x=mid+(j-list.length/2)*dx
+    button('rival'+k,'face'+game.hero[k],x,y,58*s)
+    put('seatPin'+k,x+21*s,y-13*s,26*s)
+  })
+  const cancel=aim?'cancel':'skip'
+  button(cancel,cancel,mid+(tiles?0:list.length*dx/2),y,dx)
+}
+function overlay(now){
+  if(!game&&!room)return
+  if(gallery>=0){portraitHud(now);return}
+  if(!game)roomHud()
+  else if(!travel&&!rolling){
+    if(game.phase==='pick')draftHud()
+    else if(menu)inventory()
+  }
+  if(room&&game){
+    if(game.phase==='pick')put('seatPin'+me,safe[3]+23,safe[0]+27,38)
+    const y=safe[0]+25,x=safe[3]+28
+    if(!['pick','hoa'].includes(game.phase)&&!menu){
+      button('room','room',x+9,y,71)
+      put('seatPin'+me,x+64,y,36)
+    }
+    if(game.phase!=='end')stripNumber(Math.max(0,Math.ceil((closeAt-now)/1000)),
+      game.phase==='pick'||game.phase==='hoa'||menu?W-safe[1]-23:x+101,y,17)
+  }
+  if(problem>now)put('error',W/2,H/2,Math.min(282,W-10))
+}
+
+
+// The detail viewer reuses the same vertex buffers. It replaces the world pass while open.
+function renderPortrait(){
+  const id=game.hero[gallery]
+  if(!displayStage){
+    const backdrop=new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({
+      uniforms:{ratio:{value:1},tint:{value:new T.Color()},height:{value:1}},
+      vertexShader:`varying vec2 p;
+        void main(){p=position.xy;gl_Position=vec4(p,0.,1.);}`,
+      fragmentShader:`varying vec2 p;
+        uniform vec3 tint;
+        uniform float ratio,height;
+        void main(){
+          vec2 q=p*vec2(ratio,1.)*height;
+          float d=length(q);
+          float rays=smoothstep(-.09,.09,sin(18.*atan(q.y,q.x+.0001)+d*.45));
+          vec3 c=mix(vec3(1.,.91,.62),tint,smoothstep(.08,1.5,d));
+          c=mix(c,vec3(1.,.96,.7),.14*rays);
+          float floorDist=length((q+vec2(0.,.984))*vec2(1.,5.9));
+          c=mix(c,vec3(1.,.927,.69),.9*(1.-smoothstep(.91,.93,floorDist)));
+          c=mix(c,tint,.52*(1.-smoothstep(.81,.83,floorDist)));
+          c=mix(c,vec3(.3,.14,.29),.4*(1.-smoothstep(.31,.71,floorDist)));
+          gl_FragColor=vec4(c,1.);
+        }`,
+      depthWrite:false,depthTest:false
+    }))
+    backdrop.frustumCulled=false;backdrop.renderOrder=-10
+    const figure=models.hero0.clone(),stage=new T.Scene()
+    stage.add(backdrop,figure)
+    displayStage={stage,figure,uniforms:backdrop.material.uniforms,cam:new T.OrthographicCamera(-1,1,1,-1,.1,30)}
+  }
+  const {stage,figure,uniforms,cam}=displayStage
+  const aspect=W/H,h=H/Math.max(80,Math.min(H-170,W*1.05))*1.07
+  const center=1.015-18*h/H
+  cam.left=-h*aspect;cam.right=h*aspect;cam.top=h;cam.bottom=-h
+  cam.position.set(0,center+1.64,10);cam.lookAt(0,center,0);cam.updateProjectionMatrix()
+  uniforms.height.value=h;uniforms.ratio.value=aspect
+  uniforms.tint.value.setHex([0xff9f6e,0xf8a3ff,0xffce66,0x78daff][id])
+  figure.geometry=models['hero'+id].geometry
+  figure.position.set(0,0,0);figure.rotation.set(0,heading,0);figure.scale.setScalar(1);figure.visible=true
+  renderer.render(stage,cam)
+}
+function portraitHud(now){
+  const id=game.hero[gallery],cx=W/2,sz=Math.min(1.25,W/422,H/461)
+  const s=Math.min(W*.32,(H-122)*.43)
+  for(const [dx,dy,w] of [[-1.04,-.66,27],[.93,-.39,18],[-.96,.65,13],[1.09,.31,29]])
+    put('spark',cx+dx*s,H/2+dy*s,w*sz)
+  put('heroName'+id,cx,safe[0]+31*sz,267*sz)
+  put('seatPin'+gallery,32,safe[0]+31,46)
+  button('close','close',W-safe[1]-33,safe[0]+31,48)
+  put('caption'+id,cx,H-safe[2]-49*sz,Math.min(W-8,356*sz))
+  const d=Math.min(W*.42,344)
+  button('back','back',cx-d,H*.48,Math.max(39,54*sz))
+  button('next','next',cx+d,H*.48,Math.max(39,54*sz))
+  if(W>600)put('drag',W-99,H-39,147*sz)
+  if(room&&game.phase!=='end')stripNumber(Math.max(0,Math.ceil((closeAt-now)/1000)),32,75,17)
+}

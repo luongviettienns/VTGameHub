@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="vi">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Tỷ Phú Phố Việt · VTGameHub</title>
+<link rel="preload" href="stickers.webp" as="image">
+<link rel="stylesheet" href="../../shared/room.css">
+<style>
+  #room-tools{position:fixed;top:max(env(safe-area-inset-top),6px);left:50%;transform:translateX(-50%)}
+  #room-tools:not([open]){display:none}
+  #room-tools summary{background:#173c60;border-radius:12px;color:#fff}
+  #room-tools section{right:50%;transform:translateX(50%);box-sizing:border-box}
+  body{margin:0;overflow:hidden;background:#57d7e0}
+  canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none}
+  #hud{outline:none}
+  #guide{position:fixed;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  #safe{position:fixed;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+</style>
+<body>
+<canvas id="world" aria-hidden="true"></canvas>
+<canvas id="hud" tabindex="0" role="application" aria-label="Tỷ Phú Phố Việt. Dùng phím mũi tên để xem ô, dấu cộng trừ để thu phóng, R để xoay, Home để về toàn cảnh, Space mở bảng chọn. Nhấn 1, 2 hoặc 3 để khóa đỏ, xanh hoặc cả hai trước khi tung." aria-describedby="guide"></canvas>
+<div id="safe"></div>
+<output id="guide" aria-live="polite"></output>
+<span id="exit" hidden></span>
+<script src="../../profile.js"></script>
+<script src="../../shared/online.js"></script>
+<script src="../ember/three-bundle.min.js"></script>
+<script src="board.js"></script>
+<script src="rules.js"></script>
+<script src="city.js"></script>
+<script src="sprites.js"></script>
+<script src="hoa.js"></script>
+<script src="game.js"></script>
+<script src="table.js"></script>
+<script src="porcelain.js"></script>
+<script src="cinema.js"></script>
+<script src="effects.js"></script>
+<script src="map.js"></script>
+</body>
+</html>

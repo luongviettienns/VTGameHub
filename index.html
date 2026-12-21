@@ -24,6 +24,7 @@
         <form id="room" hidden>
           <select aria-label="Game đầu tiên">
             <option value="ember">Bom Nổ</option>
+            <option value="typhu">Tỷ Phú Phố Việt</option>
             <option value="xao">XẠO!</option>
             <option value="guess">Guess Who?</option>
           </select>
@@ -58,6 +59,14 @@
             <h2>XẠO!</h2><p>Úp một lá, đánh lừa cả bàn hoặc bắt ngay kẻ nói dối.</p>
             <b>Vào bàn <i>↗</i></b></div>
         </a>
+        <a class="game typhu" href="games/typhu/index.html">
+          <div class="cover"></div>
+          <div class="copy"><small>2–4 NGƯỜI &nbsp; / &nbsp; 64 Ô</small>
+            <h2>Tỷ Phú Phố Việt</h2>
+            <p>Chọn nhân vật, tung xúc xắc và phá đám khắp phố Việt.</p>
+            <b>Chơi thử <i>↗</i></b>
+          </div>
+        </a>
       </div>
       <section class="profile" id="profile">
         <div>
@@ -85,7 +94,7 @@
         form.inert = true
         const game = q('#room select').value
         try {
-          const response = await fetch(game === 'guess' ? '/guess-api' : game === 'xao' ? '/xao-api' : '/api', {
+          const response = await fetch(game === 'typhu' ? '/typhu-api' : game === 'guess' ? '/guess-api' : game === 'xao' ? '/xao-api' : '/api', {
             signal: AbortSignal.timeout(6000), method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({

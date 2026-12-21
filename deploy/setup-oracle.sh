@@ -5,7 +5,7 @@ set -euo pipefail
 
 DOMAIN="${1:-}"
 REPO_URL="${2:-https://github.com/luongviettienns/VTGameHub.git}"
-BRANCH="${3:-codex/railway-free}"
+BRANCH="${3:-main}"
 APP_DIR="/opt/vtgamehub/current"
 
 if [[ $EUID -ne 0 ]]; then

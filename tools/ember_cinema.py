@@ -34,7 +34,8 @@ with sync_playwright() as api:
     p.goto((root/'games/ember/index.html').as_uri())
     p.wait_for_function('Stage3D.ready()')
     p.evaluate("""({low,style,winner,seconds,fps})=>{
-      if (low) document.querySelector('#gfx').click()
+      if (low) for (let i=0;i<2 && document.body.dataset.gfx!=='low';i++)
+        document.querySelector('#gfx').click()
       solo(2)
       const loser=1-winner
       game.turn=winner

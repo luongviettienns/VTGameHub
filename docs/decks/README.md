@@ -54,6 +54,6 @@ python tools/decks/print_atlas.py
 python tools/decks/check_gallery.py
 ```
 
-Hai lệnh Node dùng thư viện có sẵn. Thêm `--svg <thư-mục-đích>` vào lệnh build để xuất từng chân dung. Các lệnh Python dùng Playwright và Chrome. Lệnh tạo bản in cũng đóng gói 72 tệp SVG trong `portraits.zip`. Trình kiểm tra mở sổ ngoại tuyến, đối chiếu cả 1.584 tổ hợp thẻ và câu hỏi với dữ liệu gốc, kiểm tra bộ lọc, vùng soi và bố cục. Các phép thử không đo FPS hoặc chất lượng WebGPU.
+Lệnh `build.mjs` cũng cập nhật `shared/decks/catalog.js` cho trình duyệt. Thêm `--svg <thư-mục-đích>` vào lệnh build để xuất từng chân dung. Các lệnh Python dùng Playwright và Chrome. Lệnh tạo bản in cũng đóng gói 72 tệp SVG trong `portraits.zip`. Trình kiểm tra mở sổ ngoại tuyến, đối chiếu cả 1.584 tổ hợp thẻ và câu hỏi với dữ liệu gốc, kiểm tra bộ lọc, vùng soi và bố cục. Các phép thử không đo FPS hoặc chất lượng WebGPU.
 
 Khi chỉnh nội dung, sửa [danh mục nguồn](../../tools/decks/author.mjs) rồi tạo lại JSON và sổ. Mỗi câu có `key` và `values`. Trả lời Có trong bản duyệt khi `values` chứa `card.art[key]`. Bí mật và trạng thái lật không thuộc danh mục này.

@@ -38,6 +38,8 @@ const hudFiles = [
   'games/guess/hud/kit.svg',
   'games/guess/hud/eliminated.svg',
 ]
+const cityFiles = ['index.html','board.js','rules.js','city.js','sprites.js','stickers.webp','map.js','cover.webp','game.js','hoa.js','table.js','extras.webp','cinema.js','porcelain.js','effects.js']
+  .map(f => 'games/typhu/' + f)
 const check = (ok, why) => {
   if (!ok) throw Error(why)
 }
@@ -58,7 +60,7 @@ const volume = process.env.RAILWAY_VOLUME_MOUNT_PATH
 const db = process.env.ROOM_DB || (volume ? path.join(volume, 'rooms.sqlite') :
   process.env.PORT === '0' ? ':memory:' : path.resolve(__dirname, '../../data/rooms.sqlite'))
 if (process.env.NODE_ENV === 'production' || railway) {
-  for (const file of [...hudFiles, ...files.map(f => 'games/ember/' + f), 'docs/art/study-board.webp']) {
+  for (const file of [...hudFiles, ...cityFiles, ...files.map(f => 'games/ember/' + f), 'docs/art/study-board.webp']) {
     const asset = statSync(path.resolve(__dirname, '../..', file))
     check(asset.isFile() && asset.size > 0, 'Missing asset: ' + file)
   }
@@ -109,7 +111,7 @@ const server = createServer(async (req, res) => {
       res.end(JSON.stringify({rooms:api.count(), connections:sockets.clients.size, errors:errors + api.storageErrors, rejected, connectionErrors, storageReady:api.storageReady, temporary:db === ':memory:' || (railway && !volume), draining, uptime:Math.round(process.uptime()), cpu:process.cpuUsage(), rss:process.memoryUsage().rss}))
       return
     }
-    if (req.method === 'POST' && ['/api', '/guess-api', '/xao-api'].includes(url)) {
+    if (req.method === 'POST' && ['/api', '/guess-api', '/xao-api', '/typhu-api'].includes(url)) {
       check(!req.headers.origin || allowedOrigin(req), 'Nguồn yêu cầu không hợp lệ.')
       check(req.headers['content-type'] === 'application/json', 'Yêu cầu JSON')
       let body = ''
@@ -121,7 +123,7 @@ const server = createServer(async (req, res) => {
       res.setHeader('Content-Type', 'application/json')
       const data = JSON.parse(body)
       limit(req, data.op)
-      res.end(JSON.stringify(api(data, url === '/api' ? 'ember' : url === '/xao-api' ? 'xao' : 'guess')))
+      res.end(JSON.stringify(api(data, url === '/api' ? 'ember' : url === '/typhu-api' ? 'typhu' : url === '/xao-api' ? 'xao' : 'guess')))
       return
     }
     const routes = {
@@ -129,6 +131,7 @@ const server = createServer(async (req, res) => {
       '/index.html': 'index.html',
       '/status': 'status.html',
       '/games/xao/': 'games/xao/index.html',
+      '/games/typhu/': 'games/typhu/index.html',
       '/games/ember/': 'games/ember/index.html',
       '/games/guess/': 'games/guess/index.html',
       '/favicon.ico': 'games/ember/0.svg',
@@ -142,6 +145,7 @@ const server = createServer(async (req, res) => {
       'shared/online.js',
       'shared/room.css',
       'hub.css',
+      ...cityFiles,
       ...hudFiles,
       'docs/art/study-board.webp',
       'tools/decks/portrait.js',
@@ -157,19 +161,23 @@ const server = createServer(async (req, res) => {
       res.end()
       return
     }
-    let asset = cache.get(file)
-    if (!asset) {
-      const raw = await readFile(path.join(__dirname, '../..', file))
-      const ext = file.split('.').pop()
-      const tag = 'W/"' + createHash('sha256').update(raw).digest('hex') + '"'
-      const canZip = ['js','svg','css','html'].includes(ext)
-      const zipped = canZip ? await gzip(raw, {level: 9}) : null
-      const br = canZip && raw.length > 100000
-        ? await brotli(raw, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: prod ? 11 : 6 } })
-        : null
-      asset = {raw, gzip:zipped, br, tag, type: mime[ext]}
-      if (prod) cache.set(file, asset)
+    let entry = cache.get(file)
+    if (!entry) {
+      entry = (async () => {
+        const raw = await readFile(path.join(__dirname, '../..', file))
+        const ext = file.split('.').pop()
+        const tag = 'W/"' + createHash('sha256').update(raw).digest('hex') + '"'
+        const canZip = ['js','svg','css','html'].includes(ext)
+        const zipped = canZip ? await gzip(raw, {level: 9}) : null
+        const br = canZip && raw.length > 100000
+          ? await brotli(raw, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 6 } })
+          : null
+        return {raw, gzip:zipped, br, tag, type: mime[ext]}
+      })()
+      cache.set(file, entry)
+      entry.then(() => { if (!prod) cache.delete(file) }, () => cache.delete(file))
     }
+    const asset = await entry
     res.setHeader('Content-Type', asset.type)
     res.setHeader('Cache-Control', 'public, no-cache')
     res.setHeader('ETag', asset.tag)
@@ -206,7 +214,7 @@ server.on('upgrade', (req, socket, head) => {
         const packet = JSON.parse(raw)
         id = packet.id
         const {page, body} = packet
-        check(['ember','guess','xao'].includes(page) && !['create','join'].includes(body.op), 'Yêu cầu không hợp lệ.')
+        check(['ember','guess','xao','typhu'].includes(page) && !['create','join'].includes(body.op), 'Yêu cầu không hợp lệ.')
         limit(req, body.op)
         const result = api(body, page)
         ws.session = {code:body.code}

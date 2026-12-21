@@ -163,8 +163,8 @@ def bake_sheets():
         for source in ['shared/decks/catalog.js', 'tools/decks/portrait.js',
                        'games/ember/rules.js', 'games/ember/art.js']:
             page.add_script_tag(path=source)
-        def atlas(folder, name, markup, columns, w, h):
-            uri = page.evaluate("""async ([items,cols,w,h]) => {
+        def atlas(folder, name, markup, columns, w, h, quality=.87):
+            uri = page.evaluate("""async ([items,cols,w,h,quality]) => {
                 const sheet = document.createElement('canvas')
                 sheet.width = cols*w
                 sheet.height = Math.ceil(items.length/cols)*h
@@ -175,8 +175,8 @@ def bake_sheets():
                     await img.decode()
                     ctx.drawImage(img, (i%cols)*w, Math.floor(i/cols)*h,w,h)
                 }
-                return sheet.toDataURL('image/webp',.87).split(',')[1]
-            }""", [markup, columns, w, h])
+                return sheet.toDataURL('image/webp',quality).split(',')[1]
+            }""", [markup, columns, w, h, quality])
             (folder / (name + '.webp')).write_bytes(base64.b64decode(uri))
         decks = page.evaluate("DECKS.map(d=>[d.id,d.cards.map(c=>drawPortrait(d.id,c))])")
         samples = [photos[i] for _, photos in decks for i in [0, 5, 8]]
@@ -186,7 +186,7 @@ def bake_sheets():
         cards = page.evaluate("""[...Object.keys(Ember.cards).map(k=>printArt(k)),
             ...Object.keys(Ember.events).map(k=>printArt(k,true))].map(svg=>
               svg.replace('<svg ', '<svg width="360" height="292" xmlns="http://www.w3.org/2000/svg" '))""")
-        atlas(EMBER, 'faces', cards, 8, 360, 292)
+        atlas(EMBER, 'faces', cards, 8, 360, 292, quality=.78)
         browser.close()
 
 

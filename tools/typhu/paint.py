@@ -1,0 +1,598 @@
+"""Bake the entire control surface, labels and tile art into a native Skia sprite sheet."""
+import base64, io, json, math, subprocess
+from pathlib import Path
+import skia as sk
+from PIL import Image
+
+root=Path('games/typhu')
+board=json.loads(subprocess.check_output(['node','-e',
+   "console.log(JSON.stringify(require('./games/typhu/board.js')))"], encoding='utf8'))
+sheet=sk.Surface(4096,4096)
+c=sheet.getCanvas()
+c.clear(0)
+sprites={}
+left=top=row=0
+def sprite(name,w=100,h=100):
+    global left,top,row
+    c.restoreToCount(1)
+    if left+w*2>sheet.width():
+        top+=row+4
+        row=left=0
+    assert top+2*h<=sheet.height()
+    sprites[name]=[left,top,2*w,2*h]
+    c.save()
+    c.translate(left,top)
+    c.scale(2,2)
+    c.clipRect(sk.Rect.MakeWH(w,h))
+    left+=2*w+4
+    row=max(row,2*h)
+
+ink=0x48284a
+dark=0x542739
+cream=0xfff6d6
+white=0xffffff
+gold=0xffbd19
+lime=0x9ddd33
+orange=0xff7636
+red=0xe93543
+blue=0x1581db
+sky=0x42d6fb
+teal=0x129f97
+jade=0x168651
+pink=0xff6490
+purple=0x8c48ba
+brown=0x984023
+cocoa=0x723126
+def paint(color,stroke=0):
+    p=sk.Paint(AntiAlias=True, Color=0xff000000|color if type(color)==int else 0xffffffff)
+    if type(color)!=int:p.setShader(color)
+    if stroke:
+        p.setStyle(sk.Paint.kStroke_Style)
+        p.setStrokeWidth(stroke)
+        p.setStrokeJoin(sk.Paint.kRound_Join)
+        p.setStrokeCap(sk.Paint.kRound_Cap)
+    return p
+def grad(y,h,*cols):
+    return sk.GradientShader.MakeLinear([(0,y),(0,y+h)],[0xff000000|a for a in cols])
+def box(x,y,w,h,r,col,b=0,edge=ink):
+    rect=sk.Rect.MakeXYWH(x,y,w,h)
+    if col is not None:c.drawRoundRect(rect,r,r,paint(col))
+    if b:c.drawRoundRect(rect,r,r,paint(edge,b))
+def oval(x,y,rx,ry,col,b=0,edge=ink):
+    rect=sk.Rect.MakeXYWH(x-rx,y-ry,2*rx,2*ry)
+    if col is not None:c.drawOval(rect,paint(col))
+    if b:c.drawOval(rect,paint(edge,b))
+def path(pts,col,b=0,edge=ink):
+    p=sk.Path()
+    p.moveTo(*pts[0])
+    for point in pts[1:]:
+        if len(point)==2:p.lineTo(*point)
+        elif len(point)==4:p.quadTo(*point)
+        else:p.cubicTo(*point)
+    if col is not None:
+        p.close()
+        c.drawPath(p,paint(col))
+    if b:c.drawPath(p,paint(edge,b))
+def line(pts,color=ink,b=4):
+    path(pts,None,b,color)
+typeface=sk.Typeface.MakeFromFile('C:/Windows/Fonts/seguibl.ttf')
+def text(s,x,y,size,color=ink,width=500,outline=0,edge=ink):
+    font=sk.Font(typeface,size)
+    font.setSubpixel(True)
+    rect=sk.Rect()
+    w=font.measureText(s,bounds=rect)
+    c.save()
+    c.translate(x,y)
+    c.scale(min(1,width/max(w,1)),1)
+    if outline:c.drawString(s,-w/2,-rect.centerY(),font,paint(edge,outline))
+    c.drawString(s,-w/2,-rect.centerY(),font,paint(color))
+    c.restore()
+def star(x,y,r,col,b=0,edge=ink,n=5):
+    path([(x+math.sin(i*math.pi/n)*r*(.5 if i%2 else 1), y-math.cos(i*math.pi/n)*r*(.5 if i%2 else 1)) for i in range(n*2)],col,b,edge)
+def shine(x,y,r):
+    star(x,y,r,white,0,ink,4)
+def button(x,y,w,h,r,hi,lo):
+    box(x,y+4,w,h,r,0x562c42,5,white)
+    box(x,y+4,w,h,r,ink,2.6)
+    box(x,y,w,h-1,r,grad(y,h,hi,lo),2.4)
+    box(x+3,y+2,w-6,h-7,r-2,None,1.6,cream)
+def leaf(x,y,r):
+    path([(x,y),(x-r*1.1,y-.1*r,x-r*.94,y-r),(x-r*.01,y-r*1.08,x,y)],grad(y-r,r,lime,jade),3)
+    line([(x,y),(x-.53*r,y-.61*r)],jade,2.5)
+def tree(x,y,s):
+    box(x-5*s,y-24*s,10*s,31*s,3,0xc5702c,3)
+    oval(x,y-38*s,26*s,27*s,grad(y-65*s,52*s,lime,jade),4)
+    oval(x-9*s,y-48*s,8*s,5*s,0xd7ff71)
+    line([(x,y-6*s),(x,y-35*s)],ink,3)
+    line([(x,y-15*s),(x+11*s,y-26*s)],ink,3)
+def drink(milkTea):
+    line([(57,47),(66,13),(82,11)],ink,10)
+    line([(57,47),(66,13),(82,11)],red if milkTea else pink,5)
+    path([(23,35),(30,86),(70,86),(78,35)],grad(36,53,cream,0xffbd53 if milkTea else lime,orange if milkTea else jade),4)
+    box(18,30,65,11,5,cream,4)
+    line([(34,48),(37,67)],white,4)
+    if milkTea:
+        oval(30,26,17,17,0xffda30,3)
+        for i in range(5):
+            t=i*math.pi*.4
+            line([(30,26),(30+12*math.sin(t),26+12*math.cos(t))],cream,2)
+    else:
+        leaf(49,34,28)
+        c.save();c.translate(99,0);c.scale(-1,1);leaf(50,34,21);c.restore()
+    for x in (45,60):oval(x,60,3,4,ink)
+    line([(49,68),(52,72,56,68)],ink,2.5)
+
+def draw(k):
+    if k=='arrow':
+        path([(9,36),(51,36),(51,19),(94,50),(51,81),(51,64),(9,64)],grad(25,46,0xff7953,red,0xbd2437),5)
+        line([(17,43),(60,43),(60,35)],cream,3)
+    if k=='bread':
+        c.save();c.rotate(-29,50,50)
+        box(7,38,86,34,17,0xf19838,4)
+        box(8,44,84,16,8,red,4)
+        for i in range(5):oval(20+15*i,47,10,8,lime,2)
+        box(7,24,86,26,13,grad(24,28,0xffe98c,0xf49421),4)
+        for x in [28,47,66]:line([(x,28),(x-5,36)],cream,5)
+        c.restore()
+    if k=='ice':
+        path([(28,50),(50,91),(72,50)],0xffba56,4)
+        line([(41,62),(50,69),(59,62)],brown,2)
+        for x,y,r,col in [(36,44,19,mint),(63,44,19,pink),(50,27,19,0xffc948)]:
+            oval(x,y,r,r,col,4);oval(x-6,y-6,5,3,cream)
+        oval(52,11,6,6,red,3)
+    if k=='tower':
+        box(13,78,74,7,3,0xb76636,3)
+        for j in range(3):
+            h=70-j*21
+            w=30-j*6
+            box(50-w,h-13,w*2,20,1,0xffce72,3)
+            for x in [38,50,62]:box(x-3,h-6,6,12,3,ink)
+            path([(45,h-24),(55,h-24),(50+w+8,h-15),(50+w,h-10),(50-w,h-10),(50-w-8,h-15)],teal,3)
+        star(50,10,7,gold,2)
+    if k=='gift':
+        box(20,38,60,48,6,grad(42,43,pink,red),4)
+        for x in (36,64):oval(x,26,13,12,gold,4)
+        box(13,32,74,20,5,red,4)
+        box(42,32,16,54,2,gold,3)
+        oval(50,27,9,8,0xffee59,3)
+        shine(22,20,7)
+    if k=='cup':
+        oval(74,51,16,15,None,11)
+        oval(74,51,16,15,None,5,cream)
+        path([(13,35),(20,81,44,78),(69,81,76,35)],grad(35,41,white,0x7ad4ef),4)
+        oval(45,35,31,9,cocoa,4)
+        oval(45,34,19,4,0xca8651)
+        oval(45,78,35,6,cream,3)
+        for x in (34,53):line([(x,20),(x-8,13,x+2,10,x,6)],brown,3)
+    if k=='drink':drink(True)
+    if k=='leaf':drink(False)
+    if k=='tree':tree(50,78,1.12)
+    if k=='bridge':
+        for j in [16,43,73]:box(j,46,10,30,2,brown,3)
+        line([(9,64),(49,25,91,64)],ink,14)
+        line([(9,64),(49,25,91,64)],red,7)
+        line([(12,45),(49,6,88,45)],ink,5)
+        line([(15,79),(31,71,47,79),(63,87,83,79)],blue,7)
+    if k=='monument':
+        box(22,34,56,42,0,brown,4)
+        for i in range(5):box(19+i*13,33,10,45,1,cream,3)
+        box(12,73,76,9,2,0xe59768,3)
+        box(16,18,68,23,3,0xffc19d,4)
+        box(13,14,74,8,2,cream,3)
+        star(50,31,8,red)
+    if k=='flag':
+        line([(24,85),(24,15)],ink,7)
+        path([(25,18),(53,2,79,21),(79,64),(53,45,25,60)],red,4)
+        star(52,34,15,0xffdf39)
+        oval(24,12,6,6,gold,3)
+    if k=='shop':
+        box(19,38,62,44,4,0xffb842,4)
+        box(29,47,22,23,2,sky,3)
+        box(59,52,14,29,2,teal,3)
+        for i in range(5):
+            x=10+i*16
+            path([(x,41),(22+i*11,16),(33+i*11,16),(x+16,41),(x+8,56,x,41)],red if i%2==0 else cream,3)
+    if k in ['train','bus']:
+        a=red if k=='train' else gold
+        for x in (31,69):
+            box(x-6,65,12,20,3,ink)
+            oval(x,26,7,7,cream,3)
+        box(17,19,66,56,11,grad(21,57,a,orange),4)
+        box(24,29,52,24,5,0x1d6293,3)
+        line([(50,30),(50,51)],ink,3)
+        line([(30,42),(36,35)],sky,4)
+        for x in [31,69]:oval(x,63,6,6,cream,2)
+        if k=='train':
+            line([(39,78),(29,91)],brown,6);line([(61,78),(71,91)],brown,6)
+            line([(29,87),(71,87)],brown,5)
+    if k=='streetPlate':
+        box(44,29,12,59,4,white,4)
+        for y in [54,72]: box(46,y,8,9,1,red)
+        box(31,84,38,7,3,ink)
+        box(6,11,88,42,6,0x0857b2,4)
+        box(12,17,76,30,3,None,2,white)
+        line([(40,25),(60,25)],white,4)
+        for x in [21,37,53,69]:line([(x,37),(x+9,37)],white,6)
+    if k=='city':
+        for x,y,w,col in [(27,12,29,blue),(56,35,25,pink),(12,45,29,gold)]:
+            box(x,y,w,83-y,3,col,4)
+            for yy in range(y+9,78,13):
+                for xx in (x+7,x+w-8): box(xx-3,yy-3,6,6,1,cream)
+    if k=='coin':
+        oval(50,52,35,35,0xe07b0a,4)
+        oval(50,46,35,35,grad(12,70,0xfffca3,gold),4)
+        oval(50,46,26,26,0xffbb0d,3,brown)
+        star(50,45,20,0xfff37b,2,brown)
+        shine(72,19,11)
+    if k=='star':
+        star(50,53,41,orange,5)
+        star(50,47,41,grad(14,61,0xffff97,gold),4)
+        for x in (42,59):oval(x,46,3,5,ink)
+        line([(46,55),(50,60,55,55)],ink,3)
+    if k=='mail':
+        box(12,26,76,52,6,cream,4)
+        line([(14,31),(49,59),(86,31)],ink,4)
+        star(50,54,14,red,2)
+    if k=='book':
+        box(12,23,76,58,4,blue,4)
+        for s in [-1,1]:
+            path([(50,27),(50+14*s,14,50+32*s,21),(50+32*s,72),(50+14*s,65,50,76)],cream,3)
+            for y in [36,47,58]:line([(50+s*7,y),(50+s*20,y-5,50+s*26,y-2)],brown,2)
+    if k=='plane':
+        path([(11,58),(39,38),(18,18),(28,14),(56,27),(80,9,89,13),(93,23,71,41),(81,73),(71,81),(53,54),(29,68),(26,84),(19,88),(14,72),(6,63)],grad(15,60,white,sky),4)
+        line([(67,24),(72,30)],blue,4)
+mint=0x7adf9b
+for key in dict.fromkeys(s['icon'] for s in board['stops']):
+    sprite(key)
+    draw(key)
+
+def pig():
+    for s in [-1,1]:
+        oval(49+s*30,40,12,17,pink,3)
+    oval(49,55,35,29,grad(25,58,0xffd2ae,0xff93a4),3)
+    for s in [-1,1]:
+        oval(49+s*17,53,3.8,5,ink)
+        oval(48+s*17,51,1,1,white)
+        oval(49+s*23,60,6,3,0xff547b)
+    oval(49,64,13,9,0xff7996,2.5)
+    for x in [44,54]:oval(x,64,1.8,3,cocoa)
+    path([(5,41),(40,5),(48,3,92,29),(56,41,5,41)],grad(9,32,0xfff287,0xffa418),3)
+    line([(14,37),(57,33,86,26)],cream,2.6)
+    star(48,10,8,red,2)
+sprite('logo',264,105)
+# Lettering and scarf, painted at double resolution.
+path([(60,57),(233,54),(258,57),(244,74),(247,92),(211,87),(75,92),(48,98),(56,82),(40,68)],0xe92c44,5,ink)
+box(76,55,154,39,13,grad(55,36,0xff6243,0xe32739),3)
+text('PHỐ VIỆT',154,75,25,white,132,4,0x9c1e33)
+c.save(); c.rotate(-4,150,46)
+for y,col,b,stroke in [(39,ink,13,cream),(39,ink,9,ink),(36,gold,8,ink),(35,0xffdf32,3,0xa94321)]:
+    text('TỶ PHÚ',165,y,47,col,161,b,stroke)
+text('TỶ PHÚ',165,34,47,grad(15,37,0xffffb3,0xffde26,0xffb514),161)
+c.restore()
+c.save();c.translate(0,10);c.scale(.9,.9);c.rotate(-10,45,52);pig();c.restore()
+shine(79,21,8)
+star(248,17,13,gold,2.8)
+star(26,91,10,gold,2.5)
+
+def die(x,y,n,w,angle=0,hue=None):
+    c.save();c.translate(x,y);c.rotate(angle,0,0);c.scale(w/50,w/50)
+    box(-25,-20,50,49,10,0xf49871,4)
+    box(-25,-26,50,49,10,grad(-22,40,white,0xffedad) if hue is None else hue,3.4)
+    dots={1:[(0,0)],2:[(-1,-1),(1,1)],3:[(-1,-1),(0,0),(1,1)],
+          4:[(-1,-1),(1,-1),(-1,1),(1,1)],5:[(-1,-1),(1,-1),(-1,1),(1,1),(0,0)],
+          6:[(s,j) for s in [-1,1] for j in [-1,0,1]]}
+    for i,j in dots[n]:oval(i*13,j*13-1,7 if n==1 else 4.55,7 if n==1 else 4.55,white if hue is not None else (red if n in (1,4) else ink))
+    c.restore()
+sprite('roll',188,90)
+button(12,17,167,61,26,0xffe329,0xff7020)
+die(54,33,1,41,18);die(32,55,5,44,-18)
+text('CHỌN XÚC XẮC',118,46,22,white,104,5,0x9d3819)
+shine(74,20,9)
+for n in range(1,7):
+    for key,hue in [('red',red),('blue',blue)]:
+        sprite(key+str(n),72,72);die(36,35,n,55,0,hue)
+for n in range(1,13):
+    sprite('go'+str(n),104,68)
+    button(5,4,94,54,18,0x8de934,0x13ad79)
+    text(f'{n} ô',52,30,27,white,81,4,0x186148)
+for key in ['home','back','plus','minus','spin','aim','low','medium','high','sound','mute','next','close']:
+    sprite(key,64,64)
+    button(5,4,54,51,22,*( (0xff9556,red) if key in ['home','close'] else (0x5beaf1,0x167add)))
+    if key=='home':
+        box(21,25,22,17,2,cream,2.5)
+        path([(15,27),(32,12),(49,27),(44,30),(32,21),(20,30)],red,2.5)
+        box(29,32,7,10,1,brown)
+    if key=='spin':
+        line([(45,30),(44,17,29,16),(9,18,17,36,29,38)],ink,9)
+        line([(45,30),(44,17,29,16),(9,18,17,36,29,38)],white,5)
+        path([(29,29),(42,39),(29,46)],gold,2)
+    if key=='aim':
+        oval(32,29,12,12,white,2)
+        for i,j in [(0,1),(1,0),(0,-1),(-1,0)]:line([(32+i*10,29+j*10),(32+i*17,29+j*17)],ink,3)
+        oval(32,29,5,5,red)
+    if key in ('plus','minus','close','back','next'):
+        for col,b in [(ink,10),(white,6)]:
+            if key=='close':
+                line([(23,20),(41,38)],col,b);line([(23,38),(41,20)],col,b)
+            elif key in ['back','next']:
+                s=1 if key=='next' else -1
+                line([(32-s*5,18),(32+s*6,29),(32-s*5,40)],col,b)
+            else:
+                line([(21,29),(43,29)],col,b)
+                if key=='plus':line([(32,18),(32,40)],col,b)
+    if key in ('low','medium','high'):
+        for i in range(3):
+            box(18+10*i,32-8*i,8,10+8*i,2,0xffec63 if i<=['low','medium','high'].index(key) else 0x3179ae,1.8)
+    if key in ('sound','mute'):
+        path([(16,24),(23,24),(33,17),(33,42),(23,35),(16,35)],gold,2.5)
+        if key=='sound':
+            line([(38,24),(44,29,38,35)],white,3)
+            line([(42,19),(53,29,42,40)],white,3)
+        else:
+            line([(38,25),(47,34)],red,4);line([(47,25),(38,34)],red,4)
+sprite('explore',249,65)
+button(6,4,237,51,19,0xfff9de,0xffdb80)
+c.save();c.translate(11,7);c.scale(.46,.46);draw('book');c.restore()
+text(f"Khám phá {len(board['stops'])} ô",144,29,21,ink,170)
+sprite('guide',280,44)
+box(4,3,272,38,15,0x135a75,2,cream)
+text('Chạm ô hoặc kéo để xem phố',140,22,16,white,255)
+sprite('choose',226,46)
+box(4,3,218,39,18,0x204379,2,cream)
+text('Chọn để tung ngay',113,22,17,white,200)
+for j,s in enumerate(['Thấp','Vừa','Cao']):
+    sprite('mode'+str(j),176,46)
+    box(4,3,168,39,16,ink,2,cream)
+    text('Đồ họa '+s,88,21,18,white,145)
+# Die-cut stickers and miniature enamel street signs.
+for i,s in enumerate(board['stops']):
+    sprite('no'+str(i),42,30)
+    box(1,2,40,26,10,s['color'],2,ink)
+    text(str(i+1).zfill(2),21,15,19,white,32,3,ink)
+for i,s in enumerate(board['stops']):
+    sprite('stop'+str(i),332,89)
+    button(5,5,322,74,21,0xfffee7,0xffe7a6)
+    box(14,14,58,56,17,s['color'],2.5)
+    c.save();c.translate(15,15);c.scale(.55,.55);draw(s['icon']);c.restore()
+    text(str(i+1).zfill(2)+'  ·  '+s['district'].upper(),185,19,12,0xa24b27,191)
+    text(s['name'],186,39,22,ink,204)
+    text(s['caption'],193,63,14,0x704035,223)
+for p in board['landmarks']:
+    i=p['stop']
+    sprite('pin'+str(i),184,46)
+    path([(81,33),(103,33),(92,45)],ink)
+    box(4,5,176,32,12,ink,2.7,white)
+    box(4,2,176,31,12,grad(3,30,white,cream),2.7)
+    oval(18,17,6,6,board['stops'][i]['color'],1.6)
+    text(p['name'],99,17,18,ink,139)
+sprite('focus',128,128)
+for j in range(4):
+    line([(12,38),(12,12),(38,12)],ink,11)
+    line([(12,38),(12,12),(38,12)],gold,7)
+    c.rotate(90,64,64)
+sprite('here',120,100)
+for x,flip in [(7,1),(113,-1)]:
+    path([(x,35),(x+flip*18,51),(x,67)],0xff425d,10,white)
+    path([(x,35),(x+flip*18,51),(x,67)],0xff425d,4,ink)
+# Local table assets. Render all visible letters, numbers and markers offline.
+def tab(key,label,w=126,h=58,hi=0x55dfff,lo=0x146fca):
+    sprite(key,w,h)
+    button(5,4,w-10,h-12,15,hi,lo)
+    text(label,w/2,h/2-3,21,white,w-20,4,ink)
+def tag(key,label,w):
+    sprite(key,w,40)
+    box(2,2,w-4,36,14,0x173c60,2,cream)
+    text(label,w/2,19,18,white,w-14)
+for i,(label,hi,lo) in enumerate([('Gây sự',0xff9074,0xd12244),('Làm ăn',0x6bdcff,0x1266c4),('Vít ga',0xffed66,0xef8c10)]):
+    sprite('pick'+str(i),146,85)
+    button(5,4,136,73,19,hi,lo)
+    text(label,73,25,23,white,121,4,ink)
+    text('2–12 ô' if i==2 else '1–6 ô',73,55,20,cream,118,3,ink)
+for i,name in enumerate(['Đi thử','2 người','3 người','4 người'],1):
+    tab('seat'+str(i),name,108,54,0xfff283,0xff9a2b)
+    tab('idle'+str(i),name,108,54,0x4f98b4,0x21446d)
+for i,color in enumerate([0xdd394c,0x1778df,0x1c9762,0x8944c6]):
+    for active in [0,1]:
+        sprite(('turn' if active else 'funds')+str(i),112,47)
+        box(4,5,104,37,14,color,5 if active else 2,gold if active else white)
+        text('P'+str(i+1),25,23,20,white,33,3,ink)
+        oval(54,23,9,10,gold,2,ink)
+        star(54,23,6,cream)
+    sprite('seatPin'+str(i),50,50)
+    oval(25,25,20,20,color,7,white);oval(25,25,20,20,None,3)
+    text(str(i+1),25,24,28,white,24,3,ink)
+    for built in [0,1]:
+        sprite(('house' if built else 'plot')+str(i),56,56)
+        if built:
+            box(10,21,36,29,5,color,4)
+            path([(4,24),(28,4),(52,24)],color,4)
+            box(23,33,10,15,2,cream)
+        else:
+            line([(14,7),(14,50)],ink,6)
+            path([(15,7),(49,7),(40,19),(49,32),(15,32)],color,4)
+    tag('your'+str(i),'Lượt P'+str(i+1),103)
+    tag('win'+str(i),'P'+str(i+1)+' thắng!',138)
+for i in range(10):
+    sprite('digit'+str(i),18,30);text(str(i),9,15,23,white,15,3,ink)
+for i in range(1,15):tag('round'+str(i),'Vòng '+str(i),110)
+for key,name in [('buy1','Mua · 1'),('buy2','Mua · 2'),('build','Xây · 2'),('cancel','Hủy'),('again','Chơi lại')]:
+    tab(key,name)
+tab('done','Xong',126,58,0x7ee552,0x18a064)
+for key,name,w in [('site','Chạm đất sáng để xây',270),('draw','Đồng hạng',155),
+                   ('total','Điểm',83),('wallet','Vàng',83),('empty','Đất trống',131),
+                   ('fee0','Miễn thuê',135),('fee1','Thuê −1',120),('fee2','Thuê −2',120),
+                   ('fee3','Thuê −3',120),('gain1','Thưởng +1',146),('take1','Cướp +1',125),
+                   ('take2','Cướp +2',125),('start2','Qua đích +2',148),('start3','Qua đích +3',148),
+                   ('loss','Phố đêm −2',145),('luck','Xin lộc +3',145)]:
+    tag(key,name,w)
+def encode():
+    arr=sheet.makeImageSnapshot().toarray(colorType=sk.ColorType.kRGBA_8888_ColorType,alphaType=sk.AlphaType.kUnpremul_AlphaType)
+    dest=io.BytesIO()
+    Image.fromarray(arr[:top+row]).save(dest,format='WEBP',lossless=True,method=4)
+    return dest.getvalue()
+
+(root/'stickers.webp').write_bytes(encode())
+print(len(sprites),'sprites',sheet.width(),top+row)
+# Character cards and turn controls. All art, explanations and counters are prepainted.
+base_keys=set(sprites)
+sheet=sk.Surface(3072,4096)
+c=sheet.getCanvas()
+c.clear(0)
+left=top=row=0
+heroes=[
+ ('Boy Phố','Bốc đầu','Đi lùi và miễn thuê','Không thưởng qua đích',0xff7040,0xc32546),
+ ('Streamer Khô Gà','Livestream xin donate','Nhận 2 vàng từ người giàu','Ngân hàng bù nếu thiếu',0xf974d4,0x753ac4),
+ ('Tên Cướp 36','Việc nhẹ lương cao','Cướp tối đa 2 vàng','Trong phạm vi 10 ô',0xffc22e,0xe35b24),
+ ('Shark Water','Chốt deal','Lấy đất trống trong 6 ô tới','Xây từ lượt sau',0x49daff,0x1764c0)]
+for i,(name,power,hint,tip,hi,lo) in enumerate(heroes):
+    art=sk.Image.open('build/typhu/hero%d.png'%i)
+    sprite('hero'+str(i),220,326)
+    button(5,5,210,312,23,hi,lo)
+    box(13,13,194,217,16,grad(13,217,0xfff9d7,0xffdb89))
+    for x,y,r in [(31,43,10),(186,23,6),(174,82,7),(51,149,5),(23,113,6),(190,161,11)]:
+        star(x,y,r,white,n=4)
+    oval(110,196,69,10,0xe1a65c)
+    c.drawImageRect(art,sk.Rect.MakeXYWH(11,12,198,198),sk.SamplingOptions(sk.FilterMode.kLinear))
+    text(name,110,222,24,white,190,5,ink)
+    text(power,110,248,18,0xfff588,191,3,ink)
+    text(hint,110,274,15,white,194,2,ink)
+    text(tip,110,294,15,white,188,2,ink)
+    sprite('face'+str(i),96,96)
+    oval(48,48,43,43,grad(5,90,hi,lo),5,white)
+    c.clipRRect(sk.RRect.MakeRectXY(sk.Rect.MakeXYWH(6,6,84,84),42,42),True)
+    c.drawImageRect(art,sk.Rect.MakeXYWH(-18,5,132,132),sk.SamplingOptions(sk.FilterMode.kLinear))
+    tag('power'+str(i),power,198)
+    tab('skill'+str(i),power,181,58,hi,lo)
+def prop(name):
+    if name=='bomb':
+        line([(67,36),(76,4),(87,18)],ink,7)
+        star(87,15,16,orange,3);star(87,15,9,gold)
+        oval(48,59,36,36,grad(25,65,0x5e668a,ink),4)
+        oval(34,45,8,6,white);star(61,65,14,red,2)
+    elif name=='chicken':
+        for x in [39,51,63]:oval(x,21,10,14,red,3)
+        oval(50,56,39,35,white,4)
+        for x in [34,66]:oval(x,47,4,7,ink)
+        path([(36,66),(50,54),(65,66),(50,79)],gold,3)
+    elif name=='banana':
+        path([(41,12),(58,14),(53,47),(69,70,92,68),(82,85,51,70),(34,94,9,78),(30,71,35,57),(22,64,7,51),(36,51,41,12)],gold,4)
+        line([(48,27),(48,64),(37,73)],cream,5)
+    elif name=='swap':
+        for j,color in enumerate([red,blue]):
+            path([(9,34),(9,53),(58,53),(58,68),(92,39),(58,14),(58,30)],color,4)
+            c.translate(100,110);c.rotate(180,0,0)
+    elif name=='magnet':
+        for color,b in [(ink,28),(red,20)]:line([(20,13),(20,65),(22,103,76,93,79,65),(79,13)],color,b)
+        for x in [20,79]:box(x-12,8,24,23,4,sky,3)
+        star(50,37,13,gold,2)
+    else:
+        path([(50,5),(92,22),(83,72,50,96),(17,72,8,22)],blue,5)
+        star(50,46,25,gold,3)
+for name,label,line1,line2 in [
+    ('bomb','Bom','Phá nhà đối thủ','Chủ đất vẫn giữ đất'),
+    ('chicken','Hóa gà','Buộc đối thủ đi 1 viên thường','Khóa thẻ và kỹ năng lượt tới'),
+    ('banana','Vỏ chuối','Dừng người đi qua đầu tiên','Đặt cách mọi người ít nhất 2 ô'),
+    ('swap','Đổi chỗ','Đổi vị trí với một người','Không kích hoạt ô đến'),
+    ('magnet','Nam châm','Kéo về đất bạn gần nhất ≤ 6 ô','Thu tối đa 1 vàng'),
+    ('shield','Khiên','Tự chặn một lần bị phá','Không tốn lượt dùng thẻ')]:
+    sprite('card'+name,192,222)
+    button(5,5,182,209,18,0xffe169,0xfd9243)
+    box(13,13,166,133,12,grad(13,133,0xfffcef,0xffeda2))
+    c.save();c.translate(46,23)
+    prop(name)
+    c.restore()
+    text(label,96,137,22,white,159,4,ink)
+    text(line1,96,166,16,ink,167)
+    text(line2,96,189,16,ink,167)
+    tag('tag'+name,label,126)
+    sprite('prop'+name,114,114)
+    c.save();c.translate(7,7);prop(name);c.restore()
+for i,color in enumerate([0xdd394c,0x1778df,0x1c9762,0x8944c6]):
+    sprite('wall'+str(i),110,108)
+    box(14,38,82,60,5,grad(39,56,white,0xffdc91),4)
+    box(41,56,28,42,3,color,4)
+    oval(61,79,2.5,3,cream)
+    for x in [21,76]:
+        box(x,58,14,20,3,sky,3)
+    box(7,92,96,11,4,color,4)
+    sprite('roof'+str(i),110,108)
+    box(77,14,11,21,3,orange,4)
+    path([(4,46),(55,5),(106,46),(101,52),(55,22),(9,52)],color,5)
+    path([(22,45),(55,24),(88,45)],cream)
+    oval(55,37,7,7,gold,3)
+    line([(14,43),(55,12),(96,43)],cream,3)
+sprite('impact',108,108)
+star(54,54,50,orange,4,ink,10)
+star(54,54,38,gold,2,cream,10)
+star(54,54,24,white,0,ink,10)
+for i in range(1,7):
+    sprite('die'+str(i),70,70);die(35,34,i,51)
+for i in range(1,4):
+    tab('stake'+str(i),str(i)+' vàng',98,52,0xffea69,orange)
+for key,label,w in [
+ ('startGame','Bắt đầu',148),('draft','Chọn nhân vật',200),('hand','Thẻ phá đám',154),
+ ('pass','Chuyền máy',158),('show','Mở lượt',137),('skip','Bỏ qua',108),('plain','Hóa gà · 1 viên',198),
+ ('use','Sử dụng',124),('stop','Dừng',105),('add','+3 vàng',131),('keep','Giữ',105),('fold','Rút',105),
+ ('resume','Tiếp tục',143),('invite','Mời bạn',123),('lobby','Về phòng',143),('room','Phòng',98),
+ ('xiu','Xỉu · 3–10',148),('tai','Tài · 11–18',148),('locked','Kỹ năng',120),
+ ('status','Xem thẻ',122),('retry','Thử lại',121),('useSkill','Kỹ năng',120)]:
+    hi,lo=(0xff9570,0xe83847) if key in ['tai','fold','stop'] else (0x83ee6a,0x169960) if key in ['startGame','show','add','resume','use','useSkill'] else (0x46dfff,0x1f68c4)
+    tab(key,label,w,56,hi,lo)
+for key,label,w in [
+ ('selectHero','Chọn nhân vật',203),('hintHero','Mở kỹ năng ở vòng 2 và 7 · Nghỉ 1 lượt sau khi dùng',465),
+ ('occupied','Đã chọn',119),('secret','Chọn cửa bí mật',211),('waiting','Chờ người chơi khác',227),('plus3','Tăng luân phiên · mỗi lần 3 vàng',331),
+ ('peek','Hé một viên · Giữ hoặc rút',286),('result0','Xỉu thắng!',139),('result1','Tài thắng!',139),('door0','Xỉu',74),('door1','Tài',74),
+ ('fee','Phí rút',98),('absent','Ngồi hóng',119),('private','Mở khi đã cầm máy',220),('noTarget','Không có mục tiêu hợp lệ',259),
+ ('chooseSeat','Chọn đối thủ',160),('choosePlot','Chạm ô sáng trên bản đồ',259),('immune','Được bảo vệ',165),('blocked','Khiên đã chặn',176),
+ ('offline','Mất kết nối',144),('yourRoom','Mã phòng',128),('newCard','Bốc thẻ',100),('plusGold','+1 vàng',118),('minusGold','−1 vàng',118),
+ ('reverse','Đi lùi · miễn thuê',199),('fly','Sân bay · chọn điểm đến',263),('swap','Cà phê · đổi chỗ',200),
+ ('readySeat','Sẵn sàng',117),('pending','Chờ +3',107),('taken','Đã dùng',117),('unlock','Mở ở vòng 2 và 7',194),('join','Đang vào phòng',185),
+ ('error','Lượt đã đổi · đang đồng bộ',294),('passed','Đã rút',95),('cool','Đang hồi',126),('shielded','Có khiên',129),
+ ('emptyHand','Chưa có thẻ',164),('won','Lãi',66),('lost','Mất',70),('chose','Đã chốt',111),('me','Bạn',79),('suspended','Đã rời',96)]:
+    tag(key,label,w)
+for ch in 'ABCDEF+-':
+    sprite('digit'+ch,20,30);text(ch,10,15,22,white,17,3,ink)
+for i,(name,power,hint,tip,hi,lo) in enumerate(heroes):
+    sprite('caption'+str(i),346,84)
+    button(5,4,336,72,17,hi,lo)
+    text(power,173,23,19,white,303,4,ink)
+    text(hint+' · '+tip,173,53,16,cream,312,3,ink)
+    sprite('heroName'+str(i),273,60)
+    text(name,136,28,34,white,253,7,ink)
+tag('drag','Kéo để xoay',153)
+tag('copied','Đã sao chép liên kết',214)
+tag('shake','Đang lắc bát',159)
+sprite('spark',64,64)
+shine(32,32,29)
+sprite('flower',100,100)
+oval(50,50,42,42,0xd71e44,5,ink)
+for j in range(5):
+    a=j*math.pi*.4;oval(50+22*math.sin(a),50-22*math.cos(a),13,14,cream,2,ink)
+oval(50,50,13,13,gold,2,ink)
+for key in set(sprites)-base_keys:sprites[key].append(1)
+(root/'extras.webp').write_bytes(encode())
+print('extras',sheet.width(),top+row)
+# Separate atlas for WebGL, so the full HUD never needs to be uploaded to the GPU.
+sheet=sk.Surface(1024,768)
+c=sheet.getCanvas()
+c.clear(0)
+left=top=row=0
+sprite('flagSign',330,48)
+text('CHỦ TỊCH HỒ CHÍ MINH',165,22,28,0x942d2a,308)
+# Blue enamel Hanoi street name plate with a double white keyline.
+sprite('street',480,164)
+box(1,1,478,162,11,0x073b93)
+box(7,7,466,150,8,0x0645a2,4,white)
+text('ĐƯỜNG',240,45,34,white,213)
+text('TRẦN DUY HƯNG',240,110,56,white,435)
+for x in [20,460]:
+    for y in [20,144]:oval(x,y,2.6,2.6,0xc3dbf3)
+for key,s,bg in [('cafe','CÀ PHÊ ĐƯỜNG TÀU',0x963831),('drinkSign','RAU MÁ XỨ THANH',0x168835),('lake','THÁP RÙA',0x127ba7),('breadSign','BÁNH MÌ',0xc83924)]:
+    sprite(key,220 if key not in ('lake','breadSign') else 142,48)
+    width=sprites[key][2]/2
+    box(2,2,width-4,44,6,bg,3,cream)
+    text(s,width/2,23,25,white,width-15)
+encoded=base64.b64encode(encode()).decode('ascii')
+(root/'sprites.js').write_text('const stickers='+json.dumps(sprites,separators=(',',':'))+
+    '\nconst enamel="data:image/webp;base64,'+encoded+'"\n')
+print('signs',sheet.width(),top+row)

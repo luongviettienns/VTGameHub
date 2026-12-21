@@ -47,14 +47,15 @@ window.VT = (() => {
       const screen = document.createElement('div')
       screen.id = 'transfer'
       screen.role = 'status'
-      screen.textContent = 'Đang vào ' + (mode === 'xao' ? 'XẠO!' : mode === 'guess' ? 'Guess Who?' : 'Bom Nổ') + ' · Phòng ' + code
+      screen.textContent = 'Đang vào ' + (mode === 'typhu' ? 'Tỷ Phú Phố Việt' : mode === 'xao' ? 'XẠO!' : mode === 'guess' ? 'Guess Who?' : 'Bom Nổ') + ' · Phòng ' + code
       document.body.append(screen)
       const path = '/games/' + mode + '/'
       if (page === 'hub') location.assign(path)
       else location.replace(path)
       return true
     }
-    document.getElementById('switch-game').hidden = data.i !== 0
+    const switcher = document.getElementById('switch-game')
+    if (switcher) switcher.hidden = data.i !== 0
     return false
   }
   function switchGame(room, send) {

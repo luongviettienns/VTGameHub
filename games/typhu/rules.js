@@ -1,0 +1,130 @@
+// Shared dice and property game. Positions are zero based, printed square numbers start at 1.
+const PhoRules = (() => {
+  const {stops}=typeof module==='undefined' ? PhoViet : require('./board.js')
+  const special=new Set([1,7,8,10,14,16,17,20,22,25,27,31,33,37,40,43,45,47,49,54,55,58,63,64])
+  const plots=stops.map((_,i)=>!special.has(i+1))
+  const modes=['R','B','Y']
+  const rounds=count=>count===2?14:12
+  function create(count,first=0){
+    if(![2,3,4].includes(count)||!Number.isInteger(first)||first<0||first>=count)throw Error('Invalid seats')
+    return {count,first,turn:0,current:first,phase:'choose',last:null,built:false,
+      pos:Array(count).fill(0),bank:Array(count).fill(10),
+      owner:Array(stops.length).fill(-1),house:Array(stops.length).fill(false)}
+  }
+
+  // Find the first eligible target ahead and the shortest distance in either direction.
+  function around(pos,bank,i){
+    let victim=-1,nearest=7,distance=stops.length
+    for(let k=0;k<pos.length;k++)if(k!==i){
+      const gap=(pos[k]-pos[i]+stops.length)%stops.length
+      distance=Math.min(distance,gap,stops.length-gap)
+      if(bank[k]>0&&gap>0&&gap<nearest){nearest=gap;victim=k}
+    }
+    return {victim,nearest,distance}
+  }
+
+  function resolve(count,mode,a,b,start,near,bank){
+    const duel=count===2
+    const steps=mode==='R'?a:mode==='B'?b:a+b
+    const end=(start+steps)%stops.length
+    const victim=mode==='R' && near.nearest<=steps ? near.victim : -1
+    const stolen=victim<0?0:Math.min(bank[victim],!duel&&near.nearest===steps?2:1)
+    let bonus=0
+    if(mode==='R' && victim<0 && (duel?near.distance>=8&&a>=4:a===6))bonus=1
+    if(mode==='Y' && (duel?a===b||steps>=11:steps===12))bonus=1
+    const lap=end<start?(count===4?2:3):0
+    const price=mode==='B'?1:2
+    const landRent=mode==='B'?0:1
+    const houseRent=mode==='B'?(duel?2:1):3
+    return {mode,a,b,steps,end,victim,stolen,bonus,lap,price,landRent,houseRent}
+  }
+
+  function preview(start,mode,random=Math.random){
+    const a=1+Math.floor(random()*6),b=1+Math.floor(random()*6)
+    const steps=mode==='R'?a:mode==='B'?b:a+b
+    return {mode,a,b,steps,end:(start+steps)%stops.length}
+  }
+  function roll(g,mode,random=Math.random){
+    if(g.phase!=='choose'||!modes.includes(mode))return null
+    g.phase='moving'
+    const i=g.current
+    const a=1+Math.floor(random()*6),b=1+Math.floor(random()*6)
+    g.last=resolve(g.count,mode,a,b,g.pos[i],around(g.pos,g.bank,i),g.bank)
+    return g.last
+  }
+  function pay(g,i,fee){
+    // Sell buildings before lots, in board order. No debt or negative balances.
+    for(const kind of ['house','owner']){
+      for(let k=0;k<stops.length&&g.bank[i]<fee;k++){
+        if(g.owner[k]!==i || (kind==='house'&&!g.house[k]))continue
+        g[kind][k]=kind==='house'?false:-1
+        g.bank[i]+=2
+      }
+    }
+    const paid=Math.min(g.bank[i],fee)
+    g.bank[i]-=paid
+    return paid
+  }
+  function arrive(g){
+    if(g.phase!=='moving')return false
+    const i=g.current,move=g.last,x=move.end
+    g.pos[i]=x
+    if(move.stolen)g.bank[move.victim]-=move.stolen
+    g.bank[i]+=move.stolen+move.bonus+move.lap
+    if(x===30)g.bank[i]=Math.max(0,g.bank[i]-2)
+    if(x===42)g.bank[i]+=3
+    const other=g.owner[x]
+    if(other>=0&&other!==i){
+      move.rent=pay(g,i,g.house[x]?move.houseRent:move.landRent)
+      g.bank[other]+=move.rent
+    }
+    g.phase='manage'
+    return true
+  }
+  function canBuy(g){
+    const i=g.current,x=g.pos[i]
+    return g.phase==='manage'&&plots[x]&&g.owner[x]===-1&&g.bank[i]>=g.last.price
+  }
+  function buy(g){
+    if(!canBuy(g))return false
+    g.owner[g.pos[g.current]]=g.current
+    g.bank[g.current]-=g.last.price
+    return true
+  }
+  function canBuild(g,x){
+    return Number.isInteger(x)&&x!==g.deal&&g.phase==='manage'&&!g.built&&g.bank[g.current]>=2&&g.owner[x]===g.current&&!g.house[x]
+  }
+  function build(g,x){
+    if(!canBuild(g,x))return false
+    g.house[x]=g.built=true
+    g.bank[g.current]-=2
+    return true
+  }
+  function finish(g){
+    if(g.phase!=='manage')return false
+    g.turn++
+    if(g.turn===rounds(g.count)*g.count)g.phase='over'
+    else {
+      g.current=(g.first+Math.floor(g.turn/g.count)+g.turn%g.count)%g.count
+      g.phase='choose'
+      g.last=null
+      g.built=false
+    }
+    return true
+  }
+  function ranking(g){
+    const list=g.bank.map((cash,i)=>({i,cash,land:0,houses:0,total:cash}))
+    g.owner.forEach((i,t)=>{
+      if(i<0)return
+      list[i].land++
+      if(g.house[t])list[i].houses++
+      list[i].total+=g.house[t]?4:2
+    })
+    const compare=(a,b)=>b.total-a.total||b.land-a.land||b.houses-a.houses
+    list.sort((a,b)=>Number(!!g.out?.[a.i])-Number(!!g.out?.[b.i])||compare(a,b))
+    for(const row of list)row.winner=!g.out?.[row.i]&&compare(row,list[0])===0
+    return list
+  }
+  return {plots,modes,rounds,create,preview,around,resolve,roll,pay,arrive,canBuy,buy,canBuild,build,finish,ranking}
+})()
+if(typeof module!=='undefined')module.exports=PhoRules
