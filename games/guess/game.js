@@ -212,7 +212,7 @@ async function send(op, action) {
           '</select>') +
         '<h2>' +
         room.code +
-        '</h2><p>Chia sẻ mã phòng với bạn bè</p>' +
+        '</h2><p><button type="button" data-op="invite">Sao chép link mời</button></p>' +
         room.names
           .map(
             (n, i) => '<div>' + cast(room.cast[i]) + escapeText(n) + ' · ' + Live.label(room,i) + '</div>',
@@ -461,6 +461,7 @@ document.addEventListener('click', (e) => {
     el.setAttribute('aria-expanded', el.getAttribute('aria-expanded') !== 'true')
     return
   }
+  if (op === 'invite') return room && VT.copyInvite(room.code, el)
   if (op === 'bot') return demo()
   if (op === 'retry') {
     $('#sheet-status').remove()

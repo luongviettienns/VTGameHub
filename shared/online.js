@@ -142,6 +142,11 @@ const Live = (() => {
     })
     const panel = document.createElement('section')
     panel.append(...lines)
+    const invite = document.createElement('button')
+    invite.type = 'button'
+    invite.textContent = 'Sao chép link mời'
+    invite.onclick = () => VT.copyInvite(r.code, invite)
+    panel.append(invite)
     if (host && (lobby || r.state.phase === 'end')) {
       const btn = document.createElement('button')
       btn.textContent = lobby ? (r.locked ? 'Mở khóa phòng' : 'Khóa phòng') : 'Về sảnh cùng nhóm'

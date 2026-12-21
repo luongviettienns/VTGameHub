@@ -179,6 +179,7 @@ $('#join').onsubmit = (e) => {
 }
 $('#create').onclick = () => send('create')
 $('#start').onclick = () => send('start')
+$('#invite').onclick = () => room && VT.copyInvite(room.code, $('#invite'))
 $('#again').onclick = () => (room ? send(Live.canStart(room) ? 'start' : 'lobby') : solo())
 $('#switch-game').onclick = () => VT.switchGame(room, send)
 window.addEventListener('pagehide', stopCues)

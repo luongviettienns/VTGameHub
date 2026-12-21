@@ -97,6 +97,35 @@ window.VT = (() => {
       '</div>'
     )
   }
+  function inviteUrl(code) {
+    return location.origin + '/?room=' + encodeURIComponent(code)
+  }
+  async function copyInvite(code, btn) {
+    const url = inviteUrl(code)
+    try {
+      if (navigator.share && matchMedia('(pointer:coarse)').matches) {
+        await navigator.share({ title: 'VTGameHub', text: 'Vào phòng ' + code, url })
+        return
+      }
+    } catch (e) {
+      if (e?.name === 'AbortError') return
+    }
+    try {
+      await navigator.clipboard.writeText(url)
+    } catch {
+      const i = document.createElement('input')
+      i.value = url
+      document.body.append(i)
+      i.select()
+      document.execCommand('copy')
+      i.remove()
+    }
+    if (btn) {
+      const old = btn.textContent
+      btn.textContent = 'Đã chép link!'
+      setTimeout(() => (btn.textContent = old), 1800)
+    }
+  }
   return {
     get chosen() {
       return !!get('cast', '')
@@ -114,6 +143,8 @@ window.VT = (() => {
     entryId,
     followRoom,
     switchGame,
+    inviteUrl,
+    copyInvite,
     picker,
   }
 })()

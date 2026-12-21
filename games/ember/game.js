@@ -144,6 +144,7 @@ function lobby(data) {
     '<section class="hero"><div class="waiting"><label>MÃ PHÒNG</label><h2>' +
     data.code +
     '</h2>' +
+    button('invite', 'Sao chép link mời') +
     '<div class="players">' +
     data.names
       .map(
@@ -1754,6 +1755,7 @@ document.addEventListener('click', (e) => {
   }
   if (!a) return
   if (a === 'close') return modal.close()
+  if (a === 'invite') return room && VT.copyInvite(room.code, e.target.closest('button'))
   if (a === 'gfx') return EmberFX.toggle()
   if (a === 'sound') {
     audioCtx ||= new AudioContext()

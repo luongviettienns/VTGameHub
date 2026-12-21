@@ -141,8 +141,10 @@
       }
       window.onpageshow = () => {
         q('#transfer')?.remove()
+        q('#invite-note')?.remove()
         if (location.protocol.startsWith('http')) {
           const session = JSON.parse(sessionStorage.getItem('vt.room') || 'null')
+          const invite = (new URLSearchParams(location.search).get('room') || '').toUpperCase().replace(/[^0-9A-F]/g, '').slice(0, 6)
           form.hidden = !!session
           q('.friends').hidden = true
           q('#resume')?.remove()
@@ -152,6 +154,14 @@
             link.href = '/games/' + session.mode + '/'
             link.textContent = 'Về phòng ' + session.code + ' →'
             form.after(link)
+          } else if (invite.length === 6) {
+            q('#code').value = invite
+            const note = document.createElement('p')
+            note.id = 'invite-note'
+            note.role = 'status'
+            note.textContent = 'Mời vào phòng ' + invite + ' — chọn tên rồi bấm Tham gia.'
+            form.before(note)
+            setTimeout(() => (VT.name ? q('#room button:not(#create)') : q('#nick'))?.focus(), 0)
           }
         }
         q('#nick').value = VT.name
