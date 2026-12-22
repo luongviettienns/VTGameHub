@@ -21,6 +21,7 @@ const PhoGame=(()=>{
       hero:arr(-1),out:arr(false),hand:Array.from({length:n},()=>[]),guard:arr(false),
       uses:arr(0),usedAt:arr(-1),robbed:arr(-1),trap:arr(-1),hits:arr(0),
       safe:arr(false),plain:arr(false),lapReady:arr(false),spent:false,reverse:false,deal:-1,
+      history:[],stats:arr(0).map(()=>({steps:0,fees:0,cards:0,profit:0})),
       took:-1,notice:null,hoa:null,lastHoa:-2}
     for(let i=0;i<n;i++){
       draw(g,i,rng)
@@ -74,11 +75,11 @@ const PhoGame=(()=>{
     g.spent=true
     g.notice={kind,k:i}
     if(!['reverse','donate'].includes(kind))g.notice.target=t
-    if(kind==='reverse')g.reverse=true
+    if(kind==='reverse'){g.reverse=true;g.bank[i]+=g.count===2||(g.count===3&&g.uses[i]===1)?3:4}
     if(kind==='deal')g.owner[g.deal=t]=i
     if(kind==='donate'){
       const rich=seats(g).filter(k=>k!==i&&g.bank[k]>0).sort((a,b)=>g.bank[b]-g.bank[a])
-      for(const k of rich.slice(0,2))g.bank[k]--
+      if(rich.length&&(g.count===4||g.uses[i]===1))g.bank[rich[0]]--
       g.bank[i]+=2
     }
     if(kind==='rob'){
@@ -108,7 +109,7 @@ const PhoGame=(()=>{
     const near=R.around(pos,cash,i)
     const m=g.last=R.resolve(g.count,mode,a,b,x,near,cash)
     if(mode==='P')m.steps=a
-    Object.assign(m,{dir,start:x,seq:g.turn,lap:0,stopped:false})
+    Object.assign(m,{at:now,dir,start:x,seq:g.turn,lap:0,stopped:false})
     g.notice=null
     for(let j=1;j<=m.steps;j++){
       m.end=(64+x+dir*j)%64
@@ -164,7 +165,40 @@ const PhoGame=(()=>{
     g.until=now+25000
     return true
   }
+  // Whitelist public fields only. Neither sealed offers nor private folds enter this log.
+  function record(g,i,kind,before,tile=null,assets=[],card=null){
+    g.history??=[]
+    g.stats??=g.bank.map(()=>({steps:0,fees:0,cards:0,profit:0}))
+    const delta=kind==='hoa'?g.hoa.delta.slice():g.bank.map((v,k)=>v-before[k])
+    if(kind==='hoa')delta.forEach((v,k)=>g.stats[k].profit+=v)
+    if(kind==='roll')g.stats[i].steps+=g.last.steps
+    if(['roll','fly'].includes(kind)&&g.last.rent)g.stats[g.owner[tile]].fees+=g.last.rent
+    if(kind==='card')g.stats[i].cards++
+    const detail=kind==='roll'?g.last.mode:kind==='card'?card:kind==='skill'?powers[g.hero[i]]:null
+    const entry={turn:g.turn,i,kind,detail,tile,delta,assets}
+    if(['skill','card','roll','swap'].includes(kind)&&g.notice?.kind==='shield')entry.blockedBy=g.notice.k
+    g.history.push(entry)
+    if(g.history.length>32)g.history.shift()
+  }
   function act(g,i,a,now=Date.now(),rng=Math.random){
+    const stage=g.hoa?.stage,before=g.bank.slice()
+    const lots=!stage&&['roll','fly','card','skill','buy','build'].includes(a?.op)?{owner:g.owner.slice(),house:g.house.slice()}:null
+    if(!apply(g,i,a,now,rng))return false
+    if(stage){
+      if(stage!=='result'&&g.hoa?.stage==='result')record(g,g.current,'hoa',before)
+    }else if(!['skip','done','pick'].includes(a.op)){
+      const tile=a.op==='build'?a.target:['roll','fly','buy'].includes(a.op)?g.pos[i]:null
+      const assets=[]
+      if(lots)for(let t=0;t<g.owner.length;t++){
+        if(lots.house[t]!==g.house[t])assets.push({tile:t,type:'house',added:g.house[t]})
+        if(lots.owner[t]!==g.owner[t])assets.push({tile:t,type:'land',added:g.owner[t]!==-1})
+      }
+      record(g,i,a.op,before,tile,assets,a.card)
+      if(a.op==='card'&&g.notice?.kind==='magnet'&&g.bank[i]>before[i])g.stats[i].fees++
+    }
+    return true
+  }
+  function apply(g,i,a,now,rng){
     if(!a||!seats(g).includes(i)||g.phase==='end')return false
     if(g.phase==='hoa')return H.act(g,i,a,now,rng)
     if(i!==g.current)return false
@@ -180,6 +214,7 @@ const PhoGame=(()=>{
         if(a.op!=='skip'){
           if(a.op!==g.phase||!targets(g,g.phase).includes(t))return false
           if(g.phase==='swap'){
+            g.notice=null
             if(hit(g,t))[g.pos[i],g.pos[t]]=[g.pos[t],g.pos[i]]
           }else{
             g.pos[i]=t
@@ -203,10 +238,15 @@ const PhoGame=(()=>{
   }
   function tick(g,now=Date.now(),rng=Math.random){
     if(g.phase==='end')return
-    if(g.phase==='hoa')return H.tick(g,now,rng)
+    if(g.phase==='hoa'){
+      const old=g.hoa.stage
+      H.tick(g,now,rng)
+      if(old!=='result'&&g.hoa?.stage==='result')record(g,g.current,'hoa')
+      return
+    }
     if(now<g.until&&!g.out[g.current])return
     if(g.phase==='pick')choose(g,[0,1,2,3].find(v=>!g.hero.includes(v)),now)
-    else if(g.phase==='choose'&&!g.out[g.current])move(g,g.plain[g.current]?'P':'Y',now,rng)
+    else if(g.phase==='choose'&&!g.out[g.current])return act(g,g.current,{op:'roll',mode:g.plain[g.current]?'P':'Y'},now,rng)
     else if(['swap','fly'].includes(g.phase)&&!g.out[g.current]){g.phase='manage';g.until=now+15000}
     else {g.plain[g.current]=false;next(g,now,rng)}
     g.rev++
@@ -215,13 +255,20 @@ const PhoGame=(()=>{
     if(g.phase==='end')return
     g.out[i]=true;g.trap[i]=-1
     if(g.phase==='pick')g.hero[i]=-1
-    g.owner.forEach((o,t)=>{if(o===i){g.owner[t]=-1;g.house[t]=false}})
+    const assets=[]
+    g.owner.forEach((owner,tile)=>{
+      if(owner!==i)return
+      if(g.house[tile])assets.push({tile,type:'house',added:false})
+      assets.push({tile,type:'land',added:false})
+      g.owner[tile]=-1;g.house[tile]=false
+    })
+    record(g,i,'leave',g.bank,null,assets)
     if(seats(g).length<2&&g.phase!=='hoa'){g.phase='end';g.until=0}
     else tick(g,now)
     g.rev++
   }
   function view(g,i,now=Date.now()){
-    return {...g,hand:g.hand.map((a,k)=>i===k?a.slice():Array(a.length).fill(null)),
+    return {...g,elapsed:g.online&&g.last?.at?Math.max(0,now-g.last.at):0,hand:g.hand.map((a,k)=>i===k?a.slice():Array(a.length).fill(null)),
       hoa:g.hoa?H.view(g,i):null,ms:Math.max(0,g.until-now)}
   }
   return {start,act,view,tick,forfeit,round,powers,targets,unlocked,immune,draws,events}

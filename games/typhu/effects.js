@@ -6,8 +6,37 @@ const TownFx=(()=>{
   const norm=v=>Math.max(0,Math.min(1,v))
   const ease=v=>1-(1-norm(v))**3
   const pulse=v=>sin(pi*norm(v))
-  let cue=null
+  let cue=null,receipt=null
+  function inspect(tile,kind=''){
+    if(game.owner[tile]<0)return
+    receipt={tile,kind,until:performance.now()+ (kind?1600:2600)}
+    dirty=true
+  }
+  function expired(now){
+    if(!receipt||now<receipt.until)return false
+    receipt=null
+    return true
+  }
+  function caption(px,py){
+    if(!receipt||!game||menu||aim||building||gallery>=0||rolling||travel)return
+    const {tile,kind}=receipt,i=game.owner[tile]
+    if(i<0)return
+    const built=game.house[tile],label=kind==='build'?'xây nhà':kind==='deal'?'chốt đất':kind==='buy'?'mua đất':built?'có nhà':'sở hữu'
+    const w=Math.min(288,W-safe[1]-safe[3]-12,260*scale)
+    put('banner',px,py,w)
+    put((built?'house':'plot')+i,px-w*.399,py,w*.125)
+    const actor=room?.names?.[i]||'P'+(i+1)
+    Book.label(actor+' '+label+' ô '+(tile+1),px+w*.052,py,w*.065,w*.745,'white')
+    return true
+  }
+  function reaction(i,now){
+    if(!cue||quality<2||reduced.matches)return 0
+    const target=cue.kind==='bomb'?cue.before.owner[cue.tile]:cue.victim
+    if(i!==target||!['bomb','rob','chicken','magnet','shield'].includes(cue.kind))return 0
+    return pulse((now-cue.start-320)/440)
+  }
   function change(before,g,now){
+    if(!before||!g||before.turn!==g.turn||g.phase==='end'||g.hoa)receipt=null
     if(!before||!g||before.turn!==g.turn||g.phase==='end'||g.hoa){
       cue=null
       return
@@ -33,6 +62,7 @@ const TownFx=(()=>{
       victim=before.pos.findIndex((p,k)=>k!==i&&p!==g.pos[k])
       if(victim>=0){kind='swap';tile=before.pos[victim]}
     }
+    if(tile>=0&&['buy','build','deal'].includes(kind))receipt={tile,kind,until:now+1650}
     cue=tile>=0&&!reduced.matches?{kind,tile,victim,from,i,before,start:now}:null
   }
   function land(g,now){
@@ -60,30 +90,35 @@ const TownFx=(()=>{
     const k=p*p*(3-2*p)
     put(key,a[0]+(b[0]-a[0])*k,a[1]+(b[1]-a[1])*k-arc*pulse(p),size*(1+.33*pulse(p)),spin*p)
   }
-  function property(cue,x,y,t,s){
+  function property(cue,x,y,t){
     const {kind,i}=cue,build=kind==='build'
     const home=base*zoom
-    const settle=ease((t-579)/350),drop=ease((t-90)/260)
-    const w=(build?74:68)*s*(1-settle)+Math.max(12,home*.62)*settle
-    const cx=x+settle*home*.398,cy=y-(1-settle)*22*s-home*.23*settle
-    const wallet=fundPoint(i)
-    if(kind!=='deal')Show.coinStream(wallet,[x,y],t,cue.before.bank[i]-game.bank[i],s)
+    const occupied=game.pos.some((p,k)=>!game.out[k]&&p===cue.tile)
+    const [cx,cy,w]=lotMarker(x,y,home,occupied,build)
+    // Keep even the roof bounce and construction dust inside the projected tile.
+    ctx.save()
+    ctx.beginPath()
+    ctx.rect(x-home*.65,y-home*.65*slope,home*1.3,home*1.3*slope)
+    ctx.clip()
     if(build){
-      const wall=norm(t/265)
-      spray(x,y,(t-383)/496,s,true)
+      const wall=ease(t/330)
       ctx.save()
       ctx.translate(cx,cy+w*.43)
       ctx.scale(1,wall)
       put('wall'+i,0,-w*.43,w)
       ctx.restore()
       if(t>145){
-        const f=norm((t-145)/238)
-        put('roof'+i,cx,cy-(1-f*f)*s*79-pulse((t-383)/120)*7*s,w,(-.21+.06*sin(t/28))*(1-f))
+        const f=norm((t-145)/300)
+        const lift=.20*(1-f*f)+.045*pulse((t-445)/125)
+        put('roof'+i,cx,cy-w*lift,w*(.52+.48*f),-.12*(1-f))
       }
+      spray(cx,cy,(t-445)/420,w/145,true)
     }else{
-      spray(x,y,(t-350)/496,s)
-      put('plot'+i,cx,cy-(1-drop)*82*s-9*s*pulse((t-350)/136),w*ease(t/158),-.26*(1-drop)+.204*pulse((t-330)/162))
+      const drop=ease(t/350)
+      put('plot'+i,cx,cy-w*(.36*(1-drop)+.06*pulse((t-350)/136)),w*drop,-.26*(1-drop))
+      spray(cx,cy,(t-350)/496,w/145)
     }
+    ctx.restore()
   }
   function fundPoint(i){
     const r=regions.find(r=>r.action==='inspect'+i)
@@ -97,8 +132,23 @@ const TownFx=(()=>{
     const a=tilePoint(from),b=tilePoint(tile),[x,y]=b
     ctx.save()
     ctx.globalAlpha=1-norm((t-778)/164)
+    if(['reverse','donate','rob','deal'].includes(kind)){
+      const id=game.hero[i],k=Math.min(s,W/365,H/482)
+      const inOut=ease(t/200)*(1-norm((t-680)/200))
+      const cx=W/2+(id===2?1:-1)*(1-inOut)*W*.52,cy=H*.35
+      const beat=pulse(t/830)
+      ctx.save();ctx.globalAlpha*=inOut
+      put('caption'+id,cx+27*k,cy,274*k)
+      const tilt=[-.49*beat,.17*sin(t/50),.28*beat,-.11*beat][id]
+      const lift=[-16*beat,-10*Math.abs(sin(t/79)),7*beat,-8*ease(t/430)][id]
+      put('face'+id,cx-131*k,cy+lift*k,k*(65+13*beat),tilt)
+      if(id===1||id===3)put(id===1?'flower':'spark',cx-155*k,cy-29*k,k*31*beat,t/290)
+      ctx.restore()
+    }
     if(kind==='buy'||kind==='build'||kind==='deal'){
-      property(cue,x,y,t,s)
+      if(kind==='buy')Show.coinStream(fundPoint(i),b,t,before.bank[i]-game.bank[i],s)
+      ctx.globalAlpha=1
+      property(cue,x,y,t)
     }else if(kind==='donate'||kind==='rob'){
       before.bank.forEach((amount,k)=>{
         if(amount>game.bank[k])Show.coinStream(fundPoint(k),fundPoint(i),t,amount-game.bank[k],s)
@@ -145,5 +195,5 @@ const TownFx=(()=>{
     }
     ctx.restore()
   }
-  return {change,land,live,paint,hides(tile){return cue?.tile===tile&&['deal','build','buy','bomb'].includes(cue.kind)&&!menu&&!travel}}
+  return {change,land,live,paint,caption,inspect,expired,reaction,hides(tile){return cue?.tile===tile&&['deal','build','buy','bomb'].includes(cue.kind)&&!menu&&!travel}}
 })()

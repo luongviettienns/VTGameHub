@@ -55,16 +55,24 @@ try:
             }""",action)
             p.touchscreen.tap(*point)
             if action!='home':
-                p.wait_for_function('!dirty&&!rotate&&!focus')
+                p.wait_for_function('!dirty&&!focus')
 
+        tap('book')
+        tap('close')
+        tap('passPlay')
+        assert p.evaluate('picking&&seats===4')
+        tap('entryMenu')
+        tap('exploreMap')
         for w,h in sizes:
             resize(w,h)
-            for turn in range(4):
-                bad = p.evaluate("""stops.map((s,i)=>[i,...tilePoint(i)])
-                    .filter(([i,x,y])=>x<0||x>=W||y<0||y>=H||hit(x,y)!=='tile'+i)""")
-                assert not bad,(w,h,turn,bad)
-                tap('spin')
-        print('All 64 tile centres accessible in',len(sizes)*4,'views')
+            p.keyboard.press('r')
+            assert p.evaluate("""()=>!regions.some(r=>r.action==='spin') &&
+                Math.abs(camera.position.y/40-Math.sin(.835))<.0001 &&
+                Math.abs(Math.atan2(camera.position.x,camera.position.z)-.057)<.0001""")
+            bad = p.evaluate("""stops.map((s,i)=>[i,...tilePoint(i)])
+                .filter(([i,x,y])=>x<0||x>=W||y<0||y>=H||hit(x,y)!=='tile'+i)""")
+            assert not bad,(w,h,bad)
+        print('All 64 tile centres accessible in',len(sizes),'front views')
 
         for w,h in [(1366,768),(390,844),(640,360)]:
             resize(w,h)
@@ -82,7 +90,7 @@ try:
                 tap('back')
                 assert p.evaluate('selected')==i
                 tap('close')
-                assert p.evaluate('selected===null && zoom===1 && angle===overviewAngle')
+                assert p.evaluate('selected===null && zoom===1 && angle===.057')
             for n in range(3):
                 p.evaluate('player=63;dirty=true')
                 p.wait_for_function('!dirty')
@@ -134,7 +142,11 @@ try:
             if seats==4:p.screenshot(path=out/'streamer-mobile.jpg',quality=96)
             tap('next')
             tap('close')
-            assert p.evaluate('gallery===-1&&renderer.info.render.calls<=6')
+            assert p.evaluate('gallery===-1&&renderer.info.render.calls<=5+game.count')
+            assert p.evaluate("""()=>{
+                const pieces=game.hero.map(id=>models['hero'+id])
+                return pieces.every(m=>m.visible)&&new Set(pieces.map(m=>m.position.toArray().join(','))).size===game.count
+            }""")
             tap('go0')
             tap('buy')
             tap('build')
@@ -206,7 +218,7 @@ try:
         check_online(browser,url)
         browser.close()
         assert not errors,errors
-        print('OK: landmarks, street sign, movement, wrap, rotation, zoom, quality, Hub, offline file')
+        print('OK: landmarks, street sign, movement, wrap, fixed view, zoom, quality, Hub, offline file')
 finally:
     server.terminate()
     server.wait(timeout=8)

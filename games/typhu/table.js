@@ -8,39 +8,114 @@ extras.src='extras.webp'
 function watchRoom(){
   if(location.protocol==='file:')return
   try {room=JSON.parse(sessionStorage.getItem('vt.room'))}catch{}
-  if(room?.mode!=='typhu'){room=null;return}
   Live.ready()
+  if(room?.mode!=='typhu'){room=null;Entry.open();return}
+  connectTable()
+  sendRoom('sync')
+}
+function connectTable(){
   Live.watch('typhu',()=>room,()=>{
     if(busy)return false
     sendRoom('sync')
     return true
   })
-  sendRoom('sync')
 }
 async function sendRoom(op,args={}){
-  if(!room||busy&&!(busy==='sync'&&op!=='sync'))return
+  const entering=op==='create'||op==='join'
+  if((!room&&!entering)||busy&&!(busy==='sync'&&op!=='sync'))return
   const id=++request
   busy=op
   try{
-    const data=await Live.rpc('/typhu-api',{code:room.code,key:room.key,match:room.match,op,...args})
+    const data=await Live.rpc('/typhu-api',{code:room?.code,key:room?.key,match:room?.match,op,...args})
     if(id!==request)return
     if(data.left||data.error&&op==='sync'){
       Live.close();room=null;sessionStorage.removeItem('vt.room');location.replace('../../');return
     }
     if(data.error)throw Error(data.error)
     if(VT.followRoom(data,'typhu'))return
-    const changed=room.match!==data.match
+    const changed=room?.match!==data.match
     room=data;me=data.i
+    if(entering){Entry.close();connectTable()}
     Live.tools(room,sendRoom)
     if(changed){game=null;menu='';cover=false;aim=null}
     receive(data.state)
   }catch(err){
     if(id!==request)return
+    if(entering){Entry.error(err.message);return}
     guide.textContent=err.message
     problem=performance.now()+1900;dirty=true
     setTimeout(()=>sendRoom('sync'),900)
   }finally{if(id===request)busy=''}
 }
+// Use the same stored profile and session as the Hub. All input is on the game canvas.
+const Entry=(()=>{
+  let screen='',code='',message=''
+  const keys='0123456789ABCDEF'
+  const open=()=>{screen='main';code=message='';dirty=true}
+  function input(action){
+    if(action==='entryMenu'){picking=false;overview();open();return true}
+    if(!screen)return false
+    if(busy)return true
+    if(action==='home')return false
+    message=''
+    if(action==='close'||action==='back')open()
+    if(action==='exploreMap'||action==='passPlay'){
+      screen=''
+      seats=1;first=0
+      if(action==='passPlay'){
+        seats=4;first=Math.floor(Math.random()*4);picking=true
+        queueCinema()
+      }
+      overview()
+    }
+    if(action==='joinRoom')screen='code'
+    if(action==='erase')code=code.slice(0,-1)
+    if(/^key[0-9A-F]$/.test(action)&&code.length<6)code+=action.slice(3)
+    if(action==='createRoom'||action==='connect'){
+      const join=action==='connect'
+      if(join&&code.length!==6){message='Nhập đủ 6 ký tự';return true}
+      sendRoom(join?'join':'create',{code:join?code:undefined,name:VT.name,
+        character:join&&!VT.chosen?null:VT.cast})
+    }
+    return true
+  }
+  function paint(){
+    if(!screen)return
+    dimTable()
+    const s=Math.min(1.35,(W-safe[1]-safe[3]-8)/390,(H-safe[0]-safe[2]-8)/364)
+    const x=(W+safe[3]-safe[1])/2,y=(H+safe[0]-safe[2])/2
+    function btn(k,dx,dy,w,key=k){
+      button(k,key,x+dx*s,y+dy*s,w*s,Math.min(44,46*s))
+    }
+    if(screen==='main'){
+      put('logo',x,y-112*s,271*s)
+      btn('createRoom',-89,-14,178)
+      btn('joinRoom',89,-14,178)
+      btn('passPlay',-72,49,202)
+      btn('book',100,49,142,'guideBook')
+      btn('exploreMap',0,110,229,'explore')
+      button('home','home',W-safe[1]-29,safe[0]+29,44)
+    }else{
+      put('banner',x,y-122*s,292*s)
+      Book.label('Mã phòng  '+code.padEnd(6,'·').split('').join(' '),x,y-122*s,21*s,270*s,'white')
+      for(let i=0;i<16;i++)btn('key'+keys[i],(i%8-3.5)*47,-52+Math.floor(i/8)*54,47)
+      btn('back',-145,80,50)
+      btn('erase',-57,80,98)
+      btn('connect',81,80,161)
+    }
+    const note=busy?'Đang kết nối…':message||(screen==='main'&&portrait&&touchScreen.matches?'Xoay ngang để nhìn rõ bàn cờ':'')
+    if(note)Book.label(note,x,y+157*s,17*s,354*s,'white')
+  }
+  addEventListener('paste',e=>{
+    if(screen!=='code'||busy)return
+    const text=e.clipboardData.getData('text').trim().toUpperCase()
+    if(/^[0-9A-F]{6}$/.test(text)){code=text;message='';dirty=true}
+  })
+  return {open,input,paint,close(){screen=''},get visible(){return !!screen},
+    error(text){message=text;dirty=true},
+    key(k){return screen==='code'&&({Backspace:'erase',Enter:'connect'}[k]||(/^[0-9a-f]$/i.test(k)?'key'+k.toUpperCase():''))}}
+})()
+
 function localView(){
   const g=localGame,h=g.hoa
   me=g.current
@@ -53,6 +128,8 @@ function localView(){
 }
 function receive(snapshot){
   const old=game,now=performance.now()
+  if(old?.turn!==snapshot?.turn||old?.phase!==snapshot?.phase)Book.close()
+  Sound.change(old,snapshot)
   Show.enter(old,snapshot,now)
   TownFx.change(old,snapshot,now)
   game=snapshot
@@ -70,7 +147,7 @@ function receive(snapshot){
     player=game.pos[game.current]
     if(game.last&&old?.phase==='choose'&&old.turn===game.turn&&game.last.seq===game.turn){
       player=game.last.start
-      rolling={...game.last,start:now,before:old}
+      rolling={...game.last,start:now-(game.elapsed||0),before:old}
     }
     if(!old||old.turn!==game.turn||rolling||old.phase==='pick')overview()
     else setCamera()
@@ -110,8 +187,12 @@ function playAction(key){
     if(['keep','fold','stop','add','resume'].includes(key))submit(key)
     return
   }
-  if(me!==game.current)return
   const tile=key.startsWith('tile')?Number(key.slice(4)):-1
+  if(tile>=0&&!building&&!aim&&!menu&&(me!==game.current||!['swap','fly'].includes(game.phase))){
+    TownFx.inspect(tile)
+    return
+  }
+  if(me!==game.current)return
   if(key==='cancel'||key==='close'){aim=null;menu='';building=false;return}
   if(game.phase==='pick'){
     if(/^hero[0-3]$/.test(key))submit('pick',{target:Number(key.slice(4))})
@@ -165,9 +246,11 @@ function roomHud(){
   const n=room.names.length
   for(let i=0;i<n;i++){
     const x=cx+(i-(n-1)/2)*105*s
-    put('seatPin'+i,x,cy-7*s,61*s)
+    Book.avatar(i,x,cy-15*s,48*s)
+    Book.nick(i,x,cy+19*s,17*s,99*s)
     put(!room.connected[i]?'offline':!room.ready[i]?'waiting':me===i?'me':'readySeat',x,cy+44*s,99*s)
   }
+  button('book','manual',safe[3]+29,safe[0]+29,46)
   button('invite','invite',cx-119*s,cy+113*s,125*s)
   button('room','room',cx,cy+113*s,105*s)
   button('home','home',cx+106*s,cy+110*s,54*s)
@@ -180,7 +263,8 @@ function draftHud(){
   const w=Math.min((W-safe[1]-safe[3]-12)/cols,(H-safe[0]-safe[2]-94)/(rows*1.5),298)
   const y=H/2-w*.75*rows+8,s=Math.min(1.2,W/391,H/365)
   put('selectHero',W/2-51*s,y-30*s,179*s)
-  put('your'+game.current,W/2+95*s,y-30*s,99*s)
+  if(room)Book.nick(game.current,W/2+92*s,y-30*s,18*s,109*s)
+  else put('your'+game.current,W/2+95*s,y-30*s,99*s)
   for(let i=0;i<4;i++){
     const x=W/2+(i%cols-(cols-1)/2)*w,cy=y+(Math.floor(i/cols)+.5)*w*1.5
     const taken=game.hero.indexOf(i)

@@ -591,7 +591,7 @@ const XaoStage = (() => {
       wrist.rotation.set(spectator ? 0 : (1 - down) * 0.28, s * 0.18, 0)
     })
     cats.forEach(({ root, body, neck, head, eyes, arms, hat, tuft, mouth, sweat }, i) => {
-      const slot = (i - me + n) % n
+      const slot = v ? Xao.distance(v,me,i) : i
       const side = slot - n / 2
       const width = Math.min(2.18, ratio * 1.98)
       const x = slot ? side * width : 0,
@@ -682,7 +682,7 @@ const XaoStage = (() => {
             ? sideHit * (-0.04 + 0.065 * sway)
             : pov ? 0 : 0.04 * sideHit
           : v && v.turn != null && !reduced
-            ? Math.sign(((v.turn - me + n) % n) - slot) * 0.025
+            ? Math.sign(Xao.distance(v,me,v.turn) - slot) * 0.025
             : 0
         pupil.position.x = focus - s * 0.02
         glint.position.x = pupil.position.x - 0.024
@@ -738,7 +738,7 @@ const XaoStage = (() => {
       })
       fans[i].forEach((m, k) => {
         const cards = deal
-          ? Math.max(0, 1 + Math.floor((t - 1620 - (((i - v.opener) * v.dir + n) % n) * 65) / (65 * n)))
+          ? Math.max(0, 1 + Math.floor((t - 1620 - Xao.distance(v,v.opener,i,v.dir) * 65) / (65 * n)))
           : v?.counts[i] || 0
         // Keep the held fan visible through the entire two-shot. Stagger
         // the release and keep every back facing up, including at the POV cut.
@@ -821,7 +821,7 @@ const XaoStage = (() => {
       if (deal) {
         const j = Math.floor((t - 1200) / 65) - index
         if (j < 0 || j >= n * 13) return
-        seat = (v.opener + v.dir * j + n * 13) % n
+        seat = Xao.seatAt(v.order,v.opener,v.dir*j,n)
         ordinal = Math.floor(j / n)
         u = (t - 1200 - j * 65) / 420
         ;[toX, toZ] = positions[seat]

@@ -474,7 +474,8 @@ const Show=(()=>{
     }
     const by=wide?py-119*s:cy-4.91*unitSize
     put(one?'champ':'tied',px,by,Math.min((wide?224:277)*s,w*.74)*(.8+.2*ramp(t,60,302)))
-    put(one?'win'+winners[0].i:'total',px,py-(wide?60:43)*s,(one?151:95)*s)
+    if(room&&one)Book.nick(winners[0].i,px,py-(wide?60:43)*s,24*s,179*s)
+    else put(one?'win'+winners[0].i:'total',px,py-(wide?60:43)*s,(one?151:95)*s)
     const columns=wide?2:game.count
     const cell=Math.min(104*s,(wide?w*.38:w-10)/columns)
     if(wide){
@@ -484,6 +485,7 @@ const Show=(()=>{
       }
     }else drawFunds(px-cell*(columns-1)/2,py+10*s,cell)
     if(!room||me===room.host)button('again',room?'lobby':'again',px,py+(wide?109:75)*s,145*s)
+    button('book','manual',safe[3]+(room?113:30),safe[0]+28,46)
     if(room)button('room','room',safe[3]+43,safe[0]+28,79)
     button('home','home',W-safe[1]-27,safe[0]+27,44)
   }

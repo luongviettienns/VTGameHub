@@ -209,9 +209,33 @@ function watch() {
     },
   )
 }
+function seatPicker(r) {
+  const box = $('#members'), offer = r.seatOffer
+  const hint = document.createElement('p')
+  hint.textContent = offer
+    ? r.names[offer[0]] + ' muốn đổi ghế với ' + r.names[offer[1]]
+    : 'Chọn ghế trống hoặc đề nghị đổi ghế'
+  box.replaceChildren(hint)
+  for(let seat=0;seat<4;seat++){
+    const i = r.chairs.indexOf(seat), own = i===r.i
+    const accept = offer && offer[1]===r.i && offer[0]===i
+    const button = document.createElement('button')
+    button.dataset.chair = seat
+    button.setAttribute('aria-pressed',String(own))
+    button.disabled = own ? !offer?.includes(i) : !!offer && i>=0 && !accept
+    button.textContent = (seat+1)+' · '+(i<0?'Ghế trống':r.names[i])
+    const label = document.createElement('small')
+    label.textContent = accept ? 'Đồng ý đổi' : own && offer
+      ? offer[0]===i?'Hủy đề nghị':offer[1]===i?'Từ chối':'Bạn'
+      : i<0?'Ngồi đây':(own?'Bạn · ':'')+Live.label(r,i)
+    button.append(label)
+    button.onclick = ()=>send('chair',{seat,rev:r.roster,match:r.match})
+    box.append(button)
+  }
+}
 async function send(op, extras = {}) {
   // A time-sensitive move supersedes a background read. Ignore its late reply.
-  if (busy && !(busy === 'sync' && op === 'act')) return
+  if (busy && !(busy === 'sync' && (op === 'act' || op === 'chair'))) return
   busy = op
   const token = ++request
   const id = epoch
@@ -252,7 +276,7 @@ async function send(op, extras = {}) {
       $('#table').hidden = $('#home').hidden = true
       $('#lobby').hidden = false
       $('#lobby h2').textContent = room.code
-      $('#members').textContent = names.map((n, i) => n + ' · ' + Live.label(room, i)).join('\n')
+      seatPicker(room)
       $('#start').hidden = room.i !== 0
       $('#start').disabled = !Live.canStart(room)
       $('#picker').close()
@@ -504,7 +528,7 @@ function frameUI() {
   let target = null
   if (acting && !reduced.matches && e.type === 'deal') {
     const n = names.length
-    const k = ((v.i - v.opener) * v.dir + n) % n
+    const k = Xao.distance(v,v.opener,v.i,v.dir)
     const since = t - 1620 - k * 65
     const count = Math.max(0, 1 + Math.floor(since / (65 * n)))
     const incoming = count < 13 && count * 65 * n - since <= 122

@@ -295,17 +295,13 @@ for n in range(1,13):
     sprite('go'+str(n),104,68)
     button(5,4,94,54,18,0x8de934,0x13ad79)
     text(f'{n} ô',52,30,27,white,81,4,0x186148)
-for key in ['home','back','plus','minus','spin','aim','low','medium','high','sound','mute','next','close']:
+for key in ['home','back','plus','minus','aim','low','medium','high','sound','mute','next','close']:
     sprite(key,64,64)
     button(5,4,54,51,22,*( (0xff9556,red) if key in ['home','close'] else (0x5beaf1,0x167add)))
     if key=='home':
         box(21,25,22,17,2,cream,2.5)
         path([(15,27),(32,12),(49,27),(44,30),(32,21),(20,30)],red,2.5)
         box(29,32,7,10,1,brown)
-    if key=='spin':
-        line([(45,30),(44,17,29,16),(9,18,17,36,29,38)],ink,9)
-        line([(45,30),(44,17,29,16),(9,18,17,36,29,38)],white,5)
-        path([(29,29),(42,39),(29,46)],gold,2)
     if key=='aim':
         oval(32,29,12,12,white,2)
         for i,j in [(0,1),(1,0),(0,-1),(-1,0)]:line([(32+i*10,29+j*10),(32+i*17,29+j*17)],ink,3)
@@ -404,12 +400,30 @@ for i,color in enumerate([0xdd394c,0x1778df,0x1c9762,0x8944c6]):
     for built in [0,1]:
         sprite(('house' if built else 'plot')+str(i),56,56)
         if built:
-            box(10,21,36,29,5,color,4)
-            path([(4,24),(28,4),(52,24)],color,4)
-            box(23,33,10,15,2,cream)
+            # Street-facing townhouse, lit windows and awning in the owner's colour.
+            box(6,23,44,29,4,cream,3)
+            box(9,44,38,7,2,color)
+            box(22,33,12,18,2,color,2)
+            box(39,7,7,15,1,gold,2)
+            path([(2,23),(27,3),(54,23),(51,28),(6,28)],color,3)
+            line([(9,22),(27,9),(47,22)],cream,2)
+            for x in [10,36]:box(x,31,9,10,1,sky,2)
+            oval(28,19,7,7,white,1.5)
+            text(str(i+1),28,18,12,ink,10)
         else:
-            line([(14,7),(14,50)],ink,6)
-            path([(15,7),(49,7),(40,19),(49,32),(15,32)],color,4)
+            oval(15,48,12,5,color,3)
+            line([(14,7),(14,48)],ink,6)
+            line([(14,7),(14,46)],cream,2)
+            path([(15,7),(53,7),(46,20),(53,34),(15,34)],color,3)
+            text(str(i+1),30,20,21,white,21,2,ink)
+        sprite(('estate' if built else 'claim')+str(i),88,66)
+        box(4,6,80,56,12,color,4,ink)
+        box(8,10,72,48,9,None,3,white)
+        if built:
+            box(12,14,64,40,7,None,3,gold)
+    sprite('base'+str(i),72,38)
+    oval(36,20,33,15,color,3,ink)
+    oval(36,18,28,11,None,2,white)
     tag('your'+str(i),'Lượt P'+str(i+1),103)
     tag('win'+str(i),'P'+str(i+1)+' thắng!',138)
 for i in range(10):
@@ -425,6 +439,18 @@ for key,name,w in [('site','Chạm đất sáng để xây',270),('draw','Đồn
                    ('take2','Cướp +2',125),('start2','Qua đích +2',148),('start3','Qua đích +3',148),
                    ('loss','Phố đêm −2',145),('luck','Xin lộc +3',145)]:
     tag(key,name,w)
+for k,s,w,hi,lo in [
+ ('createRoom','Tạo phòng',178,0xffdb44,0xef7112),
+ ('joinRoom','Nhập mã',178,0x5deceb,0x147ec9),
+ ('passPlay','Chơi cùng máy',202,0x80de6d,0x12976d),
+ ('guideBook','Luật chơi',142,0xf59ef8,0x8b47c9),
+ ('connect','Vào phòng',161,0x83de6f,0x149259),
+ ('erase','Xóa',98,0xff885a,0xc32649),
+ ('openMenu','Menu',100,0xffca61,0xef661e)]:
+    tab(k,s,w,60,hi,lo)
+for ch in '0123456789ABCDEF':tab('key'+ch,ch,47,51)
+sprite('banner',298,50)
+box(4,4,290,42,17,0x123951,3,cream)
 def encode():
     arr=sheet.makeImageSnapshot().toarray(colorType=sk.ColorType.kRGBA_8888_ColorType,alphaType=sk.AlphaType.kUnpremul_AlphaType)
     dest=io.BytesIO()
@@ -439,9 +465,14 @@ sheet=sk.Surface(3072,4096)
 c=sheet.getCanvas()
 c.clear(0)
 left=top=row=0
+sprite('paper',408,328)
+button(6,6,396,311,28,0xfffbe9,0xffde91)
+box(13,13,382,45,19,0x11617e,3,ink)
+for j in range(4):
+    box(17,70+49*j,374,46,12,0xfff8dc if j%2 else 0xffedb7)
 heroes=[
- ('Boy Phố','Bốc đầu','Đi lùi và miễn thuê','Không thưởng qua đích',0xff7040,0xc32546),
- ('Streamer Khô Gà','Livestream xin donate','Nhận 2 vàng từ người giàu','Ngân hàng bù nếu thiếu',0xf974d4,0x753ac4),
+ ('Boy Phố','Bốc đầu','Đi lùi · miễn thuê','Thêm 3–4 vàng',0xff7040,0xc32546),
+ ('Streamer Khô Gà','Livestream xin donate','Nhận 2 · lấy tối đa 1','Ngân hàng bù phần còn lại',0xf974d4,0x753ac4),
  ('Tên Cướp 36','Việc nhẹ lương cao','Cướp tối đa 2 vàng','Trong phạm vi 10 ô',0xffc22e,0xe35b24),
  ('Shark Water','Chốt deal','Lấy đất trống trong 6 ô tới','Xây từ lượt sau',0x49daff,0x1764c0)]
 for i,(name,power,hint,tip,hi,lo) in enumerate(heroes):
@@ -569,6 +600,25 @@ oval(50,50,42,42,0xd71e44,5,ink)
 for j in range(5):
     a=j*math.pi*.4;oval(50+22*math.sin(a),50-22*math.cos(a),13,14,cream,2,ink)
 oval(50,50,13,13,gold,2,ink)
+sprite('landscapeHint',332,68)
+button(5,4,322,55,22,0x168cb4,0x115086)
+box(20,25,45,26,6,ink,2,cream)
+box(25,29,32,18,3,0x5beaf1)
+oval(61,38,1.6,1.6,white)
+line([(28,21),(37,9,52,17)],gold,3)
+path([(49,11),(57,20),(45,20)],gold,1)
+text('Xoay ngang điện thoại',194,22,20,white,236,3,ink)
+text('để nhìn rõ cả bàn cờ',194,43,16,cream,225)
+sprite('manual',64,64)
+button(4,4,56,53,19,0xfff9de,0xffae42)
+c.save();c.translate(9,8);c.scale(.44,.44);draw('book');c.restore()
+for i,color in enumerate([0xdd394c,0x1778df,0x1c9762,0x8944c6]):
+    for active in [0,1]:
+        sprite(('active' if active else 'wallet')+str(i),112,49)
+        box(4,4,104,41,13,color,5 if active else 2,gold if active else white)
+        oval(24,24,16,16,cream,2,ink)
+        oval(52,34,7,7,gold,2,ink)
+        star(52,34,5,cream)
 for key in set(sprites)-base_keys:sprites[key].append(1)
 (root/'extras.webp').write_bytes(encode())
 print('extras',sheet.width(),top+row)

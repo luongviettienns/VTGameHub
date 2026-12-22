@@ -139,6 +139,11 @@ function paceChoice(value, host) {
     '</div>'
   )
 }
+const rotateTip = '<span class="rotate-tip">' +
+  '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' +
+  '<rect x="3" y="10" width="18" height="11" rx="2"/><path d="M18 14v3M5 7V3h4M5 3l4 4M12 3q5 0 7 4"/></svg>' +
+  'Xoay ngang điện thoại để nhìn rõ cả bàn.</span>'
+
 function lobby(data) {
   main.innerHTML =
     '<section class="hero"><div class="waiting"><label>MÃ PHÒNG</label><h2>' +
@@ -169,7 +174,7 @@ function lobby(data) {
           !Live.canStart(data),
         )
       : 'Đang đợi chủ phòng…') +
-    '</div></section>'
+    rotateTip + '</div></section>'
 }
 document.addEventListener('change', (e) => {
   if (e.target.id !== 'pace') return
@@ -222,7 +227,8 @@ function home() {
     card('ice') +
     card('coal') +
     card('look') +
-    '</div><label>◆ &nbsp; ĐẤU BÀI SINH TỒN &nbsp; ◆</label><h1>Bom Nổ</h1><p>Né Lá Bom Nổ, gài bẫy bạn bè và trụ lại đến cuối ván!</p><div class="row"><select aria-label="Số ghế"><option value="4">4 người</option><option value="3">3 người</option><option value="2">2 người</option></select>' +
+    '</div><label>◆ &nbsp; ĐẤU BÀI SINH TỒN &nbsp; ◆</label><h1>Bom Nổ</h1><p><span class="intro">Né Lá Bom Nổ, gài bẫy bạn bè và trụ lại đến cuối ván!</span>' +
+    rotateTip + '</p><div class="row"><select aria-label="Số ghế"><option value="4">4 người</option><option value="3">3 người</option><option value="2">2 người</option></select>' +
     button('solo', 'Chơi với máy', 'gold') +
     '</div>' +
     button('friends', 'Chơi cùng bạn &nbsp; ↗', 'link') +
@@ -317,6 +323,7 @@ async function sendRequest(op, action) {
       ((!data.state || data.state.phase === 'end') && statusChanged) ||
       data.match !== room?.match ||
       data.state?.rev !== v?.rev ||
+      data.state?.submitted !== v?.submitted ||
       data.i !== room?.i ||
       JSON.stringify(data.names) !== JSON.stringify(room?.names) ||
       data.pace !== room?.pace ||
@@ -379,7 +386,8 @@ function solo(n) {
 let localBudget = Ember.playMs,
   localEnd = 0
 function startClock() {
-  if (game) localEnd = performance.now() + Ember.phaseMs(v.phase, localBudget)
+  if (game && !(v.phase === 'trade' && v.submitted))
+    localEnd = performance.now() + Ember.phaseMs(v.phase, localBudget)
   tickClock()
 }
 function tickClock() {
@@ -394,7 +402,7 @@ function tickClock() {
   }
   if (remaining <= 0 && game && v.actor === v.me) {
     closeMenu()
-    act(Ember.timeoutAction(game))
+    act(Ember.timeoutAction(game, 0))
   }
 }
 setInterval(tickClock, 100)
@@ -404,7 +412,7 @@ function act(a) {
   if (room) return request('act', a)
   if (!game) return
   const left = localEnd - performance.now()
-  if (left <= 0) a = Ember.timeoutAction(game)
+  if (left <= 0) a = Ember.timeoutAction(game, 0)
   if (Ember.act(game, 0, a)) {
     localBudget = Ember.nextBudget(game, v.phase, left, localBudget)
     v = Ember.view(game, 0)
@@ -496,7 +504,6 @@ window.alignTableHUD = () => {
   if (!layout) return
   moveAnchor($('.deck-window'), layout.deck)
   moveAnchor($('.meter-anchor'), layout.deck)
-  moveAnchor($('.discard'), layout.discard)
   for (const [slot, pos] of Object.entries(layout.seats)) {
     const el = $('.seat[data-slot="' + slot + '"]')
     if (!el) continue
@@ -540,7 +547,6 @@ function seatMarkup(x, i) {
     glyph(x.alive ? 'cards' : 'skull') +
     (x.alive
       ? x.count +
-        (x.held ? glyph('bomb') : '') +
         (x.marked || x.blind ? glyph('eye') : '')
       : '') +
     '</button>'
@@ -561,6 +567,14 @@ function privateAction() {
         : 'Chờ chủ phòng') +
       '</div>'
     )
+  if (v.phase === 'trade') {
+    const partner = v.turn === v.me ? v.target : v.turn
+    const hint = v.submitted ? 'Đã khóa lá · Đang chờ đổi'
+      : mine ? 'Chọn 1 lá úp đổi với ' + esc(v.players[partner].name)
+        : 'Hai bên đang chọn bài úp'
+    return '<div class="prompt notice trade-prompt" role="status">' +
+      illustration('trade') + '<span>' + hint + '</span></div>'
+  }
   if (v.phase === 'pool')
     return (
       '<div class="prompt notice">' +
@@ -589,8 +603,8 @@ function privateAction() {
         ? 'Chọn đúng Gỡ Bom · 1 lần'
         : v.actions.includes('hold')
           ? v.actions.includes('ice')
-            ? 'Đánh Gỡ Bom hoặc Giữ bom'
-            : 'Đánh Giữ bom'
+            ? 'Đánh Gỡ Bom hoặc Giữ Bom'
+            : 'Đánh Giữ Bom'
           : 'Đánh Gỡ Bom') +
       '</div>'
     )
@@ -599,14 +613,14 @@ function privateAction() {
   if (v.phase === 'block')
     return (
       '<div class="prompt">' +
-      illustration('hook') +
+      illustration(v.trading ? 'trade' : 'hook') +
       button(
         'do:block',
         glyph('shield') + ' Chặn',
         'gold',
         !v.actions.includes('block'),
       ) +
-      button('do:allow', 'Cho lấy 1 lá') +
+      button('do:allow', v.trading ? 'Đổi bài úp' : 'Cho lấy 1 lá') +
       '</div>'
     )
   if (v.phase === 'plant') {
@@ -710,7 +724,7 @@ function meter() {
   const amount =
     percent.toLocaleString('vi-VN', { maximumFractionDigits: 1 }) + '%'
   const label =
-    (exact ? 'Đã biết lá đầu' : v.bombs + ' bom trong ' + v.left + ' lá') +
+    (exact ? 'Đã biết lá đầu' : 'Tối đa ' + v.bombs + ' bom trong ' + v.left + ' lá') +
     ' · ' +
     amount
   return (
@@ -728,8 +742,8 @@ function meter() {
     glyph('cards') +
     v.left +
     '</span><span class="scale"><i></i></span><em>' +
-    glyph(level === 5 ? 'skull' : exact ? 'eye' : 'bomb') +
-    amount +
+    glyph(level === 5 && exact ? 'skull' : exact ? 'eye' : 'bomb') +
+    (exact ? '' : '≤') + amount +
     '</em></button>'
   )
 }
@@ -744,26 +758,6 @@ function syncRisk() {
   }
   $('.deck-window').dataset.level = level
 }
-function badges() {
-  const n = v.hand.filter((k) => k === 'ice').length
-  const targeted = v.actor === v.me && v.phase === 'block'
-  return (
-    (n
-      ? '<span class="protection" title="' +
-        n +
-        ' lá Gỡ Bom">' +
-        glyph('shield') +
-        n +
-        '</span>'
-      : '') +
-    (v.players[v.me].held
-      ? '<span class="held" title="Bạn đang giữ bom">' +
-        glyph('bomb') +
-        '</span>'
-      : '') +
-    (targeted ? '<span class="aimed">' + glyph('target') + '</span>' : '')
-  )
-}
 function showEffect(key, label, theme) {
   const el = $('#impact')
   if (!el) return
@@ -776,7 +770,8 @@ function showEffect(key, label, theme) {
   }, 1750)
 }
 function effect(before, after, step) {
-  if (after.move?.out != null) return
+  if (after.move?.out != null || after.autoSaved ||
+      (!after.blind && after.hand.includes('coal') && !before.hand.includes('coal'))) return
   const i = after.move?.actor ?? before.actor
   const from = after.players[i].name,
     me = after.me
@@ -828,7 +823,7 @@ function effect(before, after, step) {
     showEffect(
       'bomb',
       (i === me ? 'Bạn' : from) +
-        ' đã chèn 3 quả bom · ' +
+        ' đã chèn 3 quả bom · Tối đa ' +
         after.bombs +
         ' bom / ' +
         after.left +
@@ -844,7 +839,7 @@ function effect(before, after, step) {
   if (key === 'back') showEffect('arrow', 'Đảo chiều chơi', 'swap')
   if (['aim', 'push', 'plus'].includes(key) && after.turn === me)
     showEffect('bolt', from + ' → Bạn phải rút ' + after.due + ' lá', 'bad')
-  if (key === 'hook' && after.actor === me)
+  if (['hook', 'trade'].includes(key) && after.actor === me)
     showEffect(
       'target',
       from +
@@ -854,7 +849,6 @@ function effect(before, after, step) {
     )
   if (key === 'blind' && after.move.target === me)
     showEffect('eye', from + ' gây Mù cho lượt tới của bạn', 'bad')
-  if (key === 'hold') showEffect('bomb', from + ' đang giữ bom', 'bad')
   if (key === 'pick') {
     if (after.move.target === me)
       showEffect('cards', from + ' lấy 1 lá của bạn', 'bad')
@@ -866,13 +860,13 @@ function effect(before, after, step) {
       )
   }
   if (key === 'wall' && after.turn === me)
-    showEffect('shield', from + ' đã chặn Cướp bài', 'swap')
+    showEffect('shield', from + ' đã chặn bằng Cửa sắt', 'swap')
 }
 function readCard(step, next) {
   const actor = next.move.actor,
     self = actor === next.me
   const name = (i) => (i === next.me ? 'Bạn' : esc(next.players[i].name))
-  const target = ['hook', 'blind'].includes(step.key)
+  const target = ['hook', 'trade', 'blind'].includes(step.key)
     ? next.move.target
     : ['aim', 'push', 'plus'].includes(step.key)
       ? next.turn
@@ -938,6 +932,7 @@ function dismissReading() {
 }
 function resetPresentation() {
   silence()
+  clearTimeout(dealTimer)
   clearTimeout(unlockTimer)
   unlockTimer = null
   clearTimeout(noticeTimer)
@@ -1042,6 +1037,14 @@ function present(before, next, steps, commit) {
   stepStart()
 }
 
+function lastPlay() {
+  const last = v.previousCard
+  if (!last || v.phase === 'end') return ''
+  const who = esc(v.players[last.actor].name)
+  return '<div class="last-play" role="status" aria-atomic="true">' +
+    card(last.face) + '<b><span class="sr">Vừa đánh · </span>' + who + '</b></div>'
+}
+
 function board(mine, can) {
   const taking = mine && v.phase === 'pick'
   const inspecting = mine && ['peek', 'sort'].includes(v.phase)
@@ -1072,6 +1075,12 @@ function board(mine, can) {
       : '<div class="timer" title="Thời gian còn lại">' +
         glyph('clock') +
         '<b></b></div>'
+  const yourTurn =
+    mine && v.phase === 'play' && v.players[v.me].alive
+      ? '<div class="your-turn">' +
+        glyph('star') +
+        '<span>Đến lượt của bạn</span></div>'
+      : ''
   return (
     '<section class="table ' +
     (mine ? 'mine ' : '') +
@@ -1090,6 +1099,7 @@ function board(mine, can) {
     ) +
     timer +
     '</div>' +
+    yourTurn +
     '<div class="deck-window"><button class="draw" title="' +
     drawLabel +
     '" aria-label="' +
@@ -1102,7 +1112,8 @@ function board(mine, can) {
     '</div>' +
     (inspecting ? '' : '<div class="meter-anchor">' + meter() + '</div>') +
     (inspecting ? '<div class="peek-meter">' + meter() + '</div>' : '') +
-    '<div class="discard"></div><div class="status">' +
+    lastPlay() +
+    '<div class="status">' +
     '<button class="heat" data-a="alarm" title="Báo động ' +
     v.heat +
     '/4">' +
@@ -1113,18 +1124,6 @@ function board(mine, can) {
     '</button></div>' +
     '<div class="hand-bar"><div class="hand-tools">' +
     tool('fan', 'fan', fanOpen ? 'Thu gọn bài' : 'Xòe rộng bài', 'fan-btn') +
-    '</div>' +
-    '<div class="turn-status" title="' +
-    esc(v.players[v.turn].name) +
-    ' · ' +
-    v.due +
-    ' lần rút"><span class="direction ' +
-    (v.dir > 0 ? 'reverse' : '') +
-    '">' +
-    glyph('arrow') +
-    '</span>' +
-    badges() +
-    (v.bonus ? ' +' + v.bonus : '') +
     '</div>' +
     drawHUD +
     '<output class="range"></output></div>' +
@@ -1171,14 +1170,14 @@ function board(mine, can) {
     '</div></div>' +
     '<div class="drop">' +
     glyph('draw') +
-    '</div><div class="hint"></div><div class="target-mode">' +
+    '</div><div class="target-mode">' +
     glyph('target') +
     ' Chọn đối thủ ' +
     tool('cancel', 'close', 'Hủy') +
     '</div>' +
     privateAction() +
     '<div class="sr" role="status">' +
-    (v.phase === 'end' ? 'Ván đã kết thúc' : mine ? 'Lượt của bạn' : 'Lượt của ' + esc(v.players[v.actor].name)) +
+    (v.phase === 'end' ? 'Ván đã kết thúc' : mine ? 'Đến lượt của bạn' : 'Lượt của ' + esc(v.players[v.actor].name)) +
     '</div></section>'
   )
 }
@@ -1270,7 +1269,7 @@ document.addEventListener('pointermove', (e) => {
     drag.ghost = ghost
     el.classList.add('dragging')
     document.body.dataset.drag = k
-    if (['aim', 'hook', 'blind'].includes(k)) startTarget(k)
+    if (['aim', 'hook', 'trade', 'blind'].includes(k)) startTarget(k)
   }
   moveAnchor(drag.ghost, { x: e.clientX, y: e.clientY })
   $('.drop').classList.toggle('over', inTable(e.clientX, e.clientY))
@@ -1324,16 +1323,6 @@ document.addEventListener('keydown', (e) => {
     closeMenu()
   }
 })
-document.addEventListener('pointerover', (e) => {
-  const el = e.target.closest('.strip .card')
-  if (!el || e.pointerType === 'touch') return
-  $('.hint').textContent = cards[el.dataset.a.split(':')[1]]?.[1] || ''
-})
-document.addEventListener('pointerout', (e) => {
-  if (e.target.closest('.strip .card') && $('.hint'))
-    $('.hint').textContent = ''
-})
-
 // Measure before replacing the hand. A dragged card leaves from the drop point.
 let released = null,
   chosenCard = null
@@ -1505,12 +1494,113 @@ window.cardSound = (type, pan, delay = 0) => {
   src.start(t)
 }
 
+// Keep the previous hands on screen until the two sealed cards cross.
+// This also queues a resulting elimination behind the private reveal.
+let dealTimer
+function exchangeMotion(table, duration) {
+  const next = v
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+  const low = document.body.dataset.gfx === 'low'
+  table.inert = true
+  table.classList.add('in-flight', 'dealing')
+  clearTimeout(turnTimer)
+  const layer = document.createElement('div')
+  layer.className = 'sealed-deal'
+  layer.setAttribute('aria-hidden', 'true')
+  table.append(layer)
+  const w = innerWidth, h = innerHeight
+  const size = Math.min(144, w * .246, h * .275)
+  layer.style.setProperty('--piece', size + 'px')
+  const cx = w / 2, cy = h * .46
+  const point = i => {
+    if (i === next.me) {
+      const sealed = cardRect($('.strip .sealed'))
+      return sealed ? [sealed.x, sealed.y] : [cx, h * .86]
+    }
+    const seat = $('.seat[data-seat="' + i + '"]')
+    const r = seat.getBoundingClientRect()
+    return r.width ? [r.left + r.width / 2, r.bottom + 8] :
+      [w * ({left:.09, right:.91, across:.5}[seat.dataset.slot]), h * .2]
+  }
+  const timing = { duration, fill: 'both' }
+  const path = (x, y, tilt, scale) =>
+    'translate3d(' + (x - cx) + 'px,' + (y - cy) + 'px,0) rotate(' + tilt + 'deg) scale(' + scale + ')'
+  const a = next.move.actor, b = next.move.target
+  for (const [from, to, side] of [[a,b,-1],[b,a,1]]) {
+    const [x0,y0] = point(from), [x1,y1] = point(to)
+    const face = to === next.me && next.received
+    const piece = document.createElement('div')
+    piece.className = 'deal-piece'
+    piece.innerHTML = '<div class="deal-flip"><div class="seal-back"></div>' +
+      (face ? card(face) : '') + '</div>'
+    layer.append(piece)
+    const offset = size * .69 * side
+    const rest = path(cx + offset, cy, side * 7, .94)
+    const show = path(face ? cx : cx - offset, cy, face ? 0 : -side * 7, face ? 1.2 : .94)
+    const frames = reduced ? [
+      { opacity: 0 }, { opacity: 1, offset:.15 }, { opacity:1, offset:.86 }, { opacity:0 }
+    ] : [
+      { transform:path(x0,y0,side * 23,.35), opacity:0, easing:'ease-out' },
+      { transform:rest, opacity:1, offset:.22 },
+      { transform:rest, offset:.31, easing:'ease-in' },
+      { transform:path(cx,cy + side * size * .36,-side * 13, side > 0 ? 1.1 : .82), offset:.43, easing:'ease-out' },
+      { transform:path(cx - offset,cy,-side * 5,.96), offset:.56, opacity:1 },
+      { transform:show, offset:.68, opacity:face || next.received == null ? 1 : 0 },
+      { transform:show, offset:.83, easing:'ease-in' },
+      { transform:path(x1,y1,-side * 18,.38), opacity:0 },
+    ]
+    if (reduced) piece.style.transform = rest
+    piece.animate(frames, timing)
+    if (face) {
+      piece.style.zIndex = 2
+      const flip = piece.firstElementChild
+      const bomb = face === 'coal'
+      flip.animate([
+        { transform:'rotateY(0)' }, { transform:'rotateY(0)', offset:.54 },
+        { transform:'rotateY(180deg)', offset:reduced ? .55 : .67 },
+        { transform:'rotateY(180deg)' },
+      ], timing)
+      if (bomb && !reduced) flip.lastElementChild.animate(
+        [0, -4, 5, -3, 2, 0].map(deg => ({transform:'rotateY(180deg) rotate(' + deg + 'deg)'})),
+        {delay:duration * .66, duration:duration * .15})
+    }
+  }
+  const sealed = $('.strip .sealed')
+  if (sealed) sealed.style.visibility = 'hidden'
+  if (!low && !reduced) {
+    for (let j = 0; j < (document.body.dataset.gfx === 'high' ? 14 : 6); j++) {
+      const spark = document.createElement('i')
+      layer.append(spark)
+      const angle = j * 2.4
+      const reach = size * (j % 2 ? 1.6 : 1.18)
+      spark.animate([{opacity:0}, {opacity:1,offset:.18}, {
+        opacity:0, transform:path(cx + Math.cos(angle) * reach, cy + Math.sin(angle) * reach, j * 40, .3)
+      }], {delay:duration * .41, duration:duration * .28, easing:'ease-out'})
+    }
+  }
+  window.cardSound('riffle', -.45)
+  window.cardSound('riffle', .45, duration * .00016)
+  window.cardSound('slide', 0, duration * .00038)
+  window.cardSound(next.received === 'coal' ? 'fuse' : 'land', 0, duration * .00063)
+  dealTimer = setTimeout(() => {
+    if (v === next && table.isConnected) drawBoard(null)
+  }, duration)
+}
 function render() {
-  const steps = prevV && v.rev === prevV.rev + 1 ? Ember.timeline(v) : []
+  clearTimeout(dealTimer)
+  const fresh = prevV && v.rev === prevV.rev + 1
+  if (fresh && v.move?.kind === 'exchange' && $('.table')) {
+    const blast = v.move.out == null ? 0 : 2700
+    const remaining = room ? room.remaining : Ember.lockMs(v)
+    lockUntil = performance.now() + remaining
+    if (remaining - blast > 180) return exchangeMotion($('.table'), remaining - blast)
+  }
+  const steps = fresh ? Ember.timeline(v) : []
   if (steps.length && $('.table')) {
     return present(prevV, v, steps, drawBoard)
   }
-  lockUntil = performance.now() + (room?.remaining || 0)
+  const privateBeat = fresh && ['hold','release','ignite'].includes(v.move?.kind)
+  lockUntil = performance.now() + (room ? room.remaining : privateBeat ? Ember.lockMs(v) : 0)
   drawBoard(null)
 }
 function handRange() {
@@ -1590,6 +1680,21 @@ function drawBoard(presentation) {
   table.classList.toggle('duel', v.players.filter((p) => p.alive).length === 2)
   table.classList.toggle('new-turn', mine && prevV?.actor !== v.me)
   const strip = $('.strip')
+  if (v.submitted) {
+    const sealed = strip.children[v.sealedIndex]
+    sealed.className = 'card covered sealed'
+    sealed.disabled = true
+    sealed.setAttribute('aria-label', 'Đã khóa lá đổi')
+    sealed.replaceChildren()
+    sealed.scrollIntoView({ block:'nearest', inline:'center' })
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      sealed.animate([
+        { transform:'perspective(500px) rotateY(88deg) translateY(-12px)' },
+        { transform:'perspective(500px) rotateY(0deg) translateY(0)' },
+      ], {duration:250, easing:'ease-out'})
+    }
+    window.cardSound('riffle', 0)
+  }
   const counts = {
     cluster: '+3',
     plus: '+2',
@@ -1601,7 +1706,7 @@ function drawBoard(presentation) {
     skip: '−1',
   }
   Array.from(strip.children).forEach((el, i) => {
-    if (!table.classList.contains('taking') && counts[v.hand[i]])
+    if (!el.disabled && !table.classList.contains('taking') && counts[v.hand[i]])
       el.dataset.count = counts[v.hand[i]]
   })
   if (mine && v.phase === 'block')
@@ -1661,11 +1766,35 @@ function drawBoard(presentation) {
   if (['pick', 'place'].includes(v.move?.kind) && prevV && prevV.rev !== v.rev)
     effect(prevV, v, { key: v.move.kind })
   if (prevV && prevV.rev !== v.rev) {
+    const bomb = strip.querySelector('[data-a="hand:coal"]')
+    const acquired = bomb && !prevV.blind && (!prevV.hand.includes('coal') || v.received === 'coal')
+    if (acquired && v.players[v.me].alive) {
+      bomb.scrollIntoView({ block:'nearest', inline:'center' })
+      bomb.classList.add('lit-fuse')
+      if (v.move?.kind === 'hold' && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        const from = before.origin('hold')
+        const end = cardRect(bomb)
+        const dx = (from?.x ?? end.x) - end.x
+        bomb.animate([
+          { transform:'translate(' + dx + 'px,-12%) rotateY(86deg)', opacity:.35 },
+          { transform:'translate(' + dx * .5 + 'px,-26%) scale(1.16) rotate(-5deg)', opacity:1, offset:.34 },
+          { transform:'translateY(5%) rotate(2deg)', offset:.79 },
+          { transform:'translateY(-3%)', offset:.91 },
+          { transform:'translateY(0)' },
+        ], {duration:740, easing:'ease-out'})
+        window.cardSound('land', 0, .48)
+      }
+      if (v.move?.kind !== 'exchange') window.cardSound('fuse', 0)
+      if (!v.autoSaved) showEffect('bomb', 'Bạn đang giữ bom · Chỉ bạn thấy', 'bad')
+    }
+    if (v.autoSaved && v.players[v.me].alive)
+      showEffect('shield', 'Đã tự gỡ 1 bom · Bạn vẫn giữ 1 bom', 'good')
     const shields = (hand) => hand.filter((k) => k === 'ice').length
     if (
       v.players[v.me].alive &&
       !v.blind &&
       !prevV.blind &&
+      !v.autoSaved && !acquired && v.move?.kind !== 'exchange' &&
       v.phase !== 'hide' &&
       shields(prevV.hand) > shields(v.hand)
     ) {
@@ -1675,19 +1804,18 @@ function drawBoard(presentation) {
           : 'Bạn mất Gỡ Bom khi chuyển bài'
       showEffect('shield', source, 'bad broken')
     }
-    if (v.move?.returned != null)
-      showEffect('bomb', 'Bom đang giữ đã trở lại chồng rút', 'swap')
+    if (v.move?.kind === 'release') showEffect('shield', 'Chọn nơi đặt lại bom', 'good')
     if (v.move?.out != null) {
       const defeated = v.move.out
       const label =
         (defeated === v.me ? 'Bạn' : v.players[defeated].name) + ' đã bị loại'
-      $('.sr').textContent = label
+      $('.table > .sr').textContent = label
       $('#impact').replaceChildren()
     }
     if (v.move?.mixed)
       showEffect('cards', 'Đã xáo các lá góp vào chồng rút', 'swap')
     if (v.move?.kind === 'place') table.classList.add('bomb-wave')
-    if (['aim', 'push', 'hook', 'blind', 'plus'].includes(v.move?.kind))
+    if (['aim', 'push', 'hook', 'trade', 'blind', 'plus'].includes(v.move?.kind))
       attackLine(v.move.actor, v.move.target ?? v.turn)
   }
   prevV =
@@ -1733,7 +1861,7 @@ document.addEventListener('click', (e) => {
     return show(
       '<h2>Tỷ lệ bom</h2><p>' +
         esc($('.meter').title) +
-        '</p><p>Kim chỉ tỷ lệ bom trong chồng bài. Nếu bạn đã biết lá đầu, kim chỉ 0% hoặc 100%. Vùng đỏ bắt đầu khi tỷ lệ vượt 35%.</p>',
+        '</p><p>Dấu ≤ là mức tối đa vì có thể có bom được giữ kín. Nếu bạn đã biết lá đầu, kim chỉ 0% hoặc 100%. Vùng đỏ bắt đầu khi tỷ lệ vượt 35%.</p>',
     )
   if (targeting && (a === 'cancel' || a === 'menu')) {
     cancelTarget()
@@ -1841,17 +1969,19 @@ document.addEventListener('click', (e) => {
   if (a.startsWith('do:')) return act(a.slice(3))
   if (a === 'guide')
     return show(
-      '<h2>Cách chơi</h2><p>Chạm chồng bài sáng trên bàn để rút. Kéo lá bài ra giữa bàn hoặc chạm để xem và đánh. Với Mù, Cướp bài và Chỉ định, chọn người có viền sáng.</p>' +
-        '<p><b>Né Lá Bom Nổ và trụ lại đến cuối ván!</b> Mỗi người nhận Gỡ Bom, Mắt cú, Lối thoát và 1 lá ngẫu nhiên trong nhóm Quay gót, Gây nhiễu, Đào sâu. Mọi bàn bắt đầu với 3 quả bom.</p>' +
+      '<h2>Cách chơi</h2><p>Chạm chồng bài sáng trên bàn để rút. Kéo lá bài ra giữa bàn hoặc chạm để xem và đánh. Với Mù, Cướp bài, Giao Dịch Ngầm và Chỉ định, chọn người có viền sáng.</p>' +
+        '<p><b>Né Lá Bom Nổ và trụ lại đến cuối ván!</b> Mỗi người nhận Gỡ Bom, Mắt cú, Lối thoát và 1 lá ngẫu nhiên trong nhóm Quay gót, Gây nhiễu, Đào sâu. Bàn 2, 3, 4 người có lần lượt 2, 3, 4 bom và 1, 1, 2 lá Gỡ Bom dự phòng trong chồng rút.</p>' +
         '<p><b>Đến lượt bạn</b>, hãy đánh bao nhiêu lá tùy thích rồi rút bài. Bạn cũng có thể rút ngay. Mỗi lần rút an toàn, mức báo động tăng 1 vạch. Đủ 4 vạch, cả bàn mở 1 thẻ sự kiện.</p>' +
         '<p><b>Rút trúng Lá Bom Nổ?</b> Đánh Gỡ Bom trong 10 giây, rồi chọn vị trí đặt lại. Khi bị Mù, chọn sai một lần là nổ. Không có lá cứu hợp lệ hoặc hết giờ cũng bị loại.</p>' +
-        '<p><b>Giữ bom</b> thay cho gỡ nếu còn một lá khác và chồng vẫn có bom. Chỉ 1 quả được giữ trên toàn bàn. Bom không chuyển chủ. Đánh hoặc mất lá khác cuối cùng thì bom nổ trước khi hiệu ứng lá đó được áp dụng. Có thể dùng Gỡ Bom ở lượt mình để trả bom. Khi ai đó rút quả cuối trong chồng, bom đang giữ tự quay lại ngẫu nhiên.</p>' +
+        '<p><b>Giữ Bom</b> đổi lấy quả vừa rút nếu còn lá khác trên tay và còn bom trong chồng. Không ai thấy bạn giữ bom. Có thể gỡ trong lượt mình, góp úp hoặc chuyển qua cướp bài, trao đổi và sự kiện. Chỉ còn bom trên tay thì nổ. Khi rút quả cuối, quả giữ lâu nhất trở về chồng.</p>' +
+        '<p><b>Hai bom</b> trên tay sau khi đổi hoặc cướp sẽ tự dùng một Gỡ Bom và xáo lại quả dư. Không đủ lá cứu thì nổ. Nếu rút thêm bom từ chồng, bạn có 10 giây để gỡ như thường lệ.</p>' +
+        '<p><b>Giao Dịch Ngầm</b> cần còn ít nhất 1 lá để đổi. Chọn một người còn bài. Họ có thể chặn bằng Cửa sắt. Mỗi bên chạm một lá để khóa, kể cả bom. Hết 10 giây máy chọn ngẫu nhiên cho bên chưa chọn. Hai lá đổi cùng lúc, chỉ người nhận thấy mặt lá.</p>' +
         '<p><b>Rút +2</b> chuyển 2 lần rút cho người kế. Đánh nối sẽ cộng thêm 2. Cướp bài cho chọn 1 lá úp nếu đối thủ không chặn. Góp bài lần lượt thu 1 lá do mỗi người tự chọn và xáo vào chồng rút.</p>' +
         '<p><b>Phải rút nhiều lá?</b> Ô Cần rút bên phải cho biết bạn còn phải rút bao nhiêu lá. Bạn có thể đánh bài giữa các lần rút. Lối thoát giúp bỏ qua 1 lần. Thoát hiểm giúp bỏ qua tất cả. Đánh lá Chuyển lượt để người kế tiếp rút thay bạn số lá còn phải rút, cộng thêm 1 lá.</p>' +
         '<p><b>Bom chùm</b> có một bản trong chồng rút. Chọn vị trí tính từ trên cùng. Chọn 2–4 sẽ chèn bom ở vị trí 2, 3 và 4. Chỉ bạn biết vị trí. Bạn vẫn phải rút. Xáo bài trộn lại cả chồng, kể cả cụm bom, và giữ nguyên mức báo động.</p>' +
         '<p><b>Đồng hồ</b> cho bạn 30 giây mỗi lần rút. Hết giờ, bạn tự rút. Xem bài và chặn có 10 giây, xếp bài và đặt bom có 15 giây. Hết giờ sẽ đóng phần xem, cho lấy bài, giữ nguyên thứ tự hoặc đặt bom ngẫu nhiên. Thời gian đọc thẻ và làm các thao tác này không tính vào 30 giây.</p>' +
-        '<p><b>Đọc thẻ</b> theo nhịp chủ phòng chọn. Lá bạn vừa đánh bay thẳng xuống bàn. Chạm để thu gọn thẻ khác. Trong phòng mạng, thu gọn không chuyển lượt sớm. Biểu tượng khiên cho biết số lá Gỡ Bom riêng của bạn.</p>' +
-        '<p><b>Tỷ lệ bom</b> cho biết có bao nhiêu Lá Bom Nổ trong chồng bài. Ví dụ, 2 bom trong 10 lá là 20%. Khi dùng Mắt cú hoặc Xếp bẫy, kim chỉ 0% hoặc 100% nếu bạn biết lá trên cùng. Vùng đỏ bắt đầu trên 35%.</p>' +
+        '<p><b>Đọc thẻ</b> theo nhịp chủ phòng chọn. Lá bạn vừa đánh bay thẳng xuống bàn. Chạm để thu gọn thẻ khác. Trong phòng mạng, thu gọn không chuyển lượt sớm.</p>' +
+        '<p><b>Tỷ lệ bom</b> hiển thị giới hạn trên (≤) để giữ bí mật cho người cầm bom. Khi dùng Mắt cú hoặc Xếp bẫy, kim chỉ 0% hoặc 100% nếu bạn biết lá trên cùng. Vùng đỏ bắt đầu trên 35%.</p>' +
         button('catalog', 'Xem tất cả thẻ', 'gold'),
     )
   if (a === 'catalog')
@@ -1881,6 +2011,7 @@ document.addEventListener('click', (e) => {
       released = null
     }
     if (kind === 'hand' && v.actor === v.me) {
+      if (v.phase === 'trade') return act('offer:' + chosenCard)
       if (v.phase === 'pool') return act('give:' + chosenCard)
       if (v.phase === 'defuse') {
         if (v.blind) return act('save:' + chosenCard)
@@ -1909,7 +2040,7 @@ document.addEventListener('click', (e) => {
           ? button('do:release', 'Gỡ bom đang giữ', 'gold')
           : '') +
         (actions.length
-          ? ['aim', 'hook', 'blind'].includes(k)
+          ? ['aim', 'hook', 'trade', 'blind'].includes(k)
             ? button('target:' + k, glyph('target') + ' Chọn đối thủ', 'gold')
             : button('do:' + k, 'Đánh bài', 'gold')
           : '') +

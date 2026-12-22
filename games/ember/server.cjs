@@ -38,7 +38,7 @@ const hudFiles = [
   'games/guess/hud/kit.svg',
   'games/guess/hud/eliminated.svg',
 ]
-const cityFiles = ['index.html','board.js','rules.js','city.js','sprites.js','stickers.webp','map.js','cover.webp','game.js','hoa.js','table.js','extras.webp','cinema.js','porcelain.js','effects.js']
+const cityFiles = ['index.html','board.js','rules.js','city.js','sprites.js','stickers.webp','companion.js','map.js','cover.webp','game.js','hoa.js','table.js','extras.webp','cinema.js','porcelain.js','effects.js']
   .map(f => 'games/typhu/' + f)
 const check = (ok, why) => {
   if (!ok) throw Error(why)

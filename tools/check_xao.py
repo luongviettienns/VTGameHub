@@ -108,6 +108,12 @@ try:
         b.click('#retry')
         assert len(code) == 6
         b.wait_for_selector('#lobby')
+        b.click('[data-chair="3"]')
+        a.wait_for_function('room.chairs[1]===3')
+        a.click('[data-chair="3"]')
+        b.wait_for_function('room.seatOffer?.[0]===0')
+        b.click('[data-chair="0"]')
+        a.wait_for_function('room.chairs[0]===3&&room.chairs[1]===0')
         a.click('#start')
         assert a.evaluate('room.names.length') == 2
         for p in (a,b):

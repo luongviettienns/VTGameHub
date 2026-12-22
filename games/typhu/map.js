@@ -8,7 +8,7 @@ const guide = document.querySelector('#guide')
 const atlas = new Image()
 atlas.src = 'stickers.webp'
 const scene = new T.Scene(), camera = new T.OrthographicCamera(-1,1,1,-1,.1,120)
-const TAU = 2*Math.PI, clamp=(x,min,max)=>Math.max(min,Math.min(max,x))
+const clamp=(x,min,max)=>Math.max(min,Math.min(max,x))
 const reduced = matchMedia('(prefers-reduced-motion:reduce)')
 const models = {}
 const levels = ['low','medium','high']
@@ -22,24 +22,21 @@ try {
   const n=levels.indexOf(localStorage.getItem('vt.typhu.quality'))
   if(n>=0) quality=n
 } catch {}
-let renderer, ready=false, W,H,safe,scale,base,angle,zoom=1,panX=0,panY=0,portrait
-let rotate, focus, travel, rolling, selected=null, hover='', player=0, messageUntil=0
+let renderer, ready=false, W,H,safe,scale,base,zoom=1,panX=0,panY=0,portrait
+let focus, travel, rolling, selected=null, hover='', player=0, messageUntil=0
 let game=null, seats=1, first=0, picking=false, building=false
 let wasActive=false,lastBoard=0
 let regions=[], frames=0, previous=0, idleTime=0, dirty=true
-const front=.057
-let slope, rise, overviewAngle
+const angle=.057, slope=Math.sin(.835), rise=Math.cos(.835)
+const touchScreen=matchMedia('(pointer:coarse)')
 function resize() {
   W=innerWidth;H=innerHeight
   const style=getComputedStyle(document.querySelector('#safe'))
   safe=['Top','Right','Bottom','Left'].map(key=>parseFloat(style['padding'+key])||0)
   const tall=W<H
-  const pitch=tall?1.016:.835
-  slope=Math.sin(pitch);rise=Math.cos(pitch)
   if(portrait!==tall){
     portrait=tall
-    angle=overviewAngle=(tall?-TAU/4:0)+front
-    zoom=1;panX=panY=0;rotate=focus=null;selected=null
+    zoom=1;panX=panY=0;focus=null;selected=null
   }
   const {dpr,pixels}=detail[quality]
   renderer.setPixelRatio(Math.min(devicePixelRatio,dpr,Math.sqrt(pixels/(W*H))))
@@ -53,12 +50,24 @@ function resize() {
   setCamera()
   dirty=true
 }
+function walletHeight(width){return Math.max(40,width*.47)}
+function hudRadius(){return Math.max(41,51*scale)}
+function walletLayout(){
+  const step=hudRadius()+3,width=W-safe[1]-safe[3]-18
+  const gutter=room?143:0
+  const available=width-gutter-3*step
+  const stacked=available<game.count*68
+  const cell=Math.min(106*scale,(stacked?width:available)/game.count)
+  const height=walletHeight(cell)
+  const y=stacked?step+height/2:step*.55
+  return {offset:stacked?0:gutter,cell,y,bottom:7+Math.max(step,y+height/2)}
+}
 function setCamera() {
   const a=Math.abs(Math.cos(angle)),b=Math.abs(Math.sin(angle))
   const width=26.98*a+17.68*b, depth=17.68*a+26.98*b
   const spaceW=W-safe[1]-safe[3],spaceH=H-safe[0]-safe[2]
-  const lower=scale*(picking?(!game&&seats>1?187:149):game?114:travel||rolling?80:portrait?154:Math.cos(angle)<-.7 && spaceW<885?76:22)
-  const upper=game?(spaceW<473?93:61*scale):portrait?90*scale:31*scale
+  const lower=scale*(picking?(!game&&seats>1?187:149):game?114:travel||rolling?80:portrait?154:22)
+  const upper=game?walletLayout().bottom:portrait?90*scale:31*scale
   const side=portrait?14:Math.max(94,114*scale)
   base=Math.min((spaceW-side)/width,(spaceH-upper-lower)/(depth*slope+.85))
   base=Math.max(5,base)
@@ -174,7 +183,7 @@ async function loadTown(){
       gl_FragColor=vec4(col,1.);
     }`
   }))
-  water.position.y=-.77;water.rotation.x=-TAU/4;scene.add(water)
+  water.position.y=-.77;water.rotation.x=-Math.PI/2;scene.add(water)
 }
 function put(key,x,y,w,rot=0){
   const [l,t,sw,sh]=stickers[key], h=w*sh/sw
@@ -199,6 +208,12 @@ function hit(x,y){
   }
   return nearest
 }
+function lotMarker(x,y,size,occupied,built){
+  // The camera foreshortens the tile vertically. Fit even the occupied corner at overview zoom.
+  const height=1.28*size*slope
+  if(occupied)return [x+size*.35,y-height*.16,height*.58]
+  return built?[x,y,height*.94]:[x+size*.26,y,height*.78]
+}
 function paintMap() {
   const size=base*zoom
   const destination=travel?.end
@@ -210,21 +225,33 @@ function paintMap() {
       destination===i || selected===i || hover==='tile'+i || game?.phase==='manage'&&i===player
     if(active)put('focus',x,y,size*1.21)
     const [u,v]=stops[i].pos
-    const occupied=travel ? Math.hypot(token().position.x-u,token().position.z-v)<.83 : i===player
-    if(!occupied)put(i===13?'flower':stops[i].icon,x,y,size*(active?.975:.852))
-    else if(!travel && !active)put('here',x,y-size*.206,size*1.46)
-    if(game){
-      const board=travel?.before||game
-      if(board.trap.includes(i))put('tagbanana',x,y+size*.23,Math.max(24,size*.83))
-      const owner=board.owner[i]
-      if(owner>=0&&!TownFx.hides(i))put((board.house[i]?'house':'plot')+owner,x+size*.398,y-size*.23,Math.max(12,size*.62))
-      const others=[]
-      game.pos.forEach((p,k)=>{if(k!==game.current&&!game.out[k]&&p===i)others.push(k)})
-      const pin=Math.max(9,size*.49)
-      others.forEach((k,j)=>put('seatPin'+k,x+(j-(others.length-1)/2)*pin*.89,y+size*.29,pin))
-    }
+    const current=travel ? Math.hypot(token().position.x-u,token().position.z-v)<.83 : i===player
+    const occupied=current||game?.pos.some((p,k)=>p===i&&k!==game.current&&!game.out[k])
+    const board=travel?.before||game
+    const owner=board?.owner[i]??-1
+    if(owner>=0){
+      const built=board.house[i]
+      if(!occupied)put((built?'estate':'claim')+owner,x,y,size*1.28,.045)
+      const [px,py,w]=lotMarker(x,y,size,occupied,built)
+      if(!built&&!occupied)put(stops[i].icon,x-size*.24,y,size*.68)
+      if(!TownFx.hides(i))put((built?'house':'plot')+owner,px,py,w)
+    }else if(!occupied)put(i===13?'flower':stops[i].icon,x,y,size*(active?.975:.852))
+    if(current&&!travel&&!active)put('here',x,y-size*.206,size*1.46)
+    if(board?.trap.includes(i))put('tagbanana',x,y+size*.23,Math.max(24,size*.83))
     if(size>36 && !occupied) put('no'+i,x-size*.439,y-size*.332,Math.max(14,size*.32))
     regions.push({action:'tile'+i,x,y,w:size*1.54,h:size*1.54*slope})
+  }
+  if(game)for(let i=0;i<game.count;i++){
+    const figure=models['hero'+game.hero[i]]
+    if(!figure?.visible||game.out[i])continue
+    const {x,z}=figure.position
+    const [px,py]=project(x,.30,z)
+    const width=size*figure.scale.x
+    put('base'+i,px,py+width*.16,width*.86)
+    if(i===game.current){
+      const [,top]=project(x,figure.position.y+figure.scale.y*2,z)
+      put('seatPin'+i,px,top-Math.max(5,width*.29),Math.max(13,width*.71))
+    }
   }
   for(const [i,,sx,sy,sz,w] of signs) {
     const [x,y]=project(sx,sy,sz)
@@ -233,7 +260,7 @@ function paintMap() {
   for(const p of landmarks) {
     const [x,y]=project(p.x,p.top*.48,p.z)
     regions.push({action:'tile'+p.stop,x,y,w:size*3.2,h:size*2.23})
-    if(hover==='tile'+p.stop && !rotate && selected===null && !picking && !rolling && !game && !travel){
+    if(hover==='tile'+p.stop && selected===null && !picking && !rolling && !game && !travel){
       const [a,b]=project(p.x,p.top+.28,p.z)
       put('pin'+p.stop,a,b-8,Math.min(164*scale,Math.max(106,size*3.46)))
     }
@@ -247,25 +274,29 @@ function drawFund(i,cx,y,step,scores){
   const over=!!scores
   const amount=String(over?scores.find(row=>row.i===i).total:(travel?.before||game).bank[i])
   const k=step/112
+  if(room?.names){
+    put((!over&&game.current===i?'active':'wallet')+i,cx,y,step)
+    Book.avatar(i,cx-32*k,y,30*k)
+    Book.nick(i,cx+15*k,y-9*k,16*k,66*k)
+    Book.label(amount,cx+21*k,y+10*k,17*k,38*k,'white')
+    if(game.hero[i]>=0)regions.push({action:'inspect'+i,x:cx,y,w:step,h:walletHeight(step)})
+    if(game.out[i]||!room.connected[i])put(game.out[i]?'suspended':'offline',cx,y+19*k,78*k)
+    return
+  }
   put((!over&&game.current===i?'turn':'funds')+i,cx,y,step)
   if(game.hero[i]>=0){
     put('face'+game.hero[i],cx-46*k,y-14*k,29*k)
-    regions.push({action:'inspect'+i,x:cx,y,w:step,h:Math.max(40,step*.47)})
+    regions.push({action:'inspect'+i,x:cx,y,w:step,h:walletHeight(step)})
   }
   if(game.out[i]||room&&!room.connected[i])put(game.out[i]?'suspended':'offline',cx,y+21*k,82*k)
   for(let j=0;j<amount.length;j++)
     put('digit'+amount[j],cx+(28+14*(j-(amount.length-1)/2))*k,y,17*k)
 }
-function tableHud(now,left,right,top,bottom,s,step){
+function tableHud(left,right,top,bottom,s){
   const width=right-left,mid=(right+left)/2
-  const compact=width<455
   if(game){
-    const narrow=compact||room&&width<736
-    const offset=room&&!narrow?151:0
-    const cell=Math.min(106*s,(width-offset-(narrow?0:3*step))/game.count)
-    const y=top+(narrow?step+16:step*.55)
-    drawFunds(left+offset+cell/2,y,cell)
-
+    const {offset,cell,y}=walletLayout()
+    drawFunds(left+offset+cell/2,top+y,cell)
   }
   if(travel){
     const locked=travel,{a,b}=locked
@@ -284,6 +315,7 @@ function tableHud(now,left,right,top,bottom,s,step){
   if(game){
     if(game.phase==='hoa'||game.phase==='pick')return
     if(me!==game.current){
+      if(TownFx.caption(mid,bottom-35*s))return
       put('your'+game.current,mid,bottom-35*s,114*s)
       if(game.notice){
         const kind=game.notice.kind,id=PhoGame.powers.indexOf(kind)
@@ -310,7 +342,7 @@ function tableHud(now,left,right,top,bottom,s,step){
       button('hand','status',mid+1.5*step,y,step)
       stripNumber(game.hand[me].length,mid+1.92*step,y-16*s,16*s)
       const note=game.notice
-      if(note){
+      if(!TownFx.caption(mid,y-42*s)&&note){
         const idx=PhoGame.powers.indexOf(note.kind)
         const label=note.kind==='shield'?'blocked':idx>=0?'power'+idx:'tag'+note.kind
         put(label,mid,y-42*s,stickers[label][2]*s/2)
@@ -334,6 +366,7 @@ function tableHud(now,left,right,top,bottom,s,step){
   slots.push(['done','done'])
   const dx=Math.min(127*s,width/slots.length)
   slots.forEach(([action,key],i)=>button(action,key,mid+(i-(slots.length-1)/2)*dx,cy,dx))
+  if(TownFx.caption(mid,cy-52*s))return
   const move=game.last,tags=['your'+game.current]
   if(move.stolen)tags.push('take'+move.stolen)
   if(move.bonus)tags.push('gain1')
@@ -353,13 +386,14 @@ function tableHud(now,left,right,top,bottom,s,step){
 function paintHud(now) {
   const s=scale, top=safe[0]+7, bottom=H-safe[2]-7
   const left=safe[3]+9, right=W-safe[1]-9, middle=(left+right)/2
-  const small=right-left<555, radius=Math.max(41,51*s), step=radius+3
+  const small=right-left<555, radius=hudRadius(), step=radius+3
   const row=top+radius*.52
   const logoWidth=Math.min((portrait?202:177)*s,right-left-3*step,portrait?W:W*.137)
   if(!game)put('logo',left+logoWidth/2,top+logoWidth*.196,logoWidth)
   button('home','home',right-radius*.5,row,radius)
   button('quality',levels[quality],right-radius*.5-step,row,radius)
-  button('spin','spin',right-radius*.5-step*2,row,radius)
+  if(!game&&!travel&&location.protocol!=='file:')button('entryMenu','openMenu',right-2*step-39,row,76)
+  if(game&&!travel)button('book','manual',right-radius*.5-step*2,row,radius)
   if(messageUntil>now) put('mode'+quality,right-1.5*step,row+radius,142*s)
   const x=right-radius/2
   const gap=small?8:5
@@ -377,7 +411,7 @@ function paintHud(now) {
   } else if(zoom>1.01) button('center','aim',x,(row+bottom)*.5,radius)
   const by=bottom-37*s
   if(game||picking||rolling||travel){
-    tableHud(now,left,right,top,bottom,s,step)
+    tableHud(left,right,top,bottom,s)
     return
   }
   if(!travel)button('roll','roll',right-83*s,by,166*s)
@@ -394,7 +428,6 @@ function paintHud(now) {
   } else if(!travel) {
     const width=Math.min(195*s,right-left-171*s)
     button('guide','explore',left+width*.5,by+3*s,width)
-    if(portrait && H>W*2.09) put('guide',middle,by-142*s,242*s)
   }
 }
 
@@ -414,8 +447,7 @@ function locate(i,auto=true){
   const [x,z]=stops[i].pos
   const cx=place ? (place.x*.74+x*.26) : x
   const cz=place ? (place.z*.74+z*.26) : z
-  const from=[panX,panY,zoom,angle]
-  if(place)angle=front+TAU*Math.round((angle-front)/TAU)
+  const from=[panX,panY,zoom]
   panX=panY=0;zoom=1
   setCamera()
   const size=place?clamp(Math.min(W/7.6,H/6.8),39,105):Math.max(48,from[2]*base)
@@ -423,13 +455,12 @@ function locate(i,auto=true){
   const [u,v]=project(cx,place ? .58 : .29,cz)
   const tx=(W*.5-u)*target
   const ty=(H*.5-v)*target+(portrait?10:-18)*scale
-  focus={start:performance.now(),from,to:[tx,ty,target,angle]}
-  ;[panX,panY,zoom,angle]=from
+  focus={start:performance.now(),from,to:[tx,ty,target]}
+  ;[panX,panY,zoom]=from
   setCamera()
 }
 function overview(){
   focus=null
-  angle=overviewAngle
   selected=null
   setZoom(1)
 }
@@ -459,6 +490,7 @@ function tableAction(action){
   }
 }
 function activate(action) {
+  if(Book.handle(action)||Entry.input(action))return
   if(gallery>=0){
     if(action==='back'||action==='next'){
       const delta=action==='back'?-1:1
@@ -483,13 +515,6 @@ function activate(action) {
     return
   }
   if(rolling||travel)return
-  if(action==='spin' && !rotate){
-    rotate={start:performance.now(),from:angle}
-    overviewAngle=angle+TAU/4
-    panX=panY=0;zoom=1;focus=null;selected=null
-    return
-  }
-  if(rotate)return
   if(action==='center'){overview();return}
   if(action==='plus'||action==='minus'){
     focus=null;setZoom(zoom*(action==='plus'?1.34:1/1.34));return
@@ -510,14 +535,48 @@ function token(){
   const id=game?.hero[game.current]
   return id>=0?models['hero'+id]:models.pawn
 }
+// Offsets are in board units. Preserve the roster order when several pieces share a stop.
+const groups=[
+  [],[[0,0,.81]],[[-.36,0,.54],[.36,0,.54]],
+  [[0,-.41,.43],[-.36,.36,.43],[.36,.36,.43]],
+  [[-.36,-.43,.42],[.36,-.43,.42],[-.36,.4,.42],[.36,.4,.42]]
+]
+function formation(i,tile,moverTile){
+  let rank=0,count=0
+  for(let k=0;k<game.count;k++){
+    if(game.out[k]||game.hero[k]<0||(k===game.current?moverTile:game.pos[k])!==tile)continue
+    if(k===i)rank=count
+    count++
+  }
+  return groups[count][rank]||groups[1][0]
+}
 function moveToken(now){
-  let pos=stops[player].pos,height=0
+  let pos=stops[player].pos,height=0,lean=0,pitch=0,yaw=0,stretch=1
   if(travel){
     const t=reduced.matches ? travel.steps : Math.min(travel.steps,(now-travel.start)/232)
-    const n=Math.floor(t), a=t-n, f=a*a*(3-2*a)
+    const n=Math.floor(t), a=t-n
+    let f=a*a*(3-2*a)
     const dir=travel.dir||1
     const begin=stops[(64+player+dir*n)%64].pos,end=stops[(64+player+dir*(n+1))%64].pos
-    height=.49*Math.sin(Math.PI*a)
+    const arc=Math.sin(Math.PI*a),stride=Math.sin(Math.PI*t)
+    const id=game?.hero[game.current]
+    height=.49*arc
+    if(id===0){
+      // Suspension and front wheel lift, with a stronger lift on Bốc đầu.
+      height=.09*arc
+      lean=-(dir<0?.54:.14)*arc
+      yaw=.3*stride
+    }else if(id===1){
+      height=.58*arc
+      lean=.23*stride
+      stretch=1+.1*Math.sin(2*Math.PI*a)
+    }else if(id===2){
+      f=1-(1-f)**2
+      height=.17*arc;pitch=.46*arc;lean=.13*stride
+      stretch=1-.15*arc
+    }else if(id===3){
+      height=.25*arc;lean=-.17*stride;yaw=.38*stride;pitch=-.13*arc
+    }
     pos=begin.map((v,j)=>v+(end[j]-v)*f)
     if(n===travel.steps){
       player=travel.end
@@ -525,21 +584,42 @@ function moveToken(now){
       if(game){
         Show.arrive(now)
         TownFx.land(game,now)
+        if(game.hoa)Sound.play('bowl')
+        else if(game.history?.at(-1)?.delta.some(Boolean))Sound.play('coin')
         guide.textContent='P'+(game.current+1)+' đến '+stops[player].name+'. Còn '+game.bank[game.current]+' vàng.'
       }else locate(player,false)
       setCamera()
     }
   }
-  const piece=token()
-  models.pawn.visible=piece===models.pawn
-  for(let i=0;i<4;i++){
-    const hero=models['hero'+i]
-    hero.visible=hero===piece
-    if(hero.visible)hero.scale.setScalar(.77)
+  const pawn=models.pawn
+  pawn.visible=!game
+  for(let id=0;id<4;id++)models['hero'+id].visible=false
+  if(!game){
+    pawn.position.set(pos[0],.289+height,pos[1])
+    pawn.rotation.set(0,angle+.28,-height*.24,'YXZ')
+    return
   }
-  piece.position.set(pos[0],.289+height,pos[1])
-  piece.rotation.y=angle+(models.pawn.visible?.28:.045)
-  piece.rotation.z=-height*.24-(game?.reverse && travel ? .26 : 0)
+  const t=travel?Math.max(0,(now-travel.start)/232):0
+  const moverTile=!travel?player:t<.5?player:t>travel.steps-.5?travel.end:-1
+  for(let i=0;i<game.count;i++){
+    const id=game.hero[i]
+    if(id<0||game.out[i])continue
+    const hero=models['hero'+id],moving=i===game.current&&travel
+    const tile=moving?moverTile:game.pos[i]
+    const [x,z]=moving?pos:stops[tile].pos
+    const [dx,dz,sz]=tile<0?groups[1][0]:formation(i,tile,moverTile)
+    const blend=moving?Math.max(0,1-2*Math.min(t,travel.steps-t)):1
+    const k=.81+(sz-.81)*blend
+    const idle=!moving&&!reduced.matches&&quality?Math.sin(idleTime*(id===0?6:2.7)+i)*(.5*quality):0
+    const reaction=TownFx.reaction(i,now)
+    const squash=moving?stretch:1+idle*(id===0?.036:.017)-.12*reaction
+    hero.visible=true
+    hero.scale.set(k/Math.sqrt(squash),k*squash,k/Math.sqrt(squash))
+    hero.position.set(x+dx*blend,.289+(moving?height:reaction*.18),z+dz*blend)
+    hero.rotation.set(moving?pitch:id===3?.09*idle:0,
+      angle+.045+(moving?yaw:id===2?.38*idle:.045*idle),
+      moving?lean:(id===1?.096:.026)*idle+.32*reaction,'YXZ')
+  }
 }
 function tick(now) {
   requestAnimationFrame(tick)
@@ -549,27 +629,26 @@ function tick(now) {
   }
   if(problem&&problem<=now){problem=0;dirty=true}
   const fx=TownFx.live(now)
-  const active=!!(travel||rolling||rotate||focus||Show.live(now)||fx)
+  const active=!!(travel||rolling||focus||Show.live(now)||fx)
   if(wasActive&&!active)dirty=true
   wasActive=active
   const {fps,idle}=detail[quality]
   const inset=game?.hoa||game?.phase==='end'
   const rate=gallery>=0?0:active?fps:reduced.matches||inset?0:idle
+  if(TownFx.expired(now))dirty=true
   if(messageUntil && now>=messageUntil){dirty=true;messageUntil=0}
   if(!dirty && (!rate||now-previous<1000/rate-.5))return
   if(rate && !dirty && now-previous<2000/rate) previous+=1000/rate
   else previous=now
-  if(rotate||focus) {
-    const animation=rotate||focus
-    const u=reduced.matches?1:clamp((now-animation.start)/420,0,1)
+  if(focus) {
+    const u=reduced.matches?1:clamp((now-focus.start)/420,0,1)
     const f=u*u*(3-2*u)
-    if(rotate) angle=rotate.from+f*TAU/4
-    else [panX,panY,zoom,angle]=focus.from.map((v,i)=>v+(focus.to[i]-v)*f)
-    if(u===1)rotate=focus=null
+    ;[panX,panY,zoom]=focus.from.map((v,i)=>v+(focus.to[i]-v)*f)
+    if(u===1)focus=null
     setCamera()
   }
   if(rolling && (now-rolling.start>=1140||reduced.matches)){
-    travel={...rolling,start:now}
+    travel={...rolling,start:rolling.start+1140}
     rolling=null
     guide.textContent='Đi '+travel.steps+' ô'
     setCamera()
@@ -590,13 +669,13 @@ function tick(now) {
     if((game?.hoa||game?.phase==='end')&&!travel){
       if(dirty||active){
         ctx.clearRect(0,0,W,H)
-        if(game.phase==='end')Show.celebrate(now)
+        if(game.phase==='end'){Show.celebrate(now);Book.paint()}
         else Show.hoa(now)
       }
       dirty=false;frames++;return
     }
     // The HUD can animate independently over the last composited WebGL frame.
-    if(dirty||!fx||travel||rotate||focus||idle&&now-lastBoard>=1000/idle){
+    if(dirty||!fx||travel||focus||idle&&now-lastBoard>=1000/idle){
       renderer.render(scene,camera)
       lastBoard=now
     }
@@ -606,10 +685,19 @@ function tick(now) {
     regions=[]
     if(gallery<0){
       paintMap()
-      if(!room||game)paintHud(now)
+      if(!Entry.visible&&(!room||game))paintHud(now)
       TownFx.paint(now)
     }
     overlay(now)
+    Entry.paint()
+    if(!Entry.visible&&portrait&&touchScreen.matches&&!Book.open&&gallery<0&&!menu&&!aim&&!building&&!travel&&
+       (!picking||game)&&selected===null&&zoom===1&&!focus&&game?.phase!=='pick'){
+      const width=Math.min(332,W-safe[1]-safe[3]-24)
+      const y=safe[0]+(game?132:97)
+      const limit=room&&!game?H/2-190*Math.min((W-16)/442,(H-14)/396,1.26):tilePoint(54)[1]-base
+      if(y+width*.11<limit)put('landscapeHint',(W+safe[3]-safe[1])/2,y,width)
+    }
+    Book.paint()
   }
   dirty=false
   frames++
@@ -644,7 +732,7 @@ hud.onpointermove=e=>{
     if(Math.abs(x-gesture.x)>4){gesture.moved=true;heading=gesture.heading+(x-gesture.x)*.014;dirty=true}
     return
   }
-  if(rotate || travel || rolling)return
+  if(Entry.visible || Book.open || travel || rolling)return
   if(pointers.size===2){
     const next=span()
     focus=null
@@ -668,13 +756,13 @@ hud.onpointercancel=e=>{pointers.delete(e.pointerId);if(gesture)gesture.moved=tr
 hud.onpointerleave=()=>{hover='';dirty=true}
 hud.onwheel=e=>{
   e.preventDefault()
-  if(!ready || rotate || rolling || travel || gallery>=0)return
+  if(Entry.visible || Book.open || !ready || rolling || travel || gallery>=0)return
   focus=null
   setZoom(zoom*Math.exp(-.0016*e.deltaY),e.clientX,e.clientY)
 }
 document.onkeydown=e=>{
-  const action={ArrowLeft:'back',ArrowRight:'next','+':'plus','=':'plus','-':'minus',Home:'center',
-    ' ':'roll',r:'spin',R:'spin',Escape:'close',1:'go0',2:'go1',3:'go2'}[e.key]
+  const action=Entry.key(e.key)||{ArrowLeft:'back',ArrowRight:'next','+':'plus','=':'plus','-':'minus',Home:'center',
+    ' ':'roll',Escape:'close',1:'go0',2:'go1',3:'go2'}[e.key]
   if(!ready||!action||e.ctrlKey||e.altKey||e.metaKey||(e.target!==hud&&e.target!==document.body))return
   e.preventDefault()
   activate(action);dirty=true

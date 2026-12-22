@@ -17,7 +17,7 @@ test('unique draft, private hands, locked powers, no consecutive skill',()=>{
 test('reverse red hits behind, ignores rent and start',()=>{
   const g=table();g.pos[0]=2;g.pos[1]=1;g.owner[1]=1;g.house[1]=true
   assert.ok(play(g,'skill'));assert.ok(!play(g,'skill'));play(g,'roll',null,null,'R')
-  assert.equal(g.pos[0],1);assert.deepEqual(g.bank,[12,8,10,10]);assert.equal(g.last.lap,0)
+  assert.equal(g.pos[0],1);assert.deepEqual(g.bank,[16,8,10,10]);assert.equal(g.last.lap,0)
 })
 test('donation fills from bank, robbery respects shield, distance and repeat lock',()=>{
   const g=table();g.current=1;g.bank=[0,1,10,0];g.guard[2]=true
@@ -40,6 +40,8 @@ test('trap shortens red travel and expires, passive shield, two-hit limit',()=>{
     const h=table();h.owner[1]=0;h.house[4]=true;h.owner[4]=1;h.hand[0]=[kind];h.hand[1]=['shield']
     const target=kind==='bomb'?4:1
     assert.ok(play(h,'card',target,kind));assert.equal(h.hits[1],0);assert.equal(h.hand[1].length,0)
+    assert.equal(h.history.at(-1).detail,kind)
+    assert.equal(h.history.at(-1).blockedBy,1)
     h.spent=false;h.hand[0]=[kind];h.hits[1]=1
     assert.ok(play(h,'card',target,kind));assert.ok(G.immune(h,1))
     assert.ok(!G.targets(h,'swap').includes(1))
@@ -153,4 +155,47 @@ test('forfeit skips seat in pick and ends 2-player match after Chiếu Hoa',()=>
   G.tick(h,h.until,()=>0)
   assert.equal(h.phase,'end')
   assert.deepEqual(R.ranking(h).filter(r=>r.winner).map(r=>r.i),[1])
+})
+
+
+test('log keeps 32 public actions, including both assets sold to pay rent',()=>{
+  const g=table()
+  g.owner[2]=1;g.house[2]=true;g.bank[0]=0
+  g.owner[1]=0;g.house[1]=true
+  assert.ok(play(g,'roll'))
+  assert.deepEqual(g.history.at(-1).assets,[
+    {tile:1,type:'house',added:false},{tile:1,type:'land',added:false}
+  ])
+  assert.equal(g.stats[1].fees,3)
+  assert.equal(g.stats[0].steps,2)
+  assert.deepEqual(g.history.at(-1).delta,[1,3,0,0])
+  for(let i=0;i<35;i++){
+    g.phase='choose';g.pos[g.current]=0;g.turn++
+    assert.ok(play(g,'roll'))
+  }
+  assert.equal(g.history.length,32)
+  assert.equal(g.history[0].turn,g.turn-31)
+})
+
+
+test('blocked skill keeps the attacker and the defending seat in the same log entry',()=>{
+  const g=table()
+  g.current=2;g.guard[0]=true
+  assert.ok(play(g,'skill',0))
+  const e=g.history.at(-1)
+  assert.equal(e.i,2)
+  assert.equal(e.detail,'rob')
+  assert.equal(e.blockedBy,0)
+  assert.deepEqual(e.delta,[0,0,0,0])
+})
+test('leave records exactly the buildings and lots returned to the board',()=>{
+  const g=table()
+  g.owner[1]=g.owner[2]=1;g.house[1]=true;g.owner[3]=2
+  G.forfeit(g,1,0)
+  const e=g.history.at(-1)
+  assert.equal(e.kind,'leave')
+  assert.equal(e.i,1)
+  assert.deepEqual(e.assets,[{tile:1,type:'house',added:false},{tile:1,type:'land',added:false},{tile:2,type:'land',added:false}])
+  assert.deepEqual(g.owner.slice(1,4),[-1,-1,2])
+  assert.equal(g.house[1],false)
 })

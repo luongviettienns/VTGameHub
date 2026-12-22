@@ -90,6 +90,10 @@ const Live = (() => {
       throw Error(data.error)
     }
     if (data.mode && ws?.readyState === 1) message('')
+    if (data.mode === 'typhu' && data.state) {
+      data.state.ms = Math.max(0, data.state.ms - ping / 2)
+      data.state.elapsed = (data.state.elapsed || 0) + ping / 2
+    }
     if (data.clockMs) data.clockMs = Math.max(0, data.clockMs - ping / 2)
     if (data.remaining) data.remaining = Math.max(0, data.remaining - ping / 2)
     if (data.state?.remaining && !data.state.paused)
@@ -128,7 +132,7 @@ const Live = (() => {
     }
     const lines = r.names.map((name,i) => {
       const row = document.createElement('div')
-      row.textContent = (r.mode === 'typhu' ? 'P' + (i + 1) + ' · ' : '') + name + (i === 0 ? ' · Chủ phòng' : '') +
+      row.textContent = (r.mode === 'typhu' ? 'P' + (i + 1) + ' · ' : '') + name + (i === (r.host ?? 0) ? ' · Chủ phòng' : '') +
         (i === r.i ? ' · Bạn' : '') + ' · ' + label(r,i)
       if (host && lobby && i !== 0) {
         const btn = document.createElement('button')
@@ -155,7 +159,7 @@ const Live = (() => {
     }
     const games = {ember:'Bom Nổ', guess:'Guess Who?', xao:'XẠO!', typhu:'Tỷ Phú Phố Việt'}
     const shortcut = r.mode === 'ember' ? 'guess' : 'ember'
-    if (r.i === 0) for (const [target,title] of Object.entries(games)) {
+    if (host) for (const [target,title] of Object.entries(games)) {
       if (target === r.mode || (r.mode !== 'typhu' && target === shortcut)) continue
       const change = document.createElement('button')
       change.textContent = 'Đổi sang ' + title

@@ -183,3 +183,103 @@ Bỏ nền đặc, viền và đinh quanh thông tin ghế. Vòng/bốc, tên, s
 ## 43 · Lễ chiến thắng
 - Tượng người thắng xoay vào sân khấu, nhún trên bục, nhận vương miện giữa hai dải pháo giấy. Đồng hạng có nhiều tượng kèm số ghế. Dùng lại mô hình đã nạp.
 - Đã xem khung dọc 375 × 686 và ngang 640 × 320. tools/check_typhu.py chạy qua 76 góc bản đồ, các ván 2–4 người, chuyển phòng và chơi bằng tệp HTML. Cần kiểm tra thêm từng mặt xúc xắc và từng mức đồ họa khi bật hoạt cảnh.
+
+## 44 · Ba mức đồ họa và kiểm thử cinematic
+- Tái sử dụng renderer và vật liệu, nạp trước khi chọn tướng hoặc xúc xắc. Không vẽ bản đồ phía sau cảnh 3D toàn màn hình. Khi chỉ có hiệu ứng HUD, giới hạn nhịp vẽ lại bản đồ theo mức đồ họa. Đã sửa nút Chơi lại bị cắt ở khổ gần vuông.
+- tools/typhu/check_cinema.py kiểm tra 6 mặt, xúc xắc thường, ví trước khi đến ô, 6 hiệu ứng thẻ, tương tác ở 8 khổ màn hình và 3 mức đồ họa. Đo trên Chrome, tung đôi 4 draw call với 1.426 / 3.410 / 6.370 tam giác, hé bát 4 draw call với 3.314 / 6.386 / 10.466 tam giác, mở cả ba viên 5 draw call. Chưa đo FPS trên điện thoại vật lý.
+- npm test 80/80. tools/check_typhu.py qua 76 góc nhìn và hai máy khách. tools/typhu/online.py --full đã hoàn tất 48 lượt với bốn phiên Chrome, Chiếu Hoa ở lượt 5, các ví cuối trùng khớp. Kiểm tra trực tiếp cổng 4173 với chuyển động bật, bốn người cùng máy đặt kín, tăng, hé bát, quyết toán và sang lượt sau thành công.
+- Xuất build/typhu/pho-viet-cinema.mp4 từ kịch bản trong game, 540 × 960, 600 khung hình, 30 fps, 20 giây không âm thanh. Máy chủ local đang chạy, chưa triển khai công khai.
+
+## 45 · Tỷ Phú — cân bằng và lịch sử công khai
+- Bổ sung 32 hành động gần nhất, thay đổi vàng và thống kê từng ghế. Chỉ ghi Chiếu Hoa khi đã công bố kết quả.
+- Chỉnh Bốc đầu, Donate, thưởng đỏ/vàng bàn 3–4. npm test không lỗi. Chạy full_balance.cjs 10000 86420, mỗi kịch bản 10.000 ván có kỹ năng, thẻ và Chiếu Hoa. Bốn ghế linh hoạt đạt 24,01 / 25,88 / 24,55 / 25,57% theo thứ tự nhân vật. Đỏ / xanh / vàng / linh hoạt đạt 24,85 / 24,55 / 21,98 / 28,62%. Đây là mô phỏng theo chiến thuật cố định.
+
+## 46 · Sổ tay, ví và danh tính
+- Dựng lại extras.webp từ paint.py. Avatar Hub, tên rút gọn, ví theo màu ghế, tên người thắng, sổ tay luật theo số ghế, tài sản, danh hiệu và lịch sử đều trên canvas. Đổi vị trí nút xoay vào sổ khi đang chơi.
+- Kiểm tra Chrome 360×640 với bốn tên dài ngắn khác nhau. Đã sửa lỗi khởi tạo luật trước trạng thái và hàm vẽ số dư. Ảnh kiểm tra trong build/typhu/onlineNow.jpg và guideNow.jpg.
+
+## 47 · Chuyển động và âm thanh
+- Bốn dáng di chuyển và hiệu ứng kỹ năng, khóa theo tùy chọn giảm chuyển động. Dùng mốc tung của máy chủ để bỏ qua phần đã trôi qua khi nhận chậm. Web Audio tạo âm theo hành động, có tắt tiếng lưu tại máy.
+- check_cinema.py đạt cả ba mức, kiểm tra mặt xúc xắc, thẻ, nút bấm và chuyển cảnh. Chưa đánh giá chất âm qua loa điện thoại.
+
+## 48 · Phòng chung và khôi phục kết nối
+- Chuyển quyền chủ phòng khi chủ rời Tỷ Phú giữa ván, giữ chỉ số ghế đến khi về sảnh. Đồng bộ lại mốc di chuyển sau khi tải bản lưu. Kiểm tra sáu lần chuyển game, thao tác lặp/cũ và không lộ cược qua lịch sử.
+- Chrome bốn phiên rớt kết nối trong lúc tung, kết nối lại đủ lịch sử và đúng bài riêng. Chạy đủ 48 lượt qua hai Chiếu Hoa, số dư cuối đồng nhất và sang XẠO! cùng mã. check_typhu.py đạt 64 ô ở 76 góc nhìn, hai phiên online và bản mở trực tiếp.
+
+## 49 · Nghiệm thu trên Chrome
+- Nhật ký ghi cả đất và nhà thay đổi khi mua, xây, phá hoặc bán trả tô. Bù nửa thời gian khứ hồi cho đồng hồ và hoạt cảnh. README cập nhật cách chơi và các lệnh thử.
+- 84/84 kiểm thử Node đạt. Chạy lại 40.000 ván mô phỏng, check_hub.py, check_typhu.py, check_cinema.py, check_table.py và online.py --full đều đạt. Thử ngắt mạng chỉ cho phép lỗi HTTP mất kết nối dự kiến của đúng phiên và API trong lúc bị ngắt.
+- Thử sổ tay và âm thanh ở 320×568, 568×320, 390×844, 1280×720. Đo Chrome máy tính ở 390×844 khi tung và đi 12 ô, ba mức đạt khoảng 30/60/60 FPS, 6 draw call ở khung bàn cuối. Sau 4 rồi thêm 20 chu kỳ dựng bàn và kết thúc, 13 geometry, 2 texture, JS heap sau thu gom khoảng 5,22 → 5,23 MiB. Đã thử nhận trạng thái muộn 4,7 giây.
+- ADB không thấy điện thoại. Chưa đo FPS, RAM, nhiệt hay nghe loa trên máy thật. Máy chủ thử cục bộ đã khởi động lại tại http://127.0.0.1:4173. Không thêm bot offline.
+
+## 50 · Góc nhìn chính diện và điện thoại ngang
+- Cố định góc camera như ảnh tham khảo cả khi đổi hướng thiết bị, xem ô và trở về toàn cảnh. Bỏ nút xoay bàn và phím R. Vẫn kéo, thu phóng và xoay tượng trong màn xem nhân vật.
+- Dựng biển gợi ý xoay ngang bằng asset canvas trên điện thoại dọc. Tự ẩn khi xoay ngang, không chặn lượt online.
+- check_typhu.py đạt 64 ô ở 19 kích thước, hai phiên online, tải lại và đổi game. check_table.py đạt cả ba mức đồ họa. Kiểm tra hình ảnh trên Chrome mô phỏng 360×740 và 740×360.
+
+## 51 · Sửa review 2–5, phòng và nhật ký
+- Tính lại ghế chủ khi trả kết quả về sảnh. Sổ tay dùng số ghế hiện tại trong sảnh (tối thiểu hai), sau khi bắt đầu dùng số người của ván.
+- Tách hành động gốc và ghế dùng Khiên. Ghi từng nhà, đất thu hồi khi rời ván và hiển thị tổng trong sổ.
+- Bổ sung kiểm thử chủ kế nhiệm, Khiên chặn thẻ/kỹ năng và thu hồi tài sản. npm test đạt 87/87.
+
+## 52 · Sửa review 1 và 6, vùng chạm của bàn online
+- Camera và HUD dùng chung kích thước thực của hàng ví, chừa khoảng cho nút phòng, đồng hồ và nút chức năng. Ví 4 ghế vừa một hàng ở 568×320 khi không có tai thỏ. Khi phải xuống hàng, camera dành thêm chiều cao.
+- Thêm kiểm tra tâm từng ô hợp lệ khi bay, xây, đặt chuối, ném Bom và chốt đất ở 7 kích thước trong phòng 4 phiên Chrome. Dựng trạng thái tạm trên trình duyệt phòng thật trước ván để kiểm tra thao tác, không ghi vào máy chủ. Đọc trực tiếp nội dung canvas để đối chiếu luật sảnh 2/3/4 người.
+- check_typhu.py đạt 19 kích thước, check_table.py đạt cả ba mức. Ảnh kiểm tra 568×320 ở build/typhu/hudCheck.jpg.
+
+- Chạy lại sau khi thu gọn hàng ví ở 568×320. Tất cả ô hợp lệ đạt kiểm tra ở 5 thao tác × 7 kích thước, ván online 48 lượt đồng nhất số dư, mất mạng và chuyển game thành công. Máy chủ local đã nạp bản sửa.
+
+## 53 · Mèo Nổ
+- HUD tại chồng bỏ dùng minh họa lá công khai cuối lượt trước, không lưu lựa chọn riêng. Nếu chỉ rút thì ẩn. Thêm 1 Gỡ Bom vào chồng 29/37/45 lá, giữ nguyên bài tay ban đầu.
+- Mô phỏng 5.000 ván mỗi cỡ 2/3/4 với 0/1/2 lá thêm. Bàn 4 trung bình 94,42/100,11/105,38 thao tác. Chọn 1 để giữ nhịp. 29 kiểm thử luật và smoke.py Chrome đạt.
+
+## 54 · XẠO! chọn ghế
+- Chọn ghế trống, đề nghị đổi ghế, đồng ý hoặc từ chối tại sảnh. Chốt thứ tự các ghế có người khi chia bài. Chỉ số phiên không đổi, chủ phòng và dữ liệu riêng vẫn thuộc người ban đầu.
+- Kiểm tra phòng 3 người và Chrome 2 người, khóa ghế từ lúc chia, kết nối lại, đối chất và chuyển game. npm test 89/89, check_xao.py đạt.
+
+## 55 · Lối vào Tỷ Phú
+- Menu trực tiếp trên canvas, dùng asset và bàn phím mã 0–9/A–F, hỗ trợ nhập từ bàn phím và dán. Tạo, vào phòng, chơi chuyền máy, luật và khám phá. Phiên từ Hub đi thẳng vào phòng, file offline vẫn vào bản đồ.
+- check_typhu.py đạt với hai phiên tạo và nhập mã trực tiếp, tải lại, bảo mật tay, chuyển game và 19 kích thước.
+
+## 56 · Bốn tượng và quyền sở hữu
+- Hiện cả 2–4 model 3D với đế theo màu ghế, xếp lệch khi trùng ô. Thấp tắt nhịp chờ, Vừa có nhịp chờ nhẹ, Cao có phản ứng. Camera giữ chính diện.
+- Bổ sung cờ đánh số, nhà và viền màu, hiệu ứng nhận đất/dựng nhà, bảng tên và số ô. Chạm đất khi không chọn mục tiêu để xem chủ. Kiểm tra 48 lượt 4 người, 5 thao tác × 7 kích thước, ba mức cinematic, 19 kích thước bản đồ. Chrome 390×844 đo 30/60/60 FPS với 9 lượt vẽ ở khung cuối, 13 geometry/2 texture sau 20 chu kỳ.
+- Thu gọn sảnh chọn ghế XẠO! ở điện thoại ngang để nút bắt đầu không phải cuộn. Đã kiểm tra ảnh ở 640×360 và 390×844.
+
+## 57 · Kiểm thử tích hợp
+- 89/89 kiểm thử Node, check_hub.py và 39 bố cục check_hud.py đạt. Chạy thêm 4 trình duyệt XẠO!, đổi ghế 1 và 2, xác nhận 52 lá riêng biệt và đúng lượt sau khi mở. Chỉnh khoảng cách bảng tên khi xây nhà để không che mái, kiểm tra ở 740×360.
+- Server local đã dùng bản mới. Chưa đo trên thiết bị di động vật lý.
+
+## 58 · Giới hạn nhà trong ô đất
+- Kích thước nền, cờ và nhà theo chiều cao ô sau khi chiếu lên màn hình. Thu nhỏ dấu nhà khi có quân đứng cùng ô. Tường, mái và bụi xây dựng được giới hạn trong ô, thông báo chuyển xuống hàng trạng thái.
+- check_typhu.py đạt 19 kích thước. check_cinema.py so sánh ảnh ngoài ô ở 7 thời điểm, có và không có quân, trên 568×320, 390×844, 1366×768 có phóng to. Chạy 3 lần liên tiếp đạt sau khi đợi trình duyệt hoàn tất resize. Ảnh xem thử trong build/typhu/houseFit.jpg và houseFitClose.jpg.
+
+## 59 · Mèo Nổ — Giữ Bom và Giao Dịch Ngầm
+- Bom được giữ thành lá thật trong tay. Hỗ trợ cướp, chuyển tay, góp bài, gỡ chủ động, xử lý hai bom và thu hồi quả giữ lâu nhất. Cửa sắt chặn được đổi bài. Hai người khóa lá riêng, chỉ đổi sau khi đủ hai lựa chọn.
+- Chồng rút 2/3/4 người có 29/40/51 lá, gồm 2/3/4 bom, 1/1/2 Gỡ Bom bổ sung, 1/2/2 Giữ Bom và 1/2/3 Giao Dịch Ngầm.
+- 32 kiểm thử luật đạt, gồm mô phỏng 1.500 ván và so sánh dữ liệu ba góc nhìn. Tiếp theo là đồng hồ phòng, giao diện và hoạt họa.
+
+## 60 · Đồng bộ phòng và thao tác đổi úp
+- Phòng dùng chung một mốc 10 giây. Lựa chọn đầu không tăng phiên bản, không gia hạn và được lưu cho người chọn. Hết giờ tự bù một hoặc cả hai lá. Chuyển phòng cũ từ cờ giữ bom sang lá bài khi khôi phục.
+- Đã nối chọn mục tiêu, chặn, khóa lá trên tay, bot và hướng dẫn. Bỏ huy hiệu giữ bom trên ghế, hiển thị trần nguy cơ khi chưa biết lá đầu.
+- Kiểm thử API phòng với đồng hồ giả đạt cả hai tình huống hết giờ. Tiếp theo là minh họa và hoạt họa.
+
+## 61 · Minh họa và hoạt họa chuyển bài kín
+- Vẽ hai mèo đeo mặt nạ trao phong thư, in cùng bộ 23 lá và 16 sự kiện. Bản mở trực tiếp bằng file dùng hình gốc cho WebGL để tránh ô đen do trình duyệt chặn ảnh cục bộ.
+- Hai lưng bài bay từ ghế, giao nhau, tách ra và chỉ lật mặt cho bên nhận. Có tiếng lướt, chạm, dây cháy và rung riêng khi nhận bom. Giảm hạt ở mức Vừa, bỏ hạt ở mức Thấp và giảm chuyển động theo cài đặt hệ thống.
+- Xem thử trên Chrome 390×844 và 812×375. Sau khi sửa WebGL đã kiểm tra lại hình trên mặt bàn và xác nhận người xem nhận 0 mặt bài. Tiếp theo kiểm tra hồi quy.
+
+## 62 · Kiểm tra hồi quy Mèo Nổ
+- Bổ sung động tác úp lá đã khóa, lật Giữ Bom về tay và cảnh báo riêng khi tự gỡ quả thứ hai. Khi bị Mù và gỡ được bom đang giữ, các ghế khác không nhận thông tin thao tác riêng. Cập nhật luật và bảng bài trong README.
+- npm test đạt 97/97. Smoke Chrome offline và LAN đạt. check_hud.py đạt 39 bố cục. Thử phòng 3 trình duyệt với bài định trước, một ghế tải lại khi đang khóa lá, xác nhận giữ lựa chọn và số mặt bài nhận về lần lượt là 1, 1, 0.
+- balance.cjs chạy 20.000 ván mỗi cỡ bàn. Tỷ lệ thắng theo ghế của bot cùng chiến thuật nằm trong khoảng 49,98–50,02% (2 ghế), 32,73–33,77% (3 ghế), 24,44–25,33% (4 ghế). Chưa thử thiết bị di động thật.
+- Máy chủ cục bộ http://127.0.0.1:4173/games/ember/ trả HTTP 200 với luật và hình mới. Chưa triển khai lên Internet.
+
+## 63 · Mèo Nổ — HUD lá vừa đánh và góc nhìn ba người
+- Bỏ khung giải thích khi rê chuột. Giữ mô tả trên lá và phần chi tiết khi chạm. Ô nhỏ bên phải hiển thị hình, tên lá và người vừa đánh ngay trong lượt, giữ nguyên qua lượt chỉ rút và các thao tác kín.
+- Màn hình dọc có gợi ý xoay ngang ở trang vào game và sảnh phòng. Bàn ba người xoay hai ghế, nhân vật và điểm neo về phía đối diện theo tỷ lệ màn hình. Tận dụng hai nhóm vật liệu của phòng, không tăng số lượt vẽ ghế.
+- Đạt 97/97 kiểm thử Node, smoke Chrome offline/LAN và 39 bố cục HUD. Đã kiểm tra vùng hiển thị lá gần nhất ở 63 tổ hợp số ghế và kích thước. Xác nhận trên máy chủ local khi đánh Quay gót. Ảnh build/ember-three-landscape.png. Chưa đo trên điện thoại thật.
+
+## 64 · Mèo Nổ — Mặt lá thu nhỏ
+- HUD bên phải dùng toàn bộ mặt lá công khai kèm tên người đánh. Tên dài xuống dòng. Chạm để xem lớn. Không có hộp giải thích khi rê chuột.
+- Kiểm tra đủ 23 loại thẻ ở 4 kích thước, 63 tổ hợp ghế và màn hình, 39 bố cục HUD, 97 kiểm thử Node và smoke Chrome offline/LAN. Ảnh build/ember-recap.png.

@@ -2,6 +2,8 @@
 function removeSeat(room, i) {
   room.roster++
   room.entries?.splice(i, 1)
+  room.chairs?.splice(i, 1)
+  room.seatOffer = null
   for (const field of ['keys', 'names', 'cast', 'seen', 'ready', 'lastAction']) room[field].splice(i, 1)
 }
 
@@ -38,4 +40,31 @@ function prepareStart(room, now) {
   prune(room, now)
 }
 
-module.exports = { prune, removeSeat, getRoom, leave, prepareStart }
+// Chairs change the seating order only. Keys, hands and the host keep their roster index.
+function chairs(room) {
+  const list = room.chairs ??= []
+  while (list.length < room.keys.length) list.push([0,1,2,3].find(n => !list.includes(n)))
+  return list
+}
+function chooseChair(room, i, seat, rev) {
+  if (rev !== room.roster || !Number.isInteger(seat) || seat < 0 || seat > 3)
+    throw Error('Danh sách ghế đã thay đổi.')
+  const list = chairs(room), other = list.indexOf(seat)
+  const offer = room.seatOffer
+  if (other === i) {
+    if (!offer?.includes(i)) return
+    room.seatOffer = null
+  } else if (other < 0) {
+    list[i] = seat
+    if (offer?.includes(i)) room.seatOffer = null
+  } else if (offer && offer[0] === other && offer[1] === i) {
+    list[other] = list[i]
+    list[i] = seat
+    room.seatOffer = null
+  } else {
+    if (offer) throw Error('Đang có yêu cầu đổi ghế.')
+    room.seatOffer = [i,other]
+  }
+  room.roster++
+}
+module.exports = { prune, removeSeat, getRoom, leave, prepareStart, chairs, chooseChair }

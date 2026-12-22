@@ -8,26 +8,27 @@ Chạy `npm start` ở thư mục gốc rồi [mở bản đồ](http://127.0.0.
 | --- | --- |
 | Xem điểm đến | Chạm vào ô, mô hình hoặc biển. Dùng ← và → để xem các ô kế bên |
 | Thu phóng | Chụm hai ngón, lăn chuột hoặc dùng phím + và − |
-| Dịch và xoay | Kéo bản đồ. Nút mũi tên cong hoặc R xoay 90° |
+| Góc nhìn | Bàn luôn hướng chính diện. Xoay ngang điện thoại để thấy rõ 64 ô. Kéo bản đồ khi đã phóng to |
 | Trở về toàn cảnh | Nút tâm ngắm, Home hoặc đóng thẻ địa danh |
 | Di chuyển | Nhấn Chọn xúc xắc hoặc Space, chọn số người rồi nhấn màu hoặc phím 1, 2, 3 để khóa và tung ngay |
+| Sổ tay | Chạm quyển sách để xem luật, tài sản, danh hiệu và 32 hành động gần nhất. Mũi tên chuyển trang, loa bật/tắt âm thanh. Đồng hồ online tiếp tục chạy. |
 | Đồ họa | Chạm biểu tượng cột để chuyển giữa Thấp, Vừa và Cao |
 
 ## Phòng online
 
-Chọn **Tỷ Phú Phố Việt** ở sảnh chính và bấm **Tạo phòng**. Người khác vào bằng mã phòng hoặc liên kết mời. Nút **Phòng** mở danh sách kết nối, chuyển game và quản lý ghế. Khi tất cả đã tải xong, chủ phòng bấm **Bắt đầu**. Mỗi người lần lượt chọn một nhân vật còn trống. Chạm vào ví vàng để xem tượng 3D, kéo ngang để xoay.
+Mở game trực tiếp trên máy chủ để **Tạo phòng** hoặc **Nhập mã** 6 ký tự. Có thể dán mã, gõ bàn phím hoặc chạm các phím trên bản đồ. Nếu chọn phòng từ Hub, game vào thẳng sảnh chờ. Người khác vào bằng mã phòng hoặc liên kết mời. Nút **Phòng** mở danh sách kết nối, chuyển game và quản lý ghế. Khi tất cả đã tải xong, chủ phòng bấm **Bắt đầu**. Mỗi người lần lượt chọn một nhân vật còn trống. Chạm vào ví vàng để xem tượng 3D, kéo ngang để xoay.
 
-Máy chủ giữ lượt, tung xúc xắc, chia thẻ, xác nhận mục tiêu và quyết toán. Tải lại cùng tab để nối lại. Đồng hồ vẫn chạy khi mất kết nối. Hết giờ chọn tướng tự lấy nhân vật còn trống, hết giờ tung tự chọn Vít ga hoặc một viên thường khi Hóa gà. Bỏ qua lựa chọn dịch chuyển và kết thúc lượt quản lý khi hết thời gian. Chủ động rời ván sẽ xử thua.
+Máy chủ giữ lượt, tung xúc xắc, chia thẻ, xác nhận mục tiêu và quyết toán. Tải lại cùng tab để nối lại. Đồng hồ vẫn chạy khi mất kết nối. Hết giờ chọn tướng tự lấy nhân vật còn trống, hết giờ tung tự chọn Vít ga hoặc một viên thường khi Hóa gà. Bỏ qua lựa chọn dịch chuyển và kết thúc lượt quản lý khi hết thời gian. Chủ động rời ván sẽ xử thua. Nếu chủ phòng rời giữa ván, ghế còn lại đầu tiên nhận quyền chủ phòng.
 
 ## Chơi chuyền lượt
 
-Bấm **Chọn xúc xắc**, chọn **2 người**, **3 người** hoặc **4 người**, rồi **Chọn nhân vật**. P1–P4 là các ghế. Tượng 3D đánh dấu người đang đi, các số nhỏ là vị trí những người còn lại. Mỗi người có 10 vàng. Người mở ván ngẫu nhiên, sau đó luân phiên mở vòng. Bàn 2 người chơi 14 vòng, các bàn khác chơi 12 vòng.
+Bấm **Chọn xúc xắc**, chọn **2 người**, **3 người** hoặc **4 người**, rồi **Chọn nhân vật**. P1–P4 là các ghế. Mỗi người có một tượng trên bàn. Màu đế khớp với ví, số trên đầu đánh dấu lượt. Cờ là đất đã mua, nhà có viền vàng là đất đã xây. Chạm vào ô để xem chủ sở hữu khi không chọn mục tiêu. Mỗi người có 10 vàng. Người mở ván ngẫu nhiên, sau đó luân phiên mở vòng. Bàn 2 người chơi 14 vòng, các bàn khác chơi 12 vòng.
 
 | Xúc xắc | Bàn 3–4 người | Bàn 2 người |
 | --- | --- | --- |
-| 1 · Đỏ, 1–6 ô | Cướp 1 vàng của người đầu tiên còn vàng trước mặt, 2 nếu dừng đúng vị trí đó, tối đa số vàng họ có. Ra 6 mà không gặp ai được 1 vàng | Cướp tối đa 1 vàng. Nếu khoảng cách ngắn nhất trước khi di chuyển từ 8 ô trở lên, ra 4–6 được 1 vàng |
+| 1 · Đỏ, 1–6 ô | Cướp 1 vàng của người đầu tiên còn vàng trước mặt, 2 nếu dừng đúng vị trí đó, tối đa số vàng họ có. Ra 4–6 mà không gặp ai được 1 vàng | Cướp tối đa 1 vàng. Nếu khoảng cách ngắn nhất trước khi di chuyển từ 8 ô trở lên, ra 4–6 được 1 vàng |
 | 2 · Xanh, 1–6 ô | Mua đất 1, thuê đất 0, thuê nhà 1 | Mua đất 1, thuê đất 0, thuê nhà 2 |
-| 3 · Vàng, 2–12 ô | Đi bằng tổng hai viên. Thưởng 1 vàng khi ra 6–6 | Thưởng 1 vàng khi hai viên giống nhau hoặc tổng từ 11, không cộng dồn |
+| 3 · Vàng, 2–12 ô | Đi bằng tổng hai viên. Thưởng 1 vàng khi tổng từ 10 | Thưởng 1 vàng khi hai viên giống nhau hoặc tổng từ 11, không cộng dồn |
 
 Đi qua hoặc dừng tại Xuất phát được 2 vàng ở bàn 4 người, 3 vàng ở bàn khác. Ô 31 mất tối đa 2 vàng, ô 43 nhận 3 vàng. Qua đích theo chiều thuận chỉ được thưởng lại sau khi đi qua ô 33 theo chiều thuận. Dịch chuyển tức thời không kích hoạt thêm sự kiện.
 
@@ -42,8 +43,8 @@ Trước khi chọn màu, dùng tối đa một thẻ chủ động **hoặc** m
 
 | Nhân vật | Hiệu ứng |
 | --- | --- |
-| Boy Phố | Đi lùi theo màu đã chọn, miễn thuê và không nhận thưởng qua đích |
-| Streamer Khô Gà | Nhận 2 vàng, lấy tối đa 1 từ mỗi người trong hai đối thủ giàu nhất. Ngân hàng bù thiếu |
+| Boy Phố | Đi lùi, miễn thuê, không thưởng qua đích. Thêm 3 vàng mỗi lần ở bàn 2, lần lượt 3 và 4 ở bàn 3, 4 mỗi lần ở bàn 4 |
+| Streamer Khô Gà | Nhận 2 vàng, lấy tối đa 1 từ người giàu nhất. Ngân hàng bù thiếu và trả trọn lần hai ở bàn 2–3 |
 | Tên Cướp 36 | Lấy tối đa 2 vàng từ người cách mình tối đa 10 ô theo đường ngắn hơn. Bàn 3–4 người phải đổi mục tiêu lần sau |
 | Shark Water | Lấy miễn phí một đất trống trong 6 ô phía trước, từ lượt sau mới được xây trên đất đó |
 
@@ -66,7 +67,7 @@ Giữ tối đa 2 thẻ. Bàn 2 người nhận 2 thẻ lúc đầu, bốc thêm
 
 ## Kiểm tra cân bằng
 
-Chạy `node tools/typhu/balance.cjs` từ gốc repo, mặc định 100.000 ván mỗi kịch bản. Hai tham số tùy chọn lần lượt là số ván và seed. R/B/Y là ba chiến thuật cố định, F chọn đỏ khi có đối thủ còn vàng ở 1–2 ô phía trước, nếu không thì chọn xanh khi ít nhất 4 trong 6 ô sắp tới là đất có thể mua hoặc đất của đối thủ, còn lại chọn vàng. Mô phỏng tự mua khi đủ tiền và tự xây theo ngưỡng vàng. Khi có nhiều ghế cùng chiến thuật, kết quả là tỷ lệ thắng trung bình mỗi ghế. Kết quả mô phỏng không bảo đảm tỷ lệ thắng của người chơi thực.
+Chạy `node tools/typhu/full_balance.cjs 10000 86420` để thử cả kỹ năng, thẻ và Chiếu Hoa. Chạy `node tools/typhu/balance.cjs` từ gốc repo, mặc định 100.000 ván mỗi kịch bản. Hai tham số tùy chọn lần lượt là số ván và seed. R/B/Y là ba chiến thuật cố định, F chọn đỏ khi có đối thủ còn vàng ở 1–2 ô phía trước, nếu không thì chọn xanh khi ít nhất 4 trong 6 ô sắp tới là đất có thể mua hoặc đất của đối thủ, còn lại chọn vàng. Mô phỏng tự mua khi đủ tiền và tự xây theo ngưỡng vàng. Khi có nhiều ghế cùng chiến thuật, kết quả là tỷ lệ thắng trung bình mỗi ghế. Kết quả mô phỏng không bảo đảm tỷ lệ thắng của người chơi thực.
 
 ## Các điểm chính
 
@@ -112,6 +113,7 @@ python tools/typhu/cover.py
 npm test
 python tools/check_typhu.py
 python tools/typhu/check_cinema.py
+python tools/typhu/check_table.py
 ```
 
 Thêm `--video` cho `check_cinema.py` khi có FFmpeg để xuất bản xem thử 20 giây tại `build/typhu/pho-viet-cinema.mp4`. Các tình huống trong video được thiết lập sẵn, chạy qua bộ luật và trình kết xuất của game.

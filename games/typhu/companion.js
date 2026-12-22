@@ -1,0 +1,204 @@
+'use strict'
+// All controls and text share the board canvas and its safe area.
+const Book=(()=>{
+  let page=-1
+  const portraits=new Map()
+  const name=i=>room?.names?.[i]||'P'+(i+1)
+  function label(value,x,y,size,width,color='#123651'){
+    ctx.save()
+    ctx.textAlign='center';ctx.textBaseline='middle'
+    ctx.font='bold '+size+'px Arial, sans-serif'
+    if(color==='white'){
+      ctx.lineWidth=Math.max(2,size*.18);ctx.lineJoin='round';ctx.strokeStyle='#16324f'
+      ctx.strokeText(value,x,y,width)
+    }
+    ctx.fillStyle=color;ctx.fillText(value,x,y,width)
+    ctx.restore()
+  }
+  function nick(i,x,y,size,width){
+    const chars=Array.from(name(i)),max=Math.max(4,Math.floor(width/size*1.85))
+    label(chars.length>max?chars.slice(0,max-1).join('')+'…':name(i),x,y,size,width,'white')
+  }
+  function avatar(i,x,y,w){
+    const id=room.cast?.[i]
+    if(id>=1&&id<=4&&!portraits.has(id)){
+      const img=new Image()
+      img.onload=()=>{dirty=true}
+      img.src='../ember/cast-'+id+'.webp'
+      portraits.set(id,img)
+    }
+    const img=portraits.get(id)
+    if(!img?.naturalWidth)return put('seatPin'+i,x,y,w)
+    ctx.save();ctx.beginPath();ctx.arc(x,y,w/2,0,Math.PI*2)
+    ctx.fillStyle='#ffecac';ctx.fill();ctx.clip()
+    const d=Math.min(img.naturalWidth,img.naturalHeight)
+    ctx.drawImage(img,(img.naturalWidth-d)/2,0,d,d,x-w/2,y-w/2,w,w)
+    ctx.restore()
+  }
+  const rules=(count=game?.count??Math.max(2,room?.names?.length??2))=>[
+    ['Vòng đua phố Việt',
+      ['Giàu nhất khi hết vòng là thắng','2 người chơi 14 vòng · 3–4 người chơi 12 vòng'],
+      ['Chọn màu trước khi tung','Đỏ hoặc xanh đi 1–6 ô · Cộng cả hai đi 2–12 ô'],
+      ['Mua đất 2 vàng · Xây nhà 2 vàng','Mỗi lượt xây 1 nhà · Thuê đất 1, thuê nhà 3'],
+      ['Điểm = vàng + 2 mỗi đất + 2 mỗi nhà','Hòa điểm xét số đất rồi số nhà · Bấm › để đọc tiếp']],
+    ['Ba cách tung · '+count+' người',
+      ['Đỏ · Vượt mặt để lấy vàng',count===2?'Lấy 1 · Cách ≥8 ô, ra 4–6 được 1':'Trúng lấy 2, qua lấy 1 · Trượt ra 4–6 được 1'],
+      ['Xanh · Mua đất chỉ 1 vàng','Miễn thuê đất · Thuê nhà '+(count===2?2:1)+' vàng'],
+      ['Vàng · Cộng hai viên',count===2?'Trùng số hoặc tổng từ 11 được 1 vàng':'Tổng từ 10 được 1 vàng'],
+      ['Qua Xuất phát theo chiều thuận','Nhận '+(count===4?2:3)+' vàng · Đi qua ô 33 để mở lại thưởng']],
+    ['Phá đám',
+      ['Trước khi tung, chọn thẻ hoặc kỹ năng','Kỹ năng mở ở vòng 2 và 7 · Không dùng liền lượt'],
+      ['Bom phá nhà · Hóa gà ép đi một viên','Vỏ chuối chặn bước người đầu tiên đi qua'],
+      ['Đổi chỗ · Nam châm kéo về đất mình','Khiên tự đỡ một đòn · Giữ tối đa 2 thẻ'],
+      ['Chiếu Hoa · Dừng ở ô 14 từ vòng 2','Cả bàn cùng chơi · Nghỉ một vòng sau khi mở']],
+    ['Chiếu Hoa',
+      ['Cược kín 1–3 vàng hoặc bỏ qua','Xỉu 3–10 · Tài 11–18 · Tính cả bộ ba'],
+      ['Hai cửa luân phiên tăng 3 vàng','Chỉ có một cửa thì mỗi người cược 1'],
+      ['Hé một viên · Giữ hoặc rút','Rút mất nửa cược làm tròn xuống · Cược 1 tự giữ'],
+      ['Chia tiền thua và phí rút cho bên thắng','Lãi ít nhất 1 và tối đa bằng phần cược đã khớp']]
+  ]
+  const verbs={roll:'Đi',card:'Thẻ',skill:'Chiêu',hoa:'Chiếu Hoa',buy:'Mua đất',build:'Xây nhà',fly:'Bay',swap:'Đổi chỗ',leave:'Rời bàn'}
+  const details={R:'đỏ',B:'xanh',Y:'vàng',P:'một viên',reverse:'Bốc đầu',donate:'Donate',rob:'Cướp',deal:'Chốt đất',shield:'Khiên',bomb:'Bom',banana:'Chuối',magnet:'Nam châm',chicken:'Hóa gà',swap:'Đổi chỗ'}
+  const signed=n=>n>0?'+'+n:String(n)
+  function stats(){
+    return ['Tài sản · '+(game.phase==='end'?'Chung cuộc':'Vòng '+(1+Math.floor(game.turn/game.count))),...PhoRules.ranking(game).map(r=>{
+      const {i,land,houses,cash,total}=r
+      return [name(i)+' · '+(game.out[i]?'Rời bàn':total+' điểm'),cash+' vàng     '+land+' đất     '+houses+' nhà']
+    })]
+  }
+  function titles(){
+    return ['Bảng phong thần',...game.stats.map(({steps,fees,cards,profit},i)=>{
+      const title=profit>0?'Thần tài úp bát':fees>=4?'Trùm thu tô':cards>=2?'Thánh phá đám':steps>=60?'Phượt thủ':'Tay chơi phố nhỏ'
+      return [name(i)+' · '+title,steps+' ô · '+fees+' tô · '+cards+' thẻ · Chiếu '+signed(profit)+'v']
+    })]
+  }
+  function history(n){
+    return ['Nhật ký · '+(n+1),...game.history.slice().reverse().slice(4*n,4*n+4).map(e=>{
+      const event=[verbs[e.kind],details[e.detail],e.tile==null?'':'ô '+(e.tile+1)].filter(Boolean).join(' ')
+      const changes=e.delta.map((v,i)=>v?name(i)+' '+signed(v)+'v':'').filter(Boolean)
+      if(e.blockedBy!=null)changes.push(name(e.blockedBy)+' dùng Khiên')
+      if(e.blockedBy==null&&changes.join(' ').length>36)changes.splice(0,changes.length,...e.delta.map((v,i)=>v?'P'+(i+1)+' '+signed(v)+'v':'').filter(Boolean))
+      if(e.kind==='leave'&&e.assets?.length){
+        const plots=e.assets.filter(a=>a.type==='land').length
+        changes.push('Thu hồi '+plots+' đất · '+(e.assets.length-plots)+' nhà')
+      }else for(const a of e.assets||[])changes.push((a.added?'+':'−')+(a.type==='land'?'đất ':'nhà ')+(a.tile+1))
+      return ['L'+(e.turn+1)+' · '+name(e.i)+' · '+event,changes.join('   ')||'Vàng không đổi']
+    })]
+  }
+  function pages(){
+    const result=rules()
+    if(game){
+      result.push(stats())
+      if(game.stats)result.push(titles())
+      for(let n=0;n<game.history?.length/4;n++)result.push(history(n))
+    }
+    return result
+  }
+  function handle(key){
+    if(key==='book'){
+      if(rolling||travel||game?.hoa)return true
+      page=game?.phase==='end'?rules().length:0
+      return true
+    }
+    if(page<0)return false
+    const n=pages().length
+    if(key==='close')page=-1
+    if(key==='back'||key==='next')page=(page+n+(key==='back'?-1:1))%n
+    if(key==='audio')Sound.toggle()
+    return true
+  }
+  function paint(){
+    if(page<0)return
+    dimTable()
+    const w=W-safe[1]-safe[3],h=H-safe[0]-safe[2]
+    const s=Math.min(1.48,w/408,h/328),x=safe[3]+w/2,y=safe[0]+h/2
+    const list=pages(),[title,...rows]=list[page]||list[0]
+    put('paper',x,y,408*s)
+    label(title+'   '+(page+1)+'/'+list.length,x,y-128*s,21*s,276*s,'white')
+    rows.forEach(([a,b],j)=>{
+      label(a,x,y+(j*49-80)*s,18*s,361*s)
+      label(b,x,y+(j*49-60)*s,16*s,360*s,'#655032')
+    })
+    button('close','close',x+163*s,y-128*s,46*s)
+    const by=y+125*s
+    button('back','back',x-146*s,by,49*s)
+    button('audio',Sound.muted?'mute':'sound',x,by,49*s)
+    button('next','next',x+146*s,by,49*s)
+  }
+  return {label,avatar,nick,handle,paint,close(){page=-1},get open(){return page>=0}}
+})()
+
+
+// One lazily unlocked audio graph per table. No sound on snapshot replay.
+const Sound=(()=>{
+  let audio,master,noise,muted=false
+  try{muted=localStorage.getItem('vt.typhu.mute')==='1'}catch{}
+  function unlock(){
+    if(muted||document.hidden||!window.AudioContext)return
+    if(!audio){
+      audio=new AudioContext()
+      master=audio.createGain();master.gain.value=.38;master.connect(audio.destination)
+      noise=audio.createBuffer(1,Math.ceil(audio.sampleRate*.4),audio.sampleRate)
+      const a=noise.getChannelData(0)
+      for(let i=0;i<a.length;i++)a[i]=2*Math.random()-1
+    }
+    if(audio.state==='suspended')audio.resume().catch(()=>{})
+  }
+  for(const e of ['pointerdown','keydown'])addEventListener(e,unlock,{capture:true})
+  document.addEventListener('visibilitychange',()=>{
+    if(!audio)return
+    if(document.hidden)audio.suspend().catch(()=>{})
+    else unlock()
+  })
+  function play(kind,elapsed=0){
+    if(!audio||muted||document.hidden)return
+    function note(delay,hz,duration,volume=.24,to=hz,type='sine'){
+      if(delay<elapsed-.06)return
+      const t=audio.currentTime+Math.max(0,delay-elapsed),gain=audio.createGain()
+      const source=hz?audio.createOscillator():audio.createBufferSource()
+      if(hz){
+        source.type=type;source.frequency.setValueAtTime(hz,t)
+        source.frequency.exponentialRampToValueAtTime(to,t+duration)
+      }else source.buffer=noise
+      gain.gain.setValueAtTime(.0001,t)
+      gain.gain.exponentialRampToValueAtTime(volume,t+.004)
+      gain.gain.exponentialRampToValueAtTime(.0001,t+duration)
+      source.connect(gain);gain.connect(master)
+      source.onended=()=>{source.disconnect();gain.disconnect()}
+      source.start(t);source.stop(t+duration+.01)
+    }
+    if(kind==='dice'||kind==='bowl'){
+      const bowl=kind==='bowl'
+      for(const d of bowl?[0,.09,.19,.34,.41,.55,.69,.76,.85]:[.29,.331,.51,.57,.677,.77]){
+        note(d,0,.042,.32);note(d,bowl?890:415,.091,.28,bowl?818:186,'triangle')
+      }
+      if(bowl)note(.91,312,.3,.34,210)
+    }else if(kind==='bomb'){
+      note(0,0,.39,.59);note(0,154,.39,.62,32)
+    }else if(kind==='build'){
+      note(0,180,.16,.41,70);note(.18,258,.19,.37,89)
+    }else{
+      const tune={win:[523,659,784,1047,988,1047,1319],coin:[1319,1760],peek:[784,988],reverse:[174,392,523],rob:[620,330,185],donate:[784,1047,1568],deal:[440,554,659]}[kind]||[392]
+      tune.forEach((f,i)=>note(i*.104,f,.32,.25,f,'triangle'))
+    }
+  }
+  function change(old,g){
+    if(!old||!g||old.rev===g.rev)return
+    if(g.phase==='end')return play('win')
+    if(old.turn!==g.turn)return
+    if(g.hoa&&old.hoa?.stage!==g.hoa.stage){
+      if(g.hoa.stage==='peek')play('peek')
+      if(g.hoa.stage==='result')play('coin')
+    }
+    if(old.phase==='choose'&&g.last?.seq===g.turn&&g.phase!=='choose')play('dice',reduced.matches?.62:g.elapsed/1000)
+    else if(!old.spent&&g.spent)play(g.notice?.kind)
+    else if(g.phase==='manage'&&old.phase==='manage')play(!old.built&&g.built?'build':'coin')
+  }
+  function toggle(){
+    muted=!muted
+    try{localStorage.setItem('vt.typhu.mute',Number(muted))}catch{}
+    if(master)master.gain.value=muted?0:.38
+    unlock();play('coin')
+  }
+  return {change,play,toggle,get muted(){return muted}}
+})()

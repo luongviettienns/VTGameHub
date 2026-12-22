@@ -22,9 +22,17 @@ const Xao = (() => {
     return cards
   }
   const alive = (g) => g.life.filter(Boolean).length
+  function seatAt(order, i, delta, n) {
+    const k = ((order ? order.indexOf(i) : i) + delta + 13*n) % n
+    return order ? order[k] : k
+  }
+  function distance(v, from, to, dir=1) {
+    const pos = i => v.order ? v.order.indexOf(i) : i
+    return ((pos(to)-pos(from))*dir+v.life.length)%v.life.length
+  }
   function next(g, i) {
     for (let k = 1; k <= g.life.length; k++) {
-      const j = (i + k * g.dir + g.life.length) % g.life.length
+      const j = seatAt(g.order,i,k*g.dir,g.life.length)
       if (g.life[j]) return j
     }
     return -1
@@ -35,7 +43,7 @@ const Xao = (() => {
     g.unlock = now + ms
     g.deadline = g.unlock + { open: 15000, play: 12000, last: 5000, end: 0 }[g.phase]
   }
-  function start(n, now = Date.now(), pick = random) {
+  function start(n, now = Date.now(), pick = random, order = null) {
     if (![2, 3, 4].includes(n)) throw Error('Cần 2–4 người')
     const seats = (value) => Array(n).fill(value)
     const stock = shuffle(
@@ -45,8 +53,9 @@ const Xao = (() => {
     const hands = seats(null).map(() => [])
     const opener = pick(n),
       dir = pick(2) ? 1 : -1
-    for (let j = 0; j < n * 13; j++) hands[(opener + dir * j + n * 13) % n].push(stock.pop())
+    for (let j = 0; j < n * 13; j++) hands[seatAt(order,opener,dir*j,n)].push(stock.pop())
     const g = {
+      order,
       hands,
       stock,
       pile: [],
@@ -177,6 +186,7 @@ const Xao = (() => {
       i,
       next: next(g, opener),
       life: g.life.slice(),
+      order: g.order,
       counts: g.hands.map((h) => h.length),
       hand: g.life[i] ? g.hands[i].slice() : [],
       stock: g.stock.length,
@@ -286,6 +296,6 @@ const Xao = (() => {
       if (g.phase === 'last') g.decided = g.rev
     }
   }
-  return { duel, start, view, act, bot, tick, forfeit, rank, ranks, label, random }
+  return { duel, seatAt, distance, start, view, act, bot, tick, forfeit, rank, ranks, label, random }
 })()
 if (typeof module !== 'undefined') module.exports = Xao

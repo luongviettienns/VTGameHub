@@ -262,8 +262,31 @@ h2 {
   margin: 12px 0;
 }
 #members {
-  white-space: pre-line;
-  line-height: 2;
+  display: grid;
+  grid-template-columns: repeat(2,minmax(0,1fr));
+  gap: 6px;
+}
+#menu #members p { grid-column: span 2; margin: 12px 0 4px; font-size: 13px; overflow-wrap: anywhere; }
+#members button { padding: 7px; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#members small { display: block; color: var(--gold); }
+#members [aria-pressed=true] { border-color: var(--gold); background: #245249; opacity: 1; }
+@media(max-height:550px) {
+  #menu:has(#lobby:not([hidden])) { margin-top: 0; padding-block: 0; }
+  #menu:has(#lobby:not([hidden])) > :is(.mark,h1,p) { display: none; }
+  #menu #members p { margin: 4px 0 0; }
+  #members button { padding: 3px; }
+  #members small { letter-spacing: .02em; }
+  #lobby #invite { padding: 5px 8px; font-size: 13px; }
+  #menu #lobby { padding: 8px; }
+  #lobby h2 { display: inline; margin: 0 12px; font-size: 20px; }
+  #menu #start { margin: 6px 0 0; }
+}
+@media(min-height:551px) and (max-height:760px) {
+  #menu:has(#lobby:not([hidden])) { margin-top: 0; padding-block: 0; }
+  #menu:has(#lobby:not([hidden])) > :is(.mark,p) { display: none; }
+  #menu:has(#lobby:not([hidden])) h1 { font-size: 52px; margin: 5px; }
+  #menu #lobby { padding: 10px; }
+  #menu #start { margin-bottom: 0; }
 }
 #table {
   position: fixed;

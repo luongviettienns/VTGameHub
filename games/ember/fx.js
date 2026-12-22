@@ -266,7 +266,7 @@ const EmberFX = (() => {
       k !== 'at' &&
       !(typeof Stage3D !== 'undefined' && Stage3D.ready())
     ) {
-      spawnFlyingCard(k, from, ['aim', 'hook'].includes(k) ? target : deck)
+      spawnFlyingCard(k, from, ['aim', 'hook', 'trade'].includes(k) ? target : deck)
     }
 
     switch (k) {
@@ -654,7 +654,7 @@ const EmberFX = (() => {
     const slot = (id) => slotFn(id, next.me, next.players.length)
     const actorSlot = slot(i)
     const event = next.eventRev === next.rev ? next.event : null
-    const target = ['hook', 'blind'].includes(kind)
+    const target = ['hook', 'trade', 'blind'].includes(kind)
       ? next.move.target
       : ['aim', 'push', 'plus'].includes(kind)
         ? next.turn
@@ -679,7 +679,7 @@ const EmberFX = (() => {
       else run()
     }
     if (
-      Ember.cards[play] &&
+      !['hold', 'release'].includes(kind) && Ember.cards[play] &&
       (!presentation || presentation.step.type === 'play')
     ) {
       animate('play', {
@@ -729,7 +729,7 @@ const EmberFX = (() => {
     } else if (kind === 'give') {
       animate('contribute', { mixed: next.move.mixed })
     } else if (kind === 'pick') {
-      const thief = next.turn
+      const thief = next.move.actor
       animate('steal', {
         actorSlot: slot(thief),
         targetSlot: slot(next.move.target),

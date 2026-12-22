@@ -237,8 +237,15 @@ const Stage3D = (() => {
       ? [Ember.events[event][0], '', 'moon']
       : Ember.cards[k]
     const ink = INK_COLORS[mark] || '#de4830'
-    const atlas = loadFacesAtlas()
-    const idx = faceOrder.indexOf(k)
+    // file:// images taint a WebGL canvas. Use the same source as the print sheet.
+    const local = location.protocol === 'file:'
+    const atlas = local ? new Image() : loadFacesAtlas()
+    if (local) {
+      const svg = printArt(event || k, !!event).replace('<svg ',
+        '<svg width="360" height="292" xmlns="http://www.w3.org/2000/svg" ')
+      atlas.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg)
+    }
+    const idx = local ? 0 : faceOrder.indexOf(k)
     const mat = new T.MeshStandardMaterial({
       roughness: 0.42,
       metalness: 0.04,
@@ -262,8 +269,8 @@ const Stage3D = (() => {
       g.lineWidth = 6
       g.strokeRect(22, 82, 316, 270)
       if (idx >= 0 && atlas.complete && atlas.naturalWidth) {
-        const tw = atlas.naturalWidth / 8
-        const th = atlas.naturalHeight / 5
+        const tw = atlas.naturalWidth / (local ? 1 : 8)
+        const th = atlas.naturalHeight / (local ? 1 : 5)
         g.drawImage(atlas, (idx % 8) * tw, Math.floor(idx / 8) * th, tw, th, 24, 90, 312, 253)
       }
       // Footer cue
@@ -300,8 +307,13 @@ const Stage3D = (() => {
     }
     buildTex(CARD_SCALE[quality] || 1)
     faceMats.set(k, mat)
-    if (idx >= 0 && !(atlas.complete && atlas.naturalWidth))
-      pendingFaces.push(mat.userData.redraw)
+    if (idx >= 0 && !(atlas.complete && atlas.naturalWidth)) {
+      if (local) atlas.onload = () => {
+        mat.userData.redraw()
+        needsLowRender = true
+      }
+      else pendingFaces.push(mat.userData.redraw)
+    }
     return mat
   }
 
@@ -1141,8 +1153,72 @@ const Stage3D = (() => {
     }
     mouth.pos.needsUpdate = true
   }
+  // Blender batches all four chairs with the room by material. Keep those two
+  // draw calls and rotate only the chair vertices, always from the baked pose.
+  const chairParts = []
+  function rememberChairs(mesh) {
+    const { position, normal } = mesh.geometry.attributes
+    const rows = []
+    const point = new T.Vector3()
+    for (let i = 0; i < position.count; i++) {
+      point.fromBufferAttribute(position, i).add(mesh.position)
+      const { x, y, z } = point
+      // Chair bounds in build_ember_glb.py. Exclude the front (POV) chair.
+      const radius = Math.max(Math.abs(x), Math.abs(z))
+      if (radius <= .75 || radius >= 1.24 || Math.min(Math.abs(x), Math.abs(z)) >= .24 ||
+          y > 1.07 || z > .75) continue
+      rows.push([i, x, z, normal.getX(i), normal.getZ(i)])
+    }
+    chairParts.push({ mesh, position, normal, rows })
+  }
+
+  let seatAngle = 0
+  function layoutSeats() {
+    if (!chars.right || blast || victory) return
+    // A triangle on wide screens. On a phone, bring the pair around the far
+    // rim just enough to keep both faces and hands inside the frustum.
+    const aspect = camera.aspect
+    const span = Math.min(Math.sqrt(3) / 2, aspect * (aspect < .9 ? .96 : .62))
+    const angle = currentSeats === 3 ? Math.acos(span) : 0
+    if (angle === seatAngle) return
+    seatAngle = angle
+    const c = Math.cos(angle), s = Math.sin(angle)
+    for (const { mesh, position, normal, rows } of chairParts) {
+      for (const [i, x, z, nx, nz] of rows) {
+        // Fold the unused rear chair into a line behind the felt.
+        const rear = z < -.75
+        const cos = rear ? (angle ? 0 : 1) : c
+        const sin = rear ? 0 : Math.sign(x) * s
+        position.setX(i, x * cos + z * sin - mesh.position.x)
+        position.setZ(i, z * cos - x * sin - mesh.position.z)
+        normal.setX(i, nx * cos + nz * sin)
+        normal.setZ(i, nz * cos - nx * sin)
+      }
+      position.needsUpdate = normal.needsUpdate = true
+    }
+    for (const slot of ['left', 'right']) {
+      const ch = chars[slot]
+      const { pos, rotY } = SEAT_CFG[slot]
+      ch.root.position.x = pos[0] * c
+      ch.root.position.z = -Math.abs(pos[0]) * s
+      ch.baseRotY = rotY + Math.sign(pos[0]) * angle
+      ch.root.rotation.y = ch.baseRotY + ch.yawCur
+      ch.root.updateMatrixWorld(true)
+      if (ch.active) aimTurnLight(slot)
+    }
+    shadowsDirty = hudDirty = needsLowRender = true
+  }
+
+  function aimTurnLight(slot) {
+    // The local double sits across the table only for its cinematic.
+    if (slot === 'self') return turnLight.position.set(0, 1.34, 0)
+    const pos = chars[slot].root.position
+    turnLight.position.set(pos.x * .69, 1.34, pos.z * .69)
+  }
+
   function setSeats(n) {
     currentSeats = n === 2 || n === 3 ? n : 4
+    layoutSeats()
     const vis = {
       2: { left: false, across: true, right: false },
       3: { left: true, across: false, right: true },
@@ -1198,8 +1274,7 @@ const Stage3D = (() => {
     turnLight.color.setHex(duel ? 0xff7248 : 0xffce88)
     hearthLight.color.setHex(duel ? 0xff4924 : 0xff7824)
     const focus = slotFn(v.actor, v.me, v.players.length)
-    const [ax, , az] = SEAT_CFG[focus]?.pos || [0, 0, 0]
-    turnLight.position.set(ax * 0.69, 1.34, az * 0.69)
+    aimTurnLight(focus)
     turnLight.intensity = focus === 'self' || v.phase === 'end' ? 0 : 0.53
     // Sync Peek / Sort 3D physical top-3 flip
     if (v.phase === 'peek' || v.phase === 'sort') {
@@ -1261,7 +1336,7 @@ const Stage3D = (() => {
     }
     if (type === 'play') {
       const attack =
-        targetSlot && ['aim', 'push', 'hook', 'plus', 'blind'].includes(cardKey)
+        targetSlot && ['aim', 'push', 'hook', 'trade', 'plus', 'blind'].includes(cardKey)
       if (attack) {
         const impact =
           targetSlot === 'self'
@@ -1493,10 +1568,9 @@ const Stage3D = (() => {
     const deck = project(
       DECK_POS.clone().add(new T.Vector3(0, deckCards.length * 0.0006, 0)),
     )
-    const discard = project(DISCARD_POS)
     const seats = {}
-    for (const [slot, cfg] of Object.entries(SEAT_CFG)) {
-      const [x, , z] = cfg.pos
+    for (const slot of Object.keys(SEAT_CFG)) {
+      const { x, z } = chars[slot].root.position
       seats[slot] = project(new T.Vector3(x, 1.36, z))
     }
     const peek = []
@@ -1504,7 +1578,7 @@ const Stage3D = (() => {
       for (const c of peekState.cards)
         peek[c.curSlot] = project(c.mesh.position)
     }
-    return { deck, discard, seats, peek }
+    return { deck, seats, peek }
   }
 
   function playerAt(x, y) {
@@ -1669,6 +1743,7 @@ const Stage3D = (() => {
   function onResize() {
     if (!renderer || !camera) return
     camera.aspect = window.innerWidth / Math.max(1, window.innerHeight)
+    layoutSeats()
     resetCameraTarget()
     if (peekState.active && !peekState.returning && !peekState.remoteSlot) {
       camTargetPos.set(0, 1.16, 0.82)
@@ -1834,6 +1909,7 @@ const Stage3D = (() => {
             }
           }
           if (o.name === 'SleepingCat') sleepingCat = o
+          if (o.name === 'Room_RoomWalnut' || o.name === 'Room_ChairLeather') rememberChairs(o)
           if (o.isMesh && !o.name.startsWith('Flame_')) {
             const noCast = /^(Room_|TableFelt|Book|Window|Stone|Turn)/.test(o.name)
             o.castShadow = !noCast

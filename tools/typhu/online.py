@@ -1,10 +1,55 @@
 """Independent Chrome sessions over the real HTTP and WebSocket room transports."""
 from pathlib import Path
 
+def check_tile_actions(p):
+    # Use the live four-seat lobby. Stage each board locally for a single synchronous frame.
+    for w,h in [(568,320),(640,360),(667,375),(740,360),(844,390),(390,844),(1280,720)]:
+        p.set_viewport_size({'width':w,'height':h})
+        p.wait_for_function('w=>W===w&&!dirty',arg=w)
+        p.evaluate("""()=>{
+          if(game||room.names.length!==4||me!==0)throw Error('expected four-seat lobby')
+          try{
+            for(const kind of ['fly','build','banana','bomb','deal']){
+              game=PhoGame.start(4,0,0)
+              game.hero=[3,1,2,0];game.turn=4;game.online=true
+              game.phase=kind==='fly'?'fly':kind==='build'?'manage':'choose'
+              game.pos=[32,1,2,3];game.last={price:2}
+              picking=game.phase==='choose'
+              building=kind==='build'
+              aim=picking?{kind,op:kind==='deal'?'skill':'card'}:null
+              if(building||kind==='bomb')PhoRules.plots.forEach((plot,t)=>{
+                if(plot){game.owner[t]=building?0:1;game.house[t]=!building}
+              })
+              const starts=kind==='deal'?[0,6,12,18,24,30,36,42,48,54,60]:[32]
+              for(const start of starts){
+                game.pos[0]=start
+                overview();dirty=true;tick(performance.now())
+                const tiles=building?game.owner.map((_,i)=>i).filter(i=>PhoRules.canBuild(game,i)):PhoGame.targets(game,kind)
+                if(!tiles.length)throw Error('empty '+kind)
+                for(const i of tiles){
+                  const [x,y]=tilePoint(i),key=hit(x,y)
+                  if(x<0||x>=W||y<0||y>=H||key!=='tile'+i)
+                    throw Error(W+'x'+H+' '+kind+' tile '+(i+1)+' hit '+key)
+                }
+              }
+            }
+          }finally{
+            aim=null;building=picking=false;receive(null)
+          }
+        }""")
+    p.set_viewport_size({'width':390,'height':844})
+    print('OK: all legal tile centres, 5 actions, 7 viewport sizes, 4 online seats')
+
 def run(browser,url,full=False):
     count=4 if full else 2
     players=[]
     errors=[]
+    disconnected=set()
+    def console_error(p,m):
+        if m.type!='error':return
+        if p in disconnected and 'net::ERR_INTERNET_DISCONNECTED' in m.text and m.location['url'].endswith('/typhu-api'):
+            return  # Expected HTTP fallback while the test deliberately cuts the connection.
+        errors.append((m.text[:200],m.location['url']))
     out=Path('build/typhu')
     out.mkdir(exist_ok=True,parents=True)
     def tap(p,key):
@@ -19,10 +64,24 @@ def run(browser,url,full=False):
                            has_touch=True,reduced_motion='reduce')
         p.set_default_timeout(11000)
         p.on('pageerror',lambda e:errors.append(str(e)))
-        p.on('console',lambda m:errors.append(m.text[:200]) if m.type=='error' else None)
+        p.on('console',lambda m,p=p:console_error(p,m))
+        if full:
+            p.add_init_script("""window.WebSocket=class extends WebSocket {
+              constructor(...args){super(...args);window.testSocket=this}
+            }""")
         players.append(p)
-        p.goto(url)
-        if n==0:
+        p.goto(url if full else url+'games/typhu/')
+        if not full:
+            p.wait_for_function('ready&&!dirty')
+            if n==0:
+                tap(p,'createRoom')
+            else:
+                tap(p,'joinRoom')
+                tap(p,'keyF')
+                tap(p,'erase')
+                for ch in code:tap(p,'key'+ch)
+                tap(p,'connect')
+        elif n==0:
             p.select_option('#room select','typhu')
             p.click('#create')
         else:
@@ -32,7 +91,26 @@ def run(browser,url,full=False):
         p.wait_for_function('ready && room?.names && !busy')
         if n==0:code=p.evaluate('room.code')
         assert p.evaluate('room.code')==code
+        if n>0:
+            lines=p.evaluate("""()=>{
+              const lines=[],original=ctx.fillText
+              try{
+                ctx.fillText=text=>lines.push(text)
+                Book.handle('book');Book.handle('next');Book.paint()
+              }finally{
+                ctx.fillText=original;Book.close();dirty=true
+              }
+              return lines.join(' ')
+            }""")
+            assert f'Ba cách tung · {n+1} người' in lines,lines
+            assert ('Lấy 1 ·' if n==1 else 'Trúng lấy 2') in lines,lines
+            assert ('Thuê nhà 2 vàng' if n==1 else 'Thuê nhà 1 vàng') in lines,lines
+            assert ('tổng từ 11' if n==1 else 'Tổng từ 10') in lines,lines
+            assert ('Nhận 2 vàng' if n==3 else 'Nhận 3 vàng') in lines,lines
     host,guest=players[:2]
+    if full:
+        host.wait_for_function('room.names.length===4')
+        check_tile_actions(host)
     host.wait_for_function('Live.canStart(room)&&!busy&&!dirty')
     host.screenshot(path=out/'online-lobby.jpg',quality=94)
     tap(host,'startGame')
@@ -47,7 +125,22 @@ def run(browser,url,full=False):
     players[(j+1)%count].reload()
     players[(j+1)%count].wait_for_function("game?.phase==='choose'&&!busy")
     host.screenshot(path=out/'online-turn.jpg',quality=94)
+    if full:
+        observer=players[(j+1)%count]
+        observer.wait_for_function('window.testSocket?.readyState===1')
+        disconnected.add(observer)
+        observer.evaluate('window.testSocket.close()')
+        observer.context.set_offline(True)
     tap(players[j],'go0')
+    if full:
+        players[j].wait_for_function("game.phase==='manage'")
+        observer.context.set_offline(False)
+        observer.wait_for_function("window.testSocket.readyState===1&&game.phase==='manage'")
+        disconnected.remove(observer)
+        assert observer.evaluate('room.code')==code
+        assert observer.evaluate('game.history')==players[j].evaluate('game.history')
+        assert observer.evaluate("game.hand.every((a,i)=>a.every(v=>me===i?!!v:v===null))")
+        print('OK: disconnected during roll, restored shared history and private hand')
     for p in players:p.wait_for_function("game?.phase==='manage'&&!rolling&&!travel&&!busy")
     assert host.evaluate('game.pos')==guest.evaluate('game.pos')
     tap(players[j],'done')

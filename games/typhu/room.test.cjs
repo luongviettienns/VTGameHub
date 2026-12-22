@@ -24,6 +24,35 @@ test('shared room redirects, private reconnect, duplicate act, host switches bac
 })
 
 
+test('host passes to next seat on leave, switch keeps surviving keys and rejects stale turns',()=>{
+  const {code,key}=api({op:'create',ready:true,match:0},'typhu')
+  const keys=[key,...[1,2].map(()=>api({op:'join',code,ready:true,match:0},'typhu').key)]
+  const send=(i,op,mode,match,extra={})=>api({code,key:keys[i],op,ready:true,match,...extra},mode)
+  let {match,state}=send(0,'start','typhu',0)
+  for(let n=0;n<3;n++){
+    state=send(state.current,'act','typhu',match,{rev:state.rev,action:{op:'pick',target:n}}).state
+  }
+  const stale={rev:state.rev,action:{op:'roll',mode:'Y'}}
+  send(0,'leave','typhu',match)
+  const r=send(1,'sync','typhu',match)
+  assert.equal(r.host,1)
+  assert.equal(r.state.out[0],true)
+  assert.throws(()=>send(2,'switch','typhu',match,{target:'xao',confirmEnd:true}))
+  let mode='typhu'
+  for(const target of ['xao','typhu','ember','typhu','guess','typhu']){
+    match=send(1,'switch',mode,match,{target,confirmEnd:true}).match
+    assert.equal(send(2,'sync',mode,match).mode,target)
+    mode=target
+    const view=send(1,'sync',mode,match)
+    assert.equal(view.i,0)
+    assert.equal(view.names.length,2)
+    assert.equal(view.code,code)
+  }
+  send(2,'sync',mode,match)
+  send(1,'start',mode,match)
+  assert.throws(()=>send(1,'act',mode,1,stale))
+})
+
 test('Chiếu Hoa survives SQLite reload with sealed votes, single reveal and a single payout',t=>{
   const fs=require('node:fs'),os=require('node:os'),path=require('node:path')
   const dir=fs.mkdtempSync(path.join(os.tmpdir(),'pho-'))
@@ -49,11 +78,13 @@ test('Chiếu Hoa survives SQLite reload with sealed votes, single reveal and a 
   assert.equal(s.hoa.stage,'shake')
   clock+=s.ms
   s=read(0)
+  const publicLog=structuredClone(s.history)
   play(0,'bet',{side:0,n:3})
   assert.equal(s.hoa.submitted,true)
   api.close();clock+=70000;api.open(file)
   assert.equal(read(0).hoa.submitted,true)
   s=read(1)
+  assert.deepEqual(s.history,publicLog)
   assert.equal(s.ms,8000);assert.deepEqual(s.hoa,{stage:'bet',submitted:false})
   play(1,'bet',{side:1,n:3})
   play(s.hoa.actor,'add');play(s.hoa.actor,'add')
@@ -61,8 +92,23 @@ test('Chiếu Hoa survives SQLite reload with sealed votes, single reveal and a 
   assert.deepEqual(s.hoa.dice,[1]);assert.ok(!s.hoa.fold)
   play(1,'fold');assert.equal(read(0).hoa.submitted,false)
   play(0,'keep');assert.deepEqual(s.hoa.delta,[3,-3])
+  assert.equal(s.history.length,publicLog.length+1)
+  assert.deepEqual(s.history.at(-1).delta,[3,-3])
+  assert.equal(s.stats[0].profit,3)
   const balance=s.bank.slice()
   assert.deepEqual(read(1).bank,balance)
   play(1,'resume');assert.deepEqual(s.bank,balance)
   assert.throws(()=>play(1,'resume'))
+})
+
+
+test('returning to lobby immediately reindexes the successor after host exits',()=>{
+  const {code,key}=api({op:'create',match:0,ready:true},'typhu')
+  const b=api({op:'join',code,match:0,ready:true},'typhu')
+  const {match}=api({op:'start',code,key,match:0,ready:true},'typhu')
+  api({op:'leave',code,key,match},'typhu')
+  const lobby=api({op:'lobby',code,key:b.key,match},'typhu')
+  assert.equal(lobby.i,0)
+  assert.equal(lobby.host,lobby.i)
+  assert.equal(lobby.names.length,1)
 })

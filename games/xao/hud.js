@@ -156,7 +156,7 @@ const XaoHUD = (() => {
     type(ctx, line, cx - 14, top, size, paper, bar - 48)
     lives(v.life[v.i], cx + bar / 2 - 17, top, 12)
     for (let j = 1; j < names.length; j++) {
-      const i = (v.i + j) % names.length,
+      const i = Xao.seatAt(v.order,v.i,j,names.length),
         side = j - names.length / 2
       const x = w / 2 + side * step
       const y = singleRow
@@ -186,7 +186,7 @@ const XaoHUD = (() => {
                 0,
                 1 +
                   Math.floor(
-                    (t - 1620 - (((i - v.opener) * v.dir + names.length) % names.length) * 65) /
+                    (t - 1620 - Xao.distance(v,v.opener,i,v.dir) * 65) /
                       (65 * names.length),
                   ),
               ),

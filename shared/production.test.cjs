@@ -221,3 +221,43 @@ test('slow heartbeat does not block a changed notification', t => {
   assert.equal(beats,1)
   assert.equal(updates,1)
 })
+
+test('Ember keeps a single private trade deadline for both seats and auto-picks missing offers', t => {
+  const E = require('../games/ember/rules.js')
+  const start = E.start
+  t.mock.method(E, 'start', names => {
+    const g = start(names)
+    g.turn = 0
+    g.players[0].hand = ['trade','coal','look']
+    g.players[1].hand = ['skip','ice']
+    return g
+  })
+  t.mock.timers.enable({apis:['Date'], now:Date.now()})
+  for (const submitted of [true,false]) {
+    const host = api({op:'create'}, 'ember')
+    const {code} = host
+    const guest = api({op:'join',code}, 'ember')
+    const call = (p,op,args={}) => api({op,code,key:p.key,match:1,ready:true,...args},'ember')
+    call(guest,'sync',{match:0})
+    call(host,'start',{match:0})
+    const played = call(host,'act',{rev:0,action:'trade:1'})
+    t.mock.timers.tick(played.remaining)
+    const allowed = call(guest,'act',{rev:1,action:'allow'})
+    assert.equal(allowed.clockMs,10000)
+    t.mock.timers.tick(4100)
+    if (submitted) {
+      const sealed = call(host,'act',{rev:2,action:'offer:0'})
+      assert.equal(sealed.state.submitted,true)
+      assert.equal(sealed.clockMs,5900)
+      assert.deepEqual(call(guest,'sync').state,allowed.state)
+      assert.throws(()=>call(host,'act',{rev:2,action:'offer:1'}))
+    }
+    t.mock.timers.tick(5900)
+    const swapped = call(guest,'sync')
+    assert.equal(swapped.state.move.kind,'exchange')
+    assert.equal(swapped.state.rev,3)
+    assert.equal(swapped.remaining,2450)
+    if (submitted) assert.equal(swapped.state.received,'coal')
+    assert.equal(swapped.state.phase,'play')
+  }
+})

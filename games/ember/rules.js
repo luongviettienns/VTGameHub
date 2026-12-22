@@ -6,8 +6,8 @@ const Ember = (() => {
       'bolt',
     ],
     hold: [
-      'Giữ bom',
-      'Giữ một quả bom thay vì gỡ. Chỉ được giữ khi chồng còn bom. Mất lá khác cuối cùng thì nổ.',
+      'Giữ Bom',
+      'Đổi lá này lấy bom vừa rút nếu chồng còn bom. Có thể chuyển bom úp. Chỉ còn bom trên tay thì nổ.',
       'fire',
     ],
     pool: [
@@ -32,7 +32,7 @@ const Ember = (() => {
     ],
     coal: [
       'Lá Bom Nổ',
-      'Đánh Gỡ Bom hoặc Giữ bom để sống sót. Khi bị Mù, phải chọn đúng Gỡ Bom.',
+      'Có thể gỡ, góp hoặc trao đổi úp. Nhận bom thứ hai phải gỡ ngay. Chỉ còn bom thì nổ.',
       'fire',
     ],
     ice: [
@@ -59,7 +59,7 @@ const Ember = (() => {
     ],
     wall: [
       'Cửa sắt',
-      'Đóng sập cửa để chặn Cướp bài. Bạn giữ lại lá bài mà đối thủ định lấy.',
+      'Chặn Cướp bài hoặc Giao Dịch Ngầm trước khi chọn lá.',
       'shield',
     ],
     back: ['Quay gót', 'Đảo chiều chơi và đưa lá trên cùng xuống đáy.', 'turn'],
@@ -89,6 +89,11 @@ const Ember = (() => {
       'Đổi chỗ lá trên cùng và lá dưới đáy, không nhìn bài.',
       'turn',
     ],
+    trade: [
+      'Giao Dịch Ngầm',
+      'Chọn một đối thủ. Mỗi bên có 10 giây tự chọn 1 lá úp để đổi cùng lúc, kể cả bom. Hết giờ sẽ chọn ngẫu nhiên.',
+      'turn',
+    ],
     chill: ['Báo yên', 'Đưa mức báo động về 0 và nhận 1 lá Mắt cú.', 'snow'],
   }
   // Two compact lines shared by the hand, gallery and physical cards.
@@ -106,7 +111,7 @@ const Ember = (() => {
     skip: ['Bỏ 1 lần rút', 'Báo động −1'],
     push: ['Người kế rút thay', 'và thêm 1 lá'],
     hook: ['Chọn 1 lá úp', 'của đối thủ'],
-    wall: ['Chặn 1 lần', 'bị Cướp bài'],
+    wall: ['Chặn cướp bài', 'hoặc giao dịch'],
     back: ['Đảo chiều', 'Đưa lá đầu xuống đáy'],
     deep: ['Rút lá dưới đáy', 'thay lá đầu'],
     spark: ['Mở 1 sự kiện', 'Vẫn phải rút'],
@@ -114,6 +119,7 @@ const Ember = (() => {
     aim: ['Chọn người rút thay', 'và thêm 1 lá'],
     clear: ['Bỏ mọi lần rút', 'trong lượt này'],
     swap: ['Tráo lá đầu', 'với lá đáy'],
+    trade: ['Mỗi bên chọn 1 lá', 'Đổi úp cùng lúc'],
     chill: ['Báo động về 0', 'Nhận 1 Mắt cú'],
   }
   const events = {
@@ -130,7 +136,7 @@ const Ember = (() => {
     safe: ['Tiếp tế', 'Ai ít bài nhất nhận một Cửa sắt, kể cả đồng hạng.'],
     tax: [
       'Tịch thu',
-      'Ai có nhiều bài nhất mất ngẫu nhiên 1 lá. Lá Gỡ Bom được giữ lại.',
+      'Ai có nhiều bài nhất mất ngẫu nhiên 1 lá. Giữ lại bom và Gỡ Bom.',
     ],
     thief: ['Lộ bài', 'Đưa lá đầu xuống đáy, công bố lá đầu mới.'],
     fair: ['Đổi bài', 'Người vừa kích hoạt đổi toàn bộ bài với người kế tiếp.'],
@@ -175,13 +181,15 @@ const Ember = (() => {
     }))
     const deck = [
       ...utility,
+      ...Array(n === 4 ? 2 : 1).fill('ice'),
       'aim',
       'sort',
       'clear',
       'swap',
       'cluster',
       'shuffle',
-      'hold',
+      ...Array(Math.ceil(n / 2)).fill('hold'),
+      ...Array(n - 1).fill('trade'),
       'pool',
       'blind',
       ...Array(n).fill('plus'),
@@ -194,7 +202,7 @@ const Ember = (() => {
     const turn = Math.floor(Math.random() * n)
     return {
       players,
-      deck: mix(deck.concat(Array(3).fill('coal'))),
+      deck: mix(deck.concat(Array(n).fill('coal'))),
       events: mix(Object.keys(events)),
       turn,
       dir: 1,
@@ -212,6 +220,7 @@ const Ember = (() => {
     return i
   }
   const actor = (g) =>
+    g.phase === 'trade' && g.offers[g.turn] != null ? g.target :
     g.phase === 'pool' ? g.queue[0] : g.phase === 'block' ? g.target : g.turn
   // A play budget belongs to one owed draw. Interruptions have their own
   // deadlines, and a return to play resumes the saved budget.
@@ -223,6 +232,7 @@ const Ember = (() => {
           peek: 10000,
           sort: 15000,
           block: 10000,
+          trade: 10000,
           pick: 10000,
           defuse: 10000,
           pool: 10000,
@@ -235,13 +245,24 @@ const Ember = (() => {
     if (g.freshDraw) return playMs
     return phase === 'play' ? Math.max(0, remaining) : saved
   }
-  function timeoutAction(g) {
-    const opts = actions(g, actor(g))
+  function timeoutAction(g, seat = actor(g)) {
+    const opts = actions(g, seat)
     if (g.phase === 'hide' || g.phase === 'plant') return random(opts)
     if (g.phase === 'defuse') return 'explode'
-    if (['pick', 'pool'].includes(g.phase)) return random(opts)
+    if (['pick', 'pool', 'trade'].includes(g.phase)) return random(opts)
     if (g.phase === 'sort') return opts[0]
     return { block: 'allow', play: 'draw', peek: 'ok' }[g.phase]
+  }
+  // Keep a bomb's original age across transfers, including two-way swaps.
+  function take(p, index) {
+    const [card] = p.hand.splice(index, 1)
+    const age = card === 'coal' ? p.fuse : null
+    if (card === 'coal') delete p.fuse
+    return { card, age }
+  }
+  function receive(p, { card, age }) {
+    p.hand.push(card)
+    if (card === 'coal') p.fuse = Math.min(p.fuse ?? Infinity, age ?? 0)
   }
   function event(g) {
     g.heat = 0
@@ -264,12 +285,12 @@ const Ember = (() => {
         break
       case 'pass': {
         const sent = g.players.map((x) =>
-          x.alive
-            ? x.hand.splice(Math.floor(Math.random() * x.hand.length), 1)
-            : [],
+          x.alive && x.hand.length
+            ? take(x, Math.floor(Math.random() * x.hand.length))
+            : null,
         )
         sent.forEach((a, i) => {
-          if (a.length) g.players[next(g, i)].hand.push(...a)
+          if (a) receive(g.players[next(g, i)], a)
         })
         break
       }
@@ -291,7 +312,7 @@ const Ember = (() => {
         all
           .filter((x) => x.hand.length === Math.max(...sizes))
           .forEach((x) => {
-            const c = random(x.hand.filter((k) => k !== 'ice'))
+            const c = random(x.hand.filter((k) => k !== 'ice' && k !== 'coal'))
             if (c) x.hand.splice(x.hand.indexOf(c), 1)
           })
         break
@@ -301,11 +322,12 @@ const Ember = (() => {
         break
       case 'fair':
         ;[p.hand, q.hand] = [q.hand, p.hand]
+        ;[p.fuse, q.fuse] = [q.fuse, p.fuse]
         break
       case 'carousel': {
-        const hands = g.players.map((x) => x.hand)
+        const hands = g.players.map(({ hand, fuse }) => ({ hand, fuse }))
         g.players.forEach((x, i) => {
-          if (x.alive) g.players[next(g, i)].hand = hands[i]
+          if (x.alive) Object.assign(g.players[next(g, i)], hands[i])
         })
         break
       }
@@ -319,7 +341,7 @@ const Ember = (() => {
         for (const x of all) {
           const eligible = x.hand.filter((k) => k !== 'ice')
           if (eligible.length >= 2)
-            g.deck.push(...x.hand.splice(x.hand.indexOf(random(eligible)), 1))
+            g.deck.push(take(x, x.hand.indexOf(random(eligible))).card)
         }
         mix(g.deck)
         break
@@ -360,12 +382,10 @@ const Ember = (() => {
     }
     // No snapshot may leave a held bomb while the pile is bombless.
     // Recall it immediately, before the newly drawn bomb is resolved.
-    const carrier = g.players.findIndex((x) => x.held)
-    if (carrier >= 0 && !g.deck.includes('coal')) {
-      g.players[carrier].held = false
-      g.deck.splice(Math.floor(Math.random() * (g.deck.length + 1)), 0, 'coal')
-      g.move.returned = carrier
-      for (const player of g.players) player.known = []
+    if (!g.deck.includes('coal')) {
+      const oldest = live(g).filter(x => x.hand.includes('coal'))
+        .sort((a, b) => a.fuse - b.fuse)[0]
+      if (oldest) recall(g, oldest)
     }
     if (p.hand.length && (p.blind || p.hand.includes('ice') || canHold(g, p)))
       g.phase = 'defuse'
@@ -373,21 +393,24 @@ const Ember = (() => {
   }
   function canHold(g, p) {
     return (
-      !g.players.some((x) => x.held) &&
+      !p.departed &&
+      !p.hand.includes('coal') &&
       !p.blind &&
       p.hand.includes('hold') &&
       p.hand.length > 1 &&
       g.deck.includes('coal')
     )
   }
+  function recall(g, p) {
+    take(p, p.hand.lastIndexOf('coal'))
+    g.deck.push('coal')
+    mix(g.deck)
+    for (const player of g.players) player.known = []
+  }
   function eliminate(g, i) {
     const p = g.players[i]
-    if (p.held) {
-      // A second bomb exploded. Return the first one without revealing its slot.
-      g.deck.splice(Math.floor(Math.random() * (g.deck.length + 1)), 0, 'coal')
-      for (const player of g.players) player.known = []
-    }
-    p.held = false
+    // The exploding bomb is already outside the hand.
+    while (p.hand.includes('coal')) recall(g, p)
     p.alive = false
     p.hand = []
     g.move.out = i
@@ -396,20 +419,46 @@ const Ember = (() => {
       g.phase = 'end'
     } else if (g.turn === i) advance(g)
   }
-  function settleHeld(g) {
-    const i = g.players.findIndex((p) => p.alive && p.held && !p.hand.length)
-    if (i < 0) return
+  // A disconnected seat can resume. Only an explicit departure returns its bomb.
+  function leave(g, i) {
+    if (g.phase === 'end') return
     const p = g.players[i]
-    p.held = false
-    if (g.phase === 'block' && g.turn === i) g.phase = 'play'
-    if (g.phase === 'hide' && g.turn === i) {
-      g.deck.push('coal')
-      mix(g.deck)
-      for (const player of g.players) player.known = []
+    p.departed = true
+    if (p.hand.includes('coal') && !g.trading) {
+      g.autoSaved = []
+      recall(g, p)
+      g.rev++
+      g.move = null
+      g.drawn = null
+      g.received = null
     }
-    eliminate(g, i)
+  }
+  function settleHeld(g) {
+    for (const [i, p] of g.players.entries()) {
+      if (g.phase === 'end') break
+      if (!p.alive || !p.hand.includes('coal')) continue
+      if (p.departed) {
+        while (p.hand.includes('coal')) recall(g, p)
+        continue
+      }
+      const double = p.hand.indexOf('coal') !== p.hand.lastIndexOf('coal')
+      if (double && p.hand.includes('ice')) {
+        p.hand.splice(p.hand.indexOf('ice'), 1)
+        const age = p.fuse
+        recall(g, p)
+        p.fuse = age
+        g.autoSaved.push(i)
+        if (p.hand.length > 1) continue
+      } else if (!double && p.hand.length > 1) continue
+      take(p, p.hand.indexOf('coal'))
+      eliminate(g, i)
+    }
   }
   function options(g, i) {
+    if (g.phase === 'trade') {
+      if ((i !== g.turn && i !== g.target) || g.offers[i] != null) return []
+      return g.players[i].hand.map((_, j) => 'offer:' + j)
+    }
     if (i !== actor(g) || g.phase === 'end') return []
     const h = g.players[i].hand
     switch (g.phase) {
@@ -450,18 +499,18 @@ const Ember = (() => {
         return h.includes('wall') ? ['block', 'allow'] : ['allow']
     }
     const out = ['draw']
-    if (g.players[i].held && h.includes('ice')) out.push('release')
+    if (h.includes('coal') && h.includes('ice')) out.push('release')
     for (const k of new Set(h)) {
       if (k === 'aim' || k === 'blind')
         g.players.forEach((x, j) => {
           if (i !== j && x.alive && (k !== 'blind' || !x.marked))
             out.push(k + ':' + j)
         })
-      else if (k === 'hook')
+      else if (k === 'hook' || (k === 'trade' && h.length > 1))
         g.players.forEach((x, j) => {
-          if (i !== j && x.alive && x.hand.length) out.push('hook:' + j)
+          if (i !== j && x.alive && x.hand.length) out.push(k + ':' + j)
         })
-      else if (!['ice', 'wall', 'hold'].includes(k)) out.push(k)
+      else if (!['ice', 'wall', 'hold', 'trade', 'coal'].includes(k)) out.push(k)
     }
     return out
   }
@@ -472,6 +521,16 @@ const Ember = (() => {
   }
   function act(g, i, a) {
     if (!actions(g, i).includes(a)) return false
+    if (g.phase === 'trade') {
+      g.offers[i] = Number(a.split(':')[1])
+      // The first commitment leaves the public revision and deadline intact.
+      if (g.offers[g.turn] == null || g.offers[g.target] == null) return true
+      i = g.turn
+      a = 'exchange'
+    }
+    g.received = null
+    g.autoSaved = []
+    g.privateReturn = false
     g.freshDraw = false
     const before = g.turn,
       p = g.players[i]
@@ -483,10 +542,10 @@ const Ember = (() => {
     } else if (k === 'try') {
       index = +num
       const card = p.hand[index]
-      const key = card === 'ice' && p.held ? 'release' : card
+      const key = card === 'ice' && p.hand.includes('coal') ? 'release' : card
       const legal = options(g, i)
-      let cmd = legal.includes(key) ? key : 'draw'
-      if (['aim', 'blind', 'hook'].includes(key)) {
+      let cmd = card === 'coal' ? 'ignite' : legal.includes(key) ? key : 'draw'
+      if (['aim', 'blind', 'hook', 'trade'].includes(key)) {
         for (let j = next(g); j !== i; j = next(g, j)) {
           if (legal.includes(key + ':' + j)) {
             cmd = key + ':' + j
@@ -498,19 +557,20 @@ const Ember = (() => {
     }
     // Never expose the parameter of at:, place: or order: in a public motion.
     g.move = { actor: i, kind: k }
-    if (['blind', 'hook', 'aim'].includes(k)) g.move.target = +num
-    if (['allow', 'pick'].includes(k)) g.move.target = g.target
+    if (['blind', 'hook', 'aim', 'trade'].includes(k)) g.move.target = +num
+    if (['allow', 'pick', 'exchange'].includes(k)) g.move.target = g.target
     g.drawn = null
     g.reveal = null
     // Spending the last free card triggers the held bomb before any bonus,
     // extra draw or attack could refill the hand or transfer its cost.
     if (
-      p.held &&
-      p.hand.length === 1 &&
+      p.hand.includes('coal') &&
+      p.hand.length === 2 &&
+      !['trade', 'pool'].includes(k) &&
       g.phase === 'play' &&
       Object.hasOwn(cards, k)
     ) {
-      p.held = false
+      take(p, p.hand.indexOf('coal'))
       k = 'explode'
       g.move = { actor: i, kind: k }
     }
@@ -522,19 +582,30 @@ const Ember = (() => {
       case 'deep':
         draw(g, k === 'deep')
         break
+      case 'ignite':
+        take(p, index)
+        g.releasing = true
+        g.phase = 'defuse'
+        break
       case 'explode':
+        g.releasing = false
         eliminate(g, i)
         break
       case 'ice':
+        if (g.releasing) {
+          // A blind save of a bomb already in hand is a private release too.
+          k = 'release'
+          g.move.kind = k
+        }
         g.phase = 'hide'
         break
       case 'hold':
-        p.held = true
+        receive(p, { card: 'coal', age: g.rev + 1 })
         paid(g)
         break
       case 'release':
         p.hand.splice(p.hand.indexOf('ice'), 1)
-        p.held = false
+        take(p, p.hand.indexOf('coal'))
         g.releasing = true
         g.phase = 'hide'
         break
@@ -555,7 +626,7 @@ const Ember = (() => {
         if (g.queue.length) g.phase = 'pool'
         break
       case 'give':
-        g.contributions.push(...p.hand.splice(+num, 1))
+        g.contributions.push(take(p, +num).card)
         g.queue.shift()
         if (!g.queue.length) {
           g.deck.push(...g.contributions)
@@ -569,6 +640,7 @@ const Ember = (() => {
         g.phase = 'plant'
         break
       case 'place':
+        g.extraBombs = (g.extraBombs || 0) + 3
         g.deck.splice(+num, 0, 'coal', 'coal', 'coal')
         g.phase = 'play'
         break
@@ -578,6 +650,7 @@ const Ember = (() => {
       case 'at':
         g.deck.splice(+num, 0, 'coal')
         if (g.releasing) {
+          g.privateReturn = true
           g.releasing = false
           g.phase = 'play'
         } else paid(g)
@@ -619,19 +692,35 @@ const Ember = (() => {
       case 'push':
         advance(g, g.due + 1)
         break
+      case 'trade':
       case 'hook':
+        g.trading = k === 'trade'
         g.target = +num
         g.phase = 'block'
         break
       case 'block':
+        g.trading = false
         p.hand.splice(p.hand.indexOf('wall'), 1)
         g.phase = 'play'
         break
       case 'allow':
-        g.phase = 'pick'
+        g.phase = g.trading ? 'trade' : 'pick'
+        if (g.trading) g.offers = {}
         break
+      case 'exchange': {
+        const q = g.players[g.target]
+        const left = take(p, g.offers[i])
+        const right = take(q, g.offers[g.target])
+        receive(p, right)
+        receive(q, left)
+        g.received = { [i]: right.card, [g.target]: left.card }
+        delete g.offers
+        g.trading = false
+        g.phase = 'play'
+        break
+      }
       case 'pick':
-        p.hand.push(...g.players[g.target].hand.splice(+num, 1))
+        receive(p, take(g.players[g.target], +num))
         g.phase = 'play'
         break
       case 'back':
@@ -646,16 +735,20 @@ const Ember = (() => {
         p.hand.push('look')
         break
     }
+    // Settle only after both hands (or the entire contribution queue) commit.
+    if (!['trade', 'pool', 'defuse', 'hide'].includes(g.phase) &&
+        !(g.phase === 'block' && g.trading)) settleHeld(g)
+    // Draws, hidden decisions and turn changes leave the last public play intact.
+    const face = playedFace(k)
+    if (face) g.previousCard = { actor: i, face }
     if (g.turn !== before) g.stacked = k === 'plus'
 
     if (['draw', 'deep'].includes(k) && ['defuse', 'end'].includes(g.phase))
       g.move.bomb = true
     if (['draw', 'deep'].includes(k) && !p.alive) g.move.bomb = true
     updateKnowledge(g, i, k, +num)
-    if (g.move.mixed || g.move.returned != null)
+    if (g.move.mixed)
       for (const player of g.players) player.known = []
-    // Contributions are committed together. Defer loss until the queue closes.
-    if (g.phase !== 'pool') settleHeld(g)
     if (g.turn !== before) g.freshDraw = true
     if (g.turn !== before || g.phase === 'end') {
       g.players[before].blind = false
@@ -725,14 +818,19 @@ const Ember = (() => {
     Object.hasOwn(speeds, v?.pace) ? speeds[v.pace] : readMs
   // This plan contains no private faces or choices. Timings are shared by
   // both quality settings, bots and the authoritative room timer.
+  function playedFace(kind) {
+    if (kind === 'hold' || kind === 'release') return null
+    const key = kind === 'block' ? 'wall' : kind
+    return Object.hasOwn(cards, key) ? key : null
+  }
   function timeline(v) {
     const { kind, actor } = v.move || {}
     const steps = []
     const add = (type, key, duration) =>
       steps.push({ type, key, duration: duration + readTime(v) - readMs })
     if (!kind) return steps
-    const played = kind === 'block' ? 'wall' : kind === 'release' ? 'ice' : kind
-    if (Object.hasOwn(cards, played)) add('play', played, 4800)
+    const played = playedFace(kind)
+    if (played) add('play', played, 4800)
     if (kind === 'draw' || kind === 'deep') {
       const hazard = v.move.bomb
       add('draw', hazard ? 'coal' : null, 3800)
@@ -741,6 +839,7 @@ const Ember = (() => {
     return steps
   }
   function lockMs(v) {
+    if (v.move?.kind === 'exchange') return 2450 + (v.move.out != null ? 2700 : 0)
     const steps = timeline(v)
     const total = steps.reduce((n, step) => n + step.duration, 0)
     // A blast replaces the final card flight after the reading window.
@@ -757,6 +856,9 @@ const Ember = (() => {
         ok: 460,
         order: 460,
         pick: 650,
+        hold: 850,
+        release: 850,
+        ignite: 850,
         give: 600,
         explode: 1300,
       }[v.move?.kind] ||
@@ -774,40 +876,56 @@ const Ember = (() => {
   }
   function view(g, i) {
     const { turn, dir, due, bonus, heat, phase, rev, event, eventRev } = g
+    const mine = g.players[i]
+    let move = g.move && { ...g.move }
+    const secret = i !== turn && (phase === 'defuse' || (phase === 'hide' && g.releasing))
+    if (move && move.actor !== i) {
+      if (move.out == null) delete move.bomb
+      if (['hold', 'release', 'ignite'].includes(move.kind) ||
+          (move.kind === 'at' && g.privateReturn)) move = null
+    }
+    const submitted = phase === 'trade' && g.offers[i] != null
     return {
       turn,
       dir,
       due,
       bonus,
       heat,
-      phase,
+      phase: secret ? 'play' : phase,
       rev,
       pace: g.pace || 'normal',
       cast: g.cast || [4, 1, 2, 3],
-      move: g.move && { ...g.move },
+      previousCard: g.previousCard && { ...g.previousCard },
+      move,
+      trading: !!g.trading,
+      submitted,
+      sealedIndex: submitted ? g.offers[i] : null,
+      autoSaved: !!g.autoSaved?.includes(i) && !mine.blind,
+      received: mine.blind ? null : g.received?.[i] || null,
       drawn: g.move?.actor === i && !g.players[i].blind ? g.drawn : null,
       knownTop: g.players[i].known?.[0] ?? null,
       event: eventRev === rev ? event : null,
       reveal: g.reveal,
       eventRev,
       me: i,
-      actor: actor(g),
+      actor: phase === 'trade'
+        ? !submitted && (i === turn || i === g.target) ? i : i === turn ? g.target : turn
+        : actor(g),
       left: g.deck.length,
-      bombs: g.deck.filter((k) => k === 'coal').length,
+      bombs: Math.min(g.deck.length, live(g).length + (g.extraBombs || 0)),
       hand: g.players[i].blind
         ? g.players[i].hand.map(() => 'fog')
         : [...g.players[i].hand],
       blind: !!g.players[i].blind,
-      releasing: !!g.releasing,
-      target: ['block', 'pick'].includes(phase) ? g.target : null,
+      releasing: turn === i && !!g.releasing,
+      target: ['block', 'pick', 'trade'].includes(phase) ? g.target : null,
       contributed: phase === 'pool' ? g.contributions.length : 0,
       actions: actions(g, i),
       peek:
         ['peek', 'sort'].includes(phase) && turn === i
           ? g.deck.slice(0, 3)
           : [],
-      players: g.players.map(({ name, alive, hand, held, marked, blind }) => ({
-        held: !!held,
+      players: g.players.map(({ name, alive, hand, marked, blind }) => ({
         marked: !!marked,
         blind: !!blind,
         name,
@@ -819,6 +937,10 @@ const Ember = (() => {
   function bot(g) {
     const i = actor(g),
       opts = actions(g, i)
+    if (g.phase === 'trade') {
+      const j = g.players[i].hand.indexOf('coal')
+      return j >= 0 && !g.players[i].blind ? 'offer:' + j : random(opts)
+    }
     if (g.phase === 'defuse')
       return opts.includes('ice')
         ? 'ice'
@@ -828,10 +950,10 @@ const Ember = (() => {
     if (g.phase === 'play' && g.players[i].blind) return 'draw'
     if (
       g.phase === 'play' &&
-      g.players[i].held &&
-      g.players[i].hand.length === 1
+      g.players[i].hand.includes('coal') &&
+      g.players[i].hand.length === 2
     )
-      return opts.includes('release') ? 'release' : 'draw'
+      return opts.find(a => a.startsWith('trade:')) || (opts.includes('release') ? 'release' : 'draw')
     if (g.phase === 'block') return opts[0]
     if (g.phase === 'plant') return 'place:' + Math.min(g.deck.length, g.due)
     if (g.phase === 'sort') {
@@ -872,6 +994,7 @@ const Ember = (() => {
   }
   return {
     start,
+    leave,
     act,
     actor,
     view,

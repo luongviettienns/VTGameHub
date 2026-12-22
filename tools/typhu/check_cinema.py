@@ -123,6 +123,36 @@ def check(p):
       if(travel.before.bank[0]!==20)throw Error('Travel lost the previous balance')
       step(2900)
     }""")
+    # Compare actual HUD pixels with and without a house. No neighbouring cell may change.
+    for w,h in [(568,320),(390,844),(1366,768)]:
+        p.set_viewport_size(dict(width=w,height=h))
+        # The native resize handler clears the canvas. Let it run before taking the reference.
+        p.wait_for_function('([w,h])=>W===w&&H===h',arg=[w,h],polling=20,timeout=3000)
+        for occupied in [False,True]:
+            p.evaluate("""occupied=>{
+            setup();resize()
+            const tile=9
+            g.phase='manage';g.last={price:2,end:g.pos[0]}
+            g.owner[tile]=0
+            if(!occupied)g.pos[2]=12
+            g.rev++;sync();step()
+            if(W>1000)setZoom(1.8,...tilePoint(tile))
+            const [x,y]=tilePoint(tile),size=base*zoom
+            window.outsideLot=delta=>{
+              clock+=delta
+              TownFx.live(clock)
+              ctx.clearRect(0,0,W,H)
+              paintMap();TownFx.paint(clock)
+              ctx.clearRect(x-size*.75,y-size*.75*slope,size*1.5,size*1.5*slope)
+            }
+            outsideLot(0)
+            }""",occupied)
+            reference=p.screenshot()
+            p.evaluate("play(0,'build',{target:9})")
+            for delta in [80,100,130,135,155,300,110]:
+                p.evaluate("ms=>outsideLot(ms)",delta)
+                assert p.screenshot()==reference,('House overflow',w,h,occupied,delta)
+    print('House construction and final marker stay inside the tile')
     print('All visible faces, controls, cards and stage transitions OK')
 def video(p):
     p.set_viewport_size(dict(width=540,height=960))

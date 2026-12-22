@@ -25,17 +25,19 @@ Bản chơi hiện tại dùng bảng 2D, câu hỏi mẫu, gập và mở thẻ
 
 ## Tỷ Phú Phố Việt · Phòng online và chơi trên cùng máy
 
-[Mở bàn 64 ô](games/typhu/index.html) hoặc xem [luật chơi](games/typhu/README.md). Chọn Đi thử để khám phá hoặc chọn 2–4 người để chơi chuyền lượt trên cùng máy. Khóa màu trước khi tung, mua đất, xây nhà và thu tiền thuê. Để chơi online, chọn Tỷ Phú Phố Việt trong **Game đầu tiên** hoặc đổi game qua menu mã phòng. Chạm ví vàng để xem và xoay tượng.
+[Mở bàn 64 ô](games/typhu/index.html) hoặc xem [luật chơi](games/typhu/README.md). Chọn Đi thử để khám phá hoặc chọn 2–4 người để chơi chuyền lượt trên cùng máy. Khóa màu trước khi tung, mua đất, xây nhà và thu tiền thuê. Tạo phòng hoặc nhập mã trực tiếp trong game, từ Hub hoặc đổi game qua menu mã phòng. Chạm ví vàng để xem và xoay tượng.
 
 ## Bom Nổ
 
-[Mở bàn](games/ember/index.html) · [Luật và hướng dẫn LAN](games/ember/README.md) · [Thẩm định nhân vật Mai](docs/art/mai.md). Bàn 3D có 22 loại thẻ và 16 sự kiện. Chủ phòng chỉnh thời gian đọc trong sảnh.
+[Mở bàn](games/ember/index.html) · [Luật và hướng dẫn LAN](games/ember/README.md) · [Thẩm định nhân vật Mai](docs/art/mai.md). Bàn 3D có 23 loại thẻ và 16 sự kiện. Có thể giữ bom trên tay và trao đổi bài úp bằng Giao Dịch Ngầm. Chủ phòng chỉnh thời gian đọc trong sảnh.
 
 ## Asset HUD của Guess Who? và Bom Nổ
 
 Hai thư mục `games/guess/hud` và `games/ember/hud` chứa ảnh dùng trực tiếp khi chơi. Nếu sửa hình hoặc đổi thứ tự nhân vật, lá bài hay sự kiện, cập nhật danh mục rồi chạy `python tools/art-direction/bake_hud.py` từ thư mục gốc để xuất lại ảnh. Công cụ xuất ảnh dùng NumPy, Pillow, Playwright và Chrome. Chạy game không cần các công cụ này.
 
 ## XẠO! · Bài nói dối
+
+Ở sảnh XẠO!, chạm ghế trống để ngồi hoặc chọn người khác để đề nghị đổi chỗ. Đối phương bấm **Đồng ý đổi** hoặc **Từ chối**. Ghế có người được xếp theo thứ tự số quanh bàn khi bắt đầu. Ghế trống được bỏ qua. Đổi chỗ không chuyển quyền chủ phòng.
 
 [Mở bàn](games/xao/index.html) · [Luật đầy đủ](GAME_DESIGN.md). Mỗi người nhận 13 lá và hai mạng. Người mở chọn giá trị và úp một lá. Người tiếp theo đánh một lá, bỏ lượt và bốc một lá nếu được phép, hoặc hô **XẠO!** để lật lá gần nhất. Bên thua đối chất mất một mạng. Khi có người đánh lá cuối, mọi đối thủ còn sống có 5 giây để bắt. Nếu bị bắt đúng khi hết bài bốc, người đánh bị loại ngay.
 

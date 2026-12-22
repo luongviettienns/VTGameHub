@@ -273,6 +273,43 @@ const printArt = (() => {
     truce: ['clear', 'ice'],
   }
   return (k, event = false) => {
+    if (k === 'trade') return `<svg class="illustration" viewBox="0 0 360 292">
+ <defs>
+  <radialGradient id="night" cy=".7" r=".8">
+   <stop stop-color="#6fd3bc"/><stop offset=".65" stop-color="#306476"/><stop offset="1" stop-color="#1e203c"/>
+  </radialGradient>
+  <g id="cat" stroke="#21182b" stroke-width="8" stroke-linecap="round" stroke-linejoin="round">
+   <path fill="currentColor" d="M-20 230Q-8 130 1 61l43 33q22-4 43 5l40-33-1 69q36 54-20 83l36 80H-9Z"/>
+   <path fill="#ea8170" stroke-width="5" d="m99 108 19-24-1 36Z"/>
+   <path fill="#292239" d="m-9 119 38 11q30-17 64 3l36-2q22 7 13 28-9 23-39 19l-19-6-32 8q-25 3-33-18l-30-4Z"/>
+   <path fill="#ffdf73" stroke-width="3" d="M37 143l36 5q-23 30-36-5m62 4 29-8q-7 30-29 8"/>
+   <path fill="#ffe4ae" stroke="none" d="M84 178q-26-9-32 9-1 24 36 17 26 11 34-11-2-17-21-14Z"/>
+   <path fill="#21182b" stroke-width="4" d="m82 177 15 1-8 8Z"/>
+   <path fill="none" stroke-width="5" d="m14 185 19 3m-12 13 13-5m44 0 12-8 9 6"/>
+   <path fill="#412c45" d="m-3 200 78 22 18 80H-8Z"/>
+   <path fill="#cc574d" stroke-width="6" d="m-6 197 83 22 3 18-89-18Z"/>
+  </g>
+  <g id="parcel" stroke="#22192c" stroke-width="7" stroke-linejoin="round">
+   <rect width="91" height="63" rx="7" fill="#ffce76"/>
+   <path d="m3 59 42-34 43 34M2 6l43 35L89 6" fill="#fff2b6" stroke-width="5"/>
+   <circle cx="46" cy="36" r="12" fill="#e74e41" stroke-width="4"/>
+   <path d="M-4 32q-17-7-29 14l-7 37 47-2q24-7 13-31l-8-11Z" fill="currentColor"/>
+   <path d="m3 48 4 8m-16-3 3 8" stroke-width="4" stroke-linecap="round"/>
+  </g>
+ </defs>
+ <path fill="url(#night)" d="M0 0h360v292H0z"/>
+ <path fill="#fce7a9" d="M209 17a32 32 0 1 0 19 50 28 28 0 0 1-19-50M67 22l5 12 13 5-13 4-5 13-4-13-12-4 12-5zm214 17 3 9 10 4-10 3-3 9-4-9-9-3 9-4Z"/>
+ <path fill="#23223a" opacity=".56" d="M0 73h57v-21h31v39h57v47h78V96h39V71h43V47h55v245H0Z"/>
+ <use href="#cat" color="#ee974a"/>
+ <use href="#cat" color="#9cb8ca" transform="translate(360 0) scale(-1 1)"/>
+ <g stroke="#24192d" stroke-width="6" stroke-linejoin="round">
+  <path fill="#ffcc57" d="M136 110q22-29 59-22l-3-15 35 31-40 17 5-13q-30-10-56 2Z"/>
+  <path fill="#89f1df" d="M224 139q-22 29-59 22l3 15-35-31 40-17-5 13q30 10 56-2Z"/>
+ </g>
+ <use href="#parcel" transform="translate(87 227) rotate(-15)" color="#ee974a"/>
+ <use href="#parcel" transform="translate(273 227) scale(-1 1) rotate(-15)" color="#9cb8ca"/>
+ <path fill="#fff7c9" d="m180 178 5 16 14 5-14 6-5 17-5-17-14-6 14-5Z"/>
+</svg>`
     const [actor, prop] = event ? moments[k] : [k, k]
     const [m, x, y, a] = pose[actor]
     return (

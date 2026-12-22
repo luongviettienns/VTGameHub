@@ -30,7 +30,7 @@ def prepare(page, game):
     elif game == 'ember':
         page.wait_for_function('Stage3D.ready()')
         page.click('[data-a=solo]')
-        page.evaluate("""game.turn=0;game.heat=2;game.players[0].hand=['ice','look','hook','back','wind','blind'];
+        page.evaluate("""game.turn=0;game.heat=2;game.previousCard={actor:1,face:'trade'};game.players[0].hand=['ice','look','hook','back','wind','blind'];
                          v=Ember.view(game,0);render();clearTimeout(turnTimer)""")
     else:
         page.click('#solo')
@@ -49,7 +49,7 @@ check = """game => {
       Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)>1
   if (document.documentElement.scrollWidth>innerWidth) issues.push('horizontal scroll')
   const hud = visible({
-    ember: '.seat,.meter,.range,.heat,.draw-due,.turn-status,.tool:not(.target-mode .tool),.timer,#menu,.target-mode,.prompt',
+    ember: '.seat,.last-play,.meter,.range,.heat,.draw-due,.your-turn,.tool:not(.target-mode .tool),.timer,#menu,.target-mode,.prompt',
     guess: 'header,.bar,aside,.gallery',
     xao: '#options summary,#exit,#actions button,#prompt'
   }[game])
@@ -71,6 +71,7 @@ check = """game => {
     if (!b.contains(target)) issues.push('blocked: '+name(b))
   }
   if (game==='ember') {
+    if (document.querySelector('.turn-status')) issues.push('removed turn HUD still present')
     const top=Math.min(...visible('.strip .card').map(el=>rect(el).top))
     for (const s of visible('.target-mode,.prompt')) if(rect(s).bottom>top)
       issues.push('decision over hand')

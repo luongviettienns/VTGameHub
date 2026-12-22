@@ -36,16 +36,18 @@ try:
         choose(p,'gfx')
         assert p.evaluate("document.body.dataset.gfx")=='high'
         choose(p,'catalog')
-        assert p.locator('.entry').count()==22
+        assert p.locator('.entry').count()==23
         # Every action and event (including the two swaps) has its own print.
         assert p.evaluate('''() => {
             const positions = [...document.querySelectorAll('dialog .illustration')]
-                .map(el => getComputedStyle(el, '::before').backgroundPosition)
+                .map(el => getComputedStyle(el, '::before').background)
             return new Set(positions).size === Object.keys(Ember.cards).length + Object.keys(Ember.events).length
         }''')
         choose(p,'close')
         choose(p,'solo')
         assert p.locator('.seat').count()==4
+        p.locator('.strip .card').first.hover()
+        assert p.locator('.hint').count()==0
         assert p.locator('.strip .card').count()==4
         assert p.evaluate('document.documentElement.scrollWidth <= innerWidth')
         # Toggle Fanned Hand HUD
@@ -59,6 +61,8 @@ try:
         assert p.locator('header nav').is_hidden()
         assert p.locator('.strip small').first.is_visible()
         assert p.locator('.strip .card').count()==6
+        assert p.locator('.your-turn').is_visible()
+        assert p.locator('.your-turn').inner_text().strip()=='Đến lượt của bạn'
         choose(p,'menu')
         assert p.locator('header nav').is_visible()
         choose(p,'menu')
@@ -77,6 +81,7 @@ try:
         p.wait_for_function("Stage3D.debugState().peekCards === 3")
         assert p.locator('.meter').get_attribute('data-level')=='0'
         assert p.locator('.peek-anchor').count()==3
+        assert p.locator('.your-turn').count()==0
         settled()
         choose(p,'do:ok')
         p.wait_for_function("Stage3D.debugState().peekCards === 0")
@@ -130,6 +135,7 @@ try:
             settled()
             assert p.locator('.incoming').count()==0
         p.evaluate("game.turn=1;v=Ember.view(game,0);render();clearTimeout(turnTimer)")
+        assert p.locator('.your-turn').count()==0
         assert p.evaluate('''()=>{Ember.act(game,1,'draw');v=Ember.view(game,0);render();if(!document.querySelector('.reading-back'))throw Error('Face leak');dismissReading();clearTimeout(turnTimer);return Stage3D.debugState().flying[0].face}''') is None
         settled()
         # Exercise the private placement, two distinct shuffle cards and public elimination.
@@ -189,7 +195,7 @@ try:
         p=page(url+'/games/ember/',768,1024)
         p.wait_for_function('Stage3D.ready()')
         p.evaluate("""solo(4);game.turn=0;game.players[1].name='NguyenHoangLong1';
-            game.players[1].held=game.players[1].marked=true;game.players[0].hand=['hook','look','aim'];
+            game.players[1].hand.push('coal');game.players[1].marked=true;game.players[0].hand=['hook','look','aim'];
             v=Ember.view(game,0);render();clearTimeout(turnTimer);startTarget('hook')""")
         for w,h in [(768,1024),(800,1080),(1024,768)]:
             p.set_viewport_size(dict(width=w,height=h))
@@ -221,14 +227,62 @@ try:
         choose(p1366,'dismiss')
         p1366.wait_for_function("!document.querySelector('.in-flight')")
         choose(p1366,'hand:hold')
-        assert p1366.evaluate("v.players[0].held && v.bombs===2")
+        assert p1366.evaluate("v.hand.includes('coal') && !('held' in v.players[0])")
+        p1366.wait_for_function("!document.querySelector('.in-flight')")
+        p1366.evaluate("""solo(2);game.turn=0;game.players[0].hand=['trade','skip','ice'];
+            game.players[1].hand=['coal','look'];v=Ember.view(game,0);render()""")
+        choose(p1366,'hand:trade')
+        choose(p1366,'target:trade')
+        choose(p1366,'seat:1')
+        p1366.wait_for_function("v.phase==='trade'&&!document.querySelector('.in-flight')")
+        choose(p1366,'hand:skip')
+        p1366.wait_for_selector('.sealed-deal')
+        assert p1366.locator('.seal-back').count()==2
+        assert p1366.locator('.deal-piece .card').count()==1
+        p1366.wait_for_function("!document.querySelector('.in-flight')")
+        assert p1366.evaluate("v.received==='coal' && v.hand.join()==='ice,coal'")
+        assert p1366.locator('.lit-fuse').count()==1
+        p1366.evaluate("""solo(4);game.turn=1;game.players[1].hand=['trade','coal','wind'];
+            game.players[2].hand=['ice','look'];Ember.act(game,1,'trade:2');Ember.act(game,2,'allow');
+            v=Ember.view(game,0);render();clearTimeout(turnTimer);Ember.act(game,1,'offer:0');
+            Ember.act(game,2,'offer:1');v=Ember.view(game,0);render()""")
+        assert p1366.locator('.seal-back').count()==2
+        assert p1366.locator('.deal-piece .card').count()==0
+        assert p1366.evaluate("v.received===null")
         p1366.close()
         mobile=page((root/'index.html').as_uri(),390,844)
         mobile.wait_for_function('Stage3D.ready()')
         assert mobile.evaluate("document.body.dataset.gfx")=='medium'
+        assert mobile.is_visible('.rotate-tip')
+        mobile.set_viewport_size(dict(width=844,height=390))
+        assert not mobile.is_visible('.rotate-tip')
+        mobile.evaluate("""solo(3);game.turn=0;game.players[0].hand=['trade','look','ice'];
+          game.previousCard={actor:1,face:'trade'};v=Ember.view(game,0);render();clearTimeout(turnTimer)""")
+        for w,h in [(844,390),(390,844),(320,568),(568,320),(1366,768)]:
+            mobile.set_viewport_size(dict(width=w,height=h))
+            mobile.wait_for_timeout(800)
+            assert mobile.evaluate("""()=> {
+              const {left,right}=Stage3D.anchors().seats, seats=Stage3D.debugState().seatsVisible
+              const card=document.querySelector('.last-play').getBoundingClientRect()
+              const clear=[...document.querySelectorAll('.draw-due,.hand-tools,.your-turn,.meter,.draw,.hand,.seat:not([data-slot=self])')].every(el=>{
+                const r=el.getBoundingClientRect()
+                return r.left>=card.right || r.right<=card.left || r.bottom<=card.top || r.top>=card.bottom
+              })
+              return clear && seats.left && seats.right && !seats.across &&
+                left.x>innerWidth*.08 && left.x<innerWidth*.42 && right.x>innerWidth*.58 && right.x<innerWidth*.92
+            }"""), (w,h)
+        mobile.evaluate("home()")
+        mobile.set_viewport_size(dict(width=390,height=844))
         choose(mobile,'gfx')
         mobile.locator('[data-a=solo]').tap()
         mobile.evaluate("game.turn=0;game.players[0].hand=['ice','spark','aim'];game.events=['reverse'];v=Ember.view(game,0);render()")
+        assert mobile.locator('.your-turn').is_visible()
+        mobile.evaluate("game.previousCard={actor:1,face:'skip'};v=Ember.view(game,0);render()")
+        assert mobile.locator('.last-play').is_visible()
+        assert mobile.locator('.last-play strong').inner_text()==mobile.evaluate('Ember.cards.skip[0]')
+        assert mobile.evaluate("document.querySelector('.last-play b').textContent.endsWith(v.players[1].name)")
+        assert mobile.locator('.last-play .illustration').is_visible()
+        assert mobile.locator('.last-play small span').count()==2
         mobile.locator('[data-a="hand:spark"]').tap()
         mobile.locator('[data-a="do:spark"]').tap()
         assert mobile.locator('.reading:not(.reading-event)').count()==0
@@ -241,6 +295,7 @@ try:
         mobile.locator('[data-a="target:aim"]').tap()
         assert mobile.locator('.target-mode').is_visible()
         assert mobile.locator('.draw-due').is_hidden()
+        assert mobile.locator('.your-turn').is_hidden()
         assert mobile.locator('.target-mode').evaluate('''el =>
             el.getBoundingClientRect().top >= document.querySelector('.meter').getBoundingClientRect().bottom''')
         mobile.locator('[data-seat="3"]').tap()
@@ -271,6 +326,8 @@ try:
         mobile.evaluate("game.turn=0;game.due=1;game.players[0].hand=['ice','plus','pool','blind','hold','hook'];game.players[0].blind=true;game.deck=['coal','coal','skip','coal'];v=Ember.view(game,0);render()")
         assert mobile.locator('.meter').bounding_box()['x']<60
         assert mobile.locator('.strip .covered').count()==6
+        mobile.wait_for_function("!document.querySelector('#impact').childElementCount")
+        assert mobile.locator('.your-turn').is_visible()
         choose(mobile,'do:draw')
         choose(mobile,'dismiss')
         mobile.wait_for_function("!document.querySelector('.in-flight')")
@@ -328,7 +385,7 @@ try:
             p.wait_for_function('v.rev===1')
         other=b if current==a else a
         assert current.evaluate('v.drawn') and other.evaluate('v.drawn') is None
-        assert other.locator('.reading-back').count()==int(current.evaluate("v.drawn!=='coal'"))
+        assert other.locator('.reading-back').count()==1
         choose(current,'dismiss')
         assert current.evaluate("document.querySelector('.table').inert")
         responder=current if current.evaluate('v.actor===v.me') else other

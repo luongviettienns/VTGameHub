@@ -52,3 +52,27 @@ test('host forfeits mid-game, survivor controls result and can take over', () =>
   assert.equal(result.state.winner,1)
   assert.equal(send(guest,'lobby',1).i,0)
 })
+test('chair changes need consent, keep private hands and host, freeze at deal',()=>{
+  const a=api({op:'create',match:0,ready:true},'xao'), code=a.code
+  const keys=[a.key,...[1,2].map(()=>api({op:'join',code,match:0,ready:true},'xao').key)]
+  const call=(i,op,opts={})=>api({op,code,match:0,key:keys[i],ready:true,...opts},'xao')
+  let r=call(0,'sync')
+  const sit=(i,seat)=>r=call(i,'chair',{seat,rev:r.roster})
+  sit(2,3)
+  assert.deepEqual(r.chairs,[0,1,3])
+  sit(0,1)
+  assert.deepEqual(r.chairs,[0,1,3])
+  assert.throws(()=>sit(2,0))
+  sit(1,1)
+  assert.equal(r.seatOffer,null)
+  sit(0,1);sit(1,0)
+  assert.deepEqual(r.chairs,[1,0,3])
+  assert.throws(()=>call(0,'chair',{seat:3,rev:r.roster-1}))
+  assert.throws(()=>call(1,'start'))
+  const state=call(0,'start').state
+  assert.deepEqual(state.order,[1,0,2])
+  const turn=state.order.indexOf(state.opener)
+  assert.equal(state.next,state.order[(turn+state.dir+3)%3])
+  assert.equal(new Set(keys.flatMap((_,i)=>call(i,'sync',{match:1}).state.hand)).size,39)
+  assert.throws(()=>call(1,'chair',{match:1,seat:2,rev:r.roster}))
+})

@@ -12,8 +12,9 @@ const check = (ok, why) => {
 }
 function applyMove(room, i, action, now = Date.now()) {
   if (now < room.unlockAt) return false
-  const phase = room.game.phase
+  const { phase, rev } = room.game
   if (!E.act(room.game, i, action)) return false
+  if (room.game.rev === rev) return true
   room.budget = E.nextBudget(
     room.game,
     phase,
@@ -28,7 +29,11 @@ function checkClock(room, now = Date.now()) {
   const g = room.game
   if (!g || g.phase === 'end' || now < room.unlockAt) return
   const i = E.actor(g)
-  if (now >= room.deadline) applyMove(room, i, E.timeoutAction(g), now)
+  if (now >= room.deadline) {
+    applyMove(room, i, E.timeoutAction(g), now)
+    if (g.phase === 'trade' && now >= room.deadline)
+      applyMove(room, E.actor(g), E.timeoutAction(g), now)
+  }
   else if (now - room.seen[i] >= 60000) applyMove(room, i, E.bot(g), now)
 }
 function processRequest(
@@ -37,7 +42,7 @@ function processRequest(
 ) {
   check(typeof name === 'string' || name == null, 'Tên không hợp lệ.')
   check(modes.includes(page), 'Game không hợp lệ.')
-  check(['create','join','sync','beat','leave','switch','lobby','kick','lock','deck','character','pace','start','act'].includes(op), 'Thao tác không hợp lệ.')
+  check(['create','join','sync','beat','leave','switch','lobby','kick','lock','deck','chair','character','pace','start','act'].includes(op), 'Thao tác không hợp lệ.')
   if ((op === 'create' || op === 'join') && !api.storageReady)
     throw Object.assign(Error('Đang khôi phục lưu trữ. Hãy thử lại sau.'), {status:503})
   if ((op === 'create' || op === 'join') && entryId != null) {
@@ -116,6 +121,7 @@ function processRequest(
     }
     if (room.game) {
       // Preserve the ring until the end, even if the user explicitly exits.
+      if (room.mode === 'ember') E.leave(room.game, i)
       if (city) P.forfeit(room.game,i,now)
       if (xao) X.forfeit(room.game,i,now)
       room.seen[i] = 0
@@ -142,6 +148,7 @@ function processRequest(
   if (ready === false && op === 'sync' && !room.game) room.ready[i] = false
   if (ready === true && match === room.match && (!guess || !deck || deck === room.d.id))
     room.ready[i] = true
+  const hostSeat = () => city || room.game?.phase === 'end' ? room.keys.findIndex(Boolean) : 0
   if (['lock', 'kick', 'lobby'].includes(op)) {
     check(i === (op === 'lobby' ? room.keys.findIndex(Boolean) : 0) && match === room.match, 'Chỉ chủ phòng được thực hiện.')
     if (op === 'lobby') {
@@ -161,7 +168,7 @@ function processRequest(
     }
   }
   if (op === 'switch') {
-    check(i === 0 && match === room.match, 'Chỉ chủ phòng được đổi game.')
+    check(i === hostSeat() && match === room.match, 'Chỉ chủ phòng được đổi game.')
     check(modes.includes(target) && target !== room.mode, 'Game không hợp lệ.')
     check(!room.game || room.game.phase === 'end' || confirmEnd === true,
       'Cần xác nhận kết thúc ván hiện tại.')
@@ -175,6 +182,10 @@ function processRequest(
       'Chỉ chủ phòng được chọn bộ đề ở sảnh.')
     if (room.d !== d) room.ready.fill(false)
     room.d = d
+  }
+  if (op === 'chair') {
+    check(xao && !room.game && match === room.match, 'Chỉ chọn ghế ở sảnh XẠO!')
+    lobby.chooseChair(room,i,seat,rev)
   }
   if (op === 'character') {
     check(
@@ -203,7 +214,12 @@ function processRequest(
     check(room.ready.every(Boolean), 'Chờ tất cả người chơi tải xong.')
     room.match++
     if (city) room.game = {...P.start(room.names.length,now),online:true}
-    else if (xao) room.game = X.start(room.names.length,now)
+    else if (xao) {
+      const chairs = lobby.chairs(room)
+      const order = chairs.map((_,j)=>j).sort((a,b)=>chairs[a]-chairs[b])
+      room.game = X.start(room.names.length,now,X.random,order)
+      room.seatOffer = null
+    }
     else if (guess) room.game = R.start(room.names, room.cast, room.d)
     else {
       room.game = E.start(room.names)
@@ -228,7 +244,7 @@ function processRequest(
     )
     room.lastAction[i] = actionId || null
     // Sealed submissions share one revision. Persist them without broadcasting who has voted.
-    if (city && room.game.rev === rev && store) {
+    if ((city || room.mode === 'ember') && room.game.rev === rev && store) {
       try { store.save.run(code, snapshot(room, now)) } catch (err) { storageFailure(err) }
     }
   }
@@ -236,12 +252,13 @@ function processRequest(
     key,
     code,
     i,
-    host: room.game?.phase === 'end' ? room.keys.findIndex(Boolean) : 0,
+    host: hostSeat(),
     mode: room.mode,
     deck: room.d.id,
     ready: room.ready,
     connected: room.seen.map(t => now - t <= 3500),
     roster: room.roster,
+    ...(xao && !room.game ? {chairs:lobby.chairs(room).slice(),seatOffer:room.seatOffer || null} : {}),
     locked: room.locked,
     names: room.names,
     cast: room.cast,
@@ -254,6 +271,7 @@ function processRequest(
 }
 
 function returnToLobby(r) {
+  r.seatOffer = null
   r.match++
   r.game = null
   r.ready.fill(false)
@@ -354,7 +372,23 @@ api.open = (file) => {
     r.d = decks.find(d => d.id === r.d)
     const gap = Math.max(0, now - (r.savedAt ?? r.time))
     for (const field of ['deadline', 'unlockAt']) if (r[field]) r[field] += gap
-    if (r.mode === 'typhu' && r.game?.until) r.game.until += gap
+    if (r.mode === 'ember' && r.game) {
+      for (const p of r.game.players) {
+        if (p.held) {
+          p.hand.push('coal')
+          p.fuse = 0
+        }
+        delete p.held
+      }
+      if (r.game.move) delete r.game.move.returned
+      if (r.game.previousCard?.face === 'hold') r.game.previousCard = null
+      if (r.game.turnCard && r.game.turnCard.face !== 'hold') r.game.previousCard = r.game.turnCard
+      delete r.game.turnCard
+    }
+    if (r.mode === 'typhu' && r.game?.until) {
+      r.game.until += gap
+      if (r.game.last?.at) r.game.last.at += gap
+    }
     if (r.mode === 'xao' && r.game) {
       for (const k of ['deadline','unlock','paused','resume']) if (r.game[k]) r.game[k]+=gap
       r.game.away = r.game.away.map(t=>t===null ? null : t+gap)
