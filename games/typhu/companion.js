@@ -1,9 +1,76 @@
 'use strict'
 // All controls and text share the board canvas and its safe area.
 const Book=(()=>{
-  let page=-1
+  let page=-1,helpPage=-1
   const portraits=new Map()
+  const seatColors=['#dd394c','#1778df','#1c9762','#8944c6']
   const name=i=>room?.names?.[i]||'P'+(i+1)
+  function fitText(value,size,maxWidth){
+    ctx.save()
+    ctx.font='bold '+size+'px Arial, sans-serif'
+    let text=String(value)
+    if(ctx.measureText(text).width>maxWidth){
+      const chars=Array.from(text)
+      while(chars.length>1&&ctx.measureText(chars.join('')+'…').width>maxWidth)chars.pop()
+      text=chars.join('')+'…'
+    }
+    const width=Math.min(maxWidth,ctx.measureText(text).width)
+    ctx.restore()
+    return {text,width}
+  }
+  function measureTag(i,size,maxWidth,active=false,prefix=''){
+    const padX=Math.max(6,size*.58)
+    const raw=(active&&!prefix?'★ ':'')+prefix+name(i)
+    const {text,width}=fitText(raw,size,Math.max(28,maxWidth-padX*2))
+    const w=Math.max(size*2.5,width+padX*2)
+    const h=Math.max(17,size*1.6)
+    return {text,w,h}
+  }
+  function drawTag(i,x,y,w,h,size,text,active=false,tipX=null){
+    const col=seatColors[i]||'#173c60'
+    const r=h/2,left=x-w/2,top=y-h/2
+    ctx.save()
+    // Crisp solid drop shadow (zero shadowBlur cost)
+    ctx.fillStyle='rgba(20,14,34,.42)'
+    ctx.beginPath();ctx.roundRect(left,top+2,w,h,r);ctx.fill()
+    // Pointer tail toward character head when provided
+    if(tipX!=null){
+      const tx=Math.max(left+r+3,Math.min(left+w-r-3,tipX))
+      const tail=Math.max(4,h*.26)
+      ctx.beginPath()
+      ctx.moveTo(tx-tail,top+h-1);ctx.lineTo(tx+tail,top+h-1);ctx.lineTo(tx,top+h+tail)
+      ctx.closePath()
+      ctx.fillStyle=col;ctx.fill()
+      ctx.lineWidth=2;ctx.strokeStyle='#48284a';ctx.stroke()
+    }
+    // Pill body + outer ink stroke + crisp inner border (gold on active turn)
+    ctx.beginPath();ctx.roundRect(left,top,w,h,r)
+    ctx.fillStyle=col;ctx.fill()
+    ctx.lineWidth=Math.max(2.2,h*.14);ctx.strokeStyle='#48284a';ctx.stroke()
+    ctx.beginPath();ctx.roundRect(left+1.4,top+1.4,w-2.8,h-2.8,Math.max(2,r-1.4))
+    ctx.lineWidth=active?2.2:1.3;ctx.strokeStyle=active?'#ffde59':'#fff6d6';ctx.stroke()
+    label(text,x,y+.5,size,w-8,'white')
+    ctx.restore()
+  }
+  function badge(i,x,y,size,maxWidth,active=false,tipX=null,prefix=''){
+    const {text,w,h}=measureTag(i,size,maxWidth,active,prefix)
+    drawTag(i,x,y,w,h,size,text,active,tipX)
+  }
+  function turnTag(i,x,y,size,maxWidth){
+    badge(i,x,y,size,maxWidth,true,null,'Lượt ')
+  }
+  function seatAvatar(i,x,y,w){
+    const col=seatColors[i]||'#173c60'
+    ctx.save()
+    ctx.beginPath();ctx.arc(x,y,w/2,0,Math.PI*2)
+    ctx.fillStyle=col;ctx.fill()
+    ctx.lineWidth=2.5;ctx.strokeStyle='#48284a';ctx.stroke()
+    ctx.beginPath();ctx.arc(x,y,w/2-2,0,Math.PI*2)
+    ctx.lineWidth=1.8;ctx.strokeStyle='#fff6d6';ctx.stroke()
+    ctx.restore()
+    if(room?.cast)avatar(i,x,y,w-6)
+    else label(name(i),x,y,w*.38,w-8,'white')
+  }
   function label(value,x,y,size,width,color='#123651'){
     ctx.save()
     ctx.textAlign='center';ctx.textBaseline='middle'
@@ -94,9 +161,73 @@ const Book=(()=>{
     }
     return result
   }
+  function helpPages(count=game?.count??Math.max(2,room?.names?.length??2)){
+    const duel=count===2
+    return [
+      [
+        'Hướng dẫn · Cách chơi',
+        [
+          {title:'Mục tiêu · Giàu nhất là thắng',
+            body:(duel?'14 vòng':'12 vòng')+' · Điểm = Vàng + 2×Đất + 2×Nhà · Thiếu vàng tự bán, không loại',dot:'#168851'},
+          {title:'Đỏ · Gây sự (1–6 ô)',
+            body:(duel?'Qua đối thủ cướp 1v · Cách ≥8 ô, ra 4–6 +1v':'Qua cướp 1v, trúng ô cướp 2v · Không gặp ai, ra 4–6 +1v'),dot:'#dd394c'},
+          {title:'Xanh · Làm ăn (1–6 ô)',
+            body:'Mua đất 1v (thường 2v) · Miễn thuê đất · Thuê nhà '+(duel?'2v':'1v')+' (thường 3v)',dot:'#1778df'},
+          {title:'Vàng · Vít ga (2–12 ô)',
+            body:'Đi tổng 2 viên · '+(duel?'Ra đôi hoặc tổng ≥11 được +1v':'Tổng từ 10 trở lên được +1v'),dot:'#ef9a15'},
+        ],
+      ],
+      [
+        'Hướng dẫn · Chiêu, Thẻ & Ô mốc',
+        [
+          {title:'4 Kỹ năng tướng (mở vòng 2 & 7 · cách 1 vòng)',
+            body:'Boy Phố: lùi +3–4v · Khô Gà: +2v · Cướp 36: lấy 2v ≤10 ô · Shark: lấy 1 đất ≤6 ô',dot:'#8944c6'},
+          {title:'Thẻ phá đám (dùng trước khi tung · giữ tối đa 2)',
+            body:'Bom phá nhà · Hóa gà đi 1 viên · Chuối chặn · Đổi chỗ · Nam châm · Khiên tự đỡ',dot:'#e85d35'},
+          {title:'Chiếu Hoa · Ô 14 (mở từ vòng 2 · nghỉ 1 vòng)',
+            body:'Dừng bằng xúc xắc để cả bàn cược Xỉu (3–10) / Tài (11–18), hé 1 viên Giữ/Rút',dot:'#d71e44'},
+          {title:'Ô đặc biệt trên bàn',
+            body:'Qua Xuất phát +'+(count===4?'2v':'3v')+' · Ô 8 Khiên · Ô 20 Đổi chỗ · Ô 31 −2v · Ô 33 Bay · Ô 43 +3v · Ô 55 Bảo vệ',dot:'#147ec9'},
+        ],
+      ],
+    ]
+  }
+  function helpButton(x,y,r){
+    const hot=hover==='help'
+    const sz=r*(hot?1.054:1),half=sz/2,rad=sz*.3
+    ctx.save()
+    // Match the warm beveled style of the adjacent HUD buttons
+    ctx.fillStyle='#562c42'
+    ctx.beginPath();ctx.roundRect(x-half,y-half+2.5,sz,sz,rad);ctx.fill()
+    ctx.lineWidth=2.4;ctx.strokeStyle='#ffffff';ctx.stroke()
+    const g=ctx.createLinearGradient(0,y-half,0,y+half)
+    g.addColorStop(0,'#5ce3ff');g.addColorStop(1,'#1474c9')
+    ctx.beginPath();ctx.roundRect(x-half,y-half,sz,sz-1,rad)
+    ctx.fillStyle=g;ctx.fill()
+    ctx.lineWidth=2.2;ctx.strokeStyle='#48284a';ctx.stroke()
+    ctx.beginPath();ctx.roundRect(x-half+2.5,y-half+2,sz-5,sz-6,Math.max(3,rad-2))
+    ctx.lineWidth=1.5;ctx.strokeStyle='#fff6d6';ctx.stroke()
+    label('?',x,y+.5,sz*.56,sz*.7,'white')
+    ctx.restore()
+    regions.push({action:'help',x,y,w:Math.max(sz,44),h:Math.max(sz,44)})
+  }
   function handle(key){
+    if(key==='help'){
+      if(rolling||travel||game?.hoa)return true
+      page=-1
+      helpPage=helpPage<0?0:-1
+      return true
+    }
+    if(helpPage>=0){
+      if(key==='close'||key==='helpClose'||key==='')helpPage=-1
+      else if(key==='helpTab0')helpPage=0
+      else if(key==='helpTab1')helpPage=1
+      else if(key==='back'||key==='next')helpPage=1-helpPage
+      return true
+    }
     if(key==='book'){
       if(rolling||travel||game?.hoa)return true
+      helpPage=-1
       page=game?.phase==='end'?rules().length:0
       return true
     }
@@ -107,7 +238,70 @@ const Book=(()=>{
     if(key==='audio')Sound.toggle()
     return true
   }
+  function paintHelp(){
+    dimTable()
+    const w=W-safe[1]-safe[3],h=H-safe[0]-safe[2]
+    const pw=448,ph=348
+    const s=Math.min(1.44,(w-12)/pw,(h-12)/ph)
+    const cx=safe[3]+w/2,cy=safe[0]+h/2
+    const left=cx-pw*s/2,top=cy-ph*s/2,W0=pw*s,H0=ph*s
+    const list=helpPages(),[title,rows]=list[helpPage]||list[0]
+    ctx.save()
+    // Card frame matching Book paper style
+    ctx.fillStyle='#562c42'
+    ctx.beginPath();ctx.roundRect(left,top+4*s,W0,H0,26*s);ctx.fill()
+    const bg=ctx.createLinearGradient(0,top,0,top+H0)
+    bg.addColorStop(0,'#fffbe9');bg.addColorStop(1,'#ffde91')
+    ctx.beginPath();ctx.roundRect(left,top,W0,H0,24*s)
+    ctx.fillStyle=bg;ctx.fill()
+    ctx.lineWidth=3*s;ctx.strokeStyle='#48284a';ctx.stroke()
+    // Header ribbon
+    ctx.beginPath();ctx.roundRect(left+12*s,top+12*s,W0-24*s,46*s,18*s)
+    ctx.fillStyle='#11617e';ctx.fill()
+    ctx.lineWidth=2.5*s;ctx.strokeStyle='#48284a';ctx.stroke()
+    label(title,cx-14*s,top+35*s,20*s,W0-96*s,'white')
+    // 4 concise cards
+    rows.forEach((row,j)=>{
+      const ry=top+(68+j*55)*s,rh=50*s,rx=left+16*s,rw=W0-32*s
+      ctx.beginPath();ctx.roundRect(rx,ry,rw,rh,12*s)
+      ctx.fillStyle=j%2?'#fff8dc':'#ffedb7';ctx.fill()
+      ctx.lineWidth=1.4*s;ctx.strokeStyle='#e3be68';ctx.stroke()
+      // Left color accent pill
+      ctx.beginPath();ctx.roundRect(rx+7*s,ry+9*s,6*s,rh-18*s,3*s)
+      ctx.fillStyle=row.dot;ctx.fill()
+      ctx.textAlign='left';ctx.textBaseline='middle'
+      ctx.font='bold '+(15.5*s)+'px Arial, sans-serif'
+      ctx.fillStyle='#123651'
+      ctx.fillText(row.title,rx+20*s,ry+16*s,rw-28*s)
+      ctx.font='600 '+(13.2*s)+'px Arial, sans-serif'
+      ctx.fillStyle='#5c4527'
+      ctx.fillText(row.body,rx+20*s,ry+35.5*s,rw-28*s)
+    })
+    ctx.restore()
+    // Keep taps inside the card from dismissing; tapping the dimmed backdrop closes it
+    regions.push({action:'helpCard',x:cx,y:cy,w:W0,h:H0})
+    // Close button + 2 quick tab pills at bottom
+    button('close','close',cx+pw*s/2-34*s,top+35*s,40*s)
+    const tabY=top+H0-28*s,tabW=144*s,tabH=34*s
+    for(let k=0;k<2;k++){
+      const tx=cx+(k?84:-84)*s,active=helpPage===k
+      const hot=hover==='helpTab'+k
+      const tw=tabW*(hot?1.04:1),th=tabH*(hot?1.04:1)
+      ctx.save()
+      ctx.beginPath();ctx.roundRect(tx-tw/2,tabY-th/2,tw,th,th/2)
+      ctx.fillStyle=active?'#147ec9':'#f4d88c';ctx.fill()
+      ctx.lineWidth=2.2*s;ctx.strokeStyle=active?'#48284a':'#8e6b35';ctx.stroke()
+      if(active){
+        ctx.beginPath();ctx.roundRect(tx-tw/2+2*s,tabY-th/2+2*s,tw-4*s,th-4*s,th/2-2*s)
+        ctx.lineWidth=1.4*s;ctx.strokeStyle='#ffde59';ctx.stroke()
+      }
+      label(k?'2 · Chiêu & Ô':'1 · Cách chơi',tx,tabY+.5*s,14*s,tw-14*s,active?'white':'#48284a')
+      ctx.restore()
+      regions.push({action:'helpTab'+k,x:tx,y:tabY,w:Math.max(tw,44),h:Math.max(th,44)})
+    }
+  }
   function paint(){
+    if(helpPage>=0){paintHelp();return}
     if(page<0)return
     dimTable()
     const w=W-safe[1]-safe[3],h=H-safe[0]-safe[2]
@@ -125,7 +319,7 @@ const Book=(()=>{
     button('audio',Sound.muted?'mute':'sound',x,by,49*s)
     button('next','next',x+146*s,by,49*s)
   }
-  return {label,avatar,nick,handle,paint,close(){page=-1},get open(){return page>=0}}
+  return {label,avatar,nick,measureTag,drawTag,badge,turnTag,seatAvatar,helpButton,handle,paint,close(all=true){page=-1;if(all)helpPage=-1},get open(){return page>=0||helpPage>=0}}
 })()
 
 

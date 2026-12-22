@@ -128,7 +128,8 @@ function localView(){
 }
 function receive(snapshot){
   const old=game,now=performance.now()
-  if(old?.turn!==snapshot?.turn||old?.phase!==snapshot?.phase)Book.close()
+  if(!snapshot||snapshot.phase==='hoa'||snapshot.phase==='end')Book.close()
+  else if(old?.turn!==snapshot?.turn||old?.phase!==snapshot?.phase)Book.close(false)
   Sound.change(old,snapshot)
   Show.enter(old,snapshot,now)
   TownFx.change(old,snapshot,now)
@@ -271,7 +272,7 @@ function draftHud(){
     if(taken<0&&game.current===me)button('hero'+i,'hero'+i,x,cy,w*.969)
     else{
       ctx.globalAlpha=taken<0?1:.55;put('hero'+i,x,cy,w*.969);ctx.globalAlpha=1
-      if(taken>=0)put('seatPin'+taken,x,cy,w*.41)
+      if(taken>=0)Book.badge(taken,x,cy,Math.max(12,w*.095),w*.86,false)
     }
   }
   put('hintHero',W/2,y+rows*w*1.5+19*s,Math.min(W-14,465*s))
@@ -306,7 +307,7 @@ function targetHud(mid,bottom,s,width){
   if(!tiles)list.forEach((k,j)=>{
     const x=mid+(j-list.length/2)*dx
     button('rival'+k,'face'+game.hero[k],x,y,58*s)
-    put('seatPin'+k,x+21*s,y-13*s,26*s)
+    Book.badge(k,x,y+22*s,11.5*s,Math.max(58*s,dx*.94),false)
   })
   const cancel=aim?'cancel':'skip'
   button(cancel,cancel,mid+(tiles?0:list.length*dx/2),y,dx)
@@ -320,11 +321,11 @@ function overlay(now){
     else if(menu)inventory()
   }
   if(room&&game){
-    if(game.phase==='pick')put('seatPin'+me,safe[3]+23,safe[0]+27,38)
+    if(game.phase==='pick')Book.seatAvatar(me,safe[3]+23,safe[0]+27,36)
     const y=safe[0]+25,x=safe[3]+28
     if(!['pick','hoa'].includes(game.phase)&&!menu){
       button('room','room',x+9,y,71)
-      put('seatPin'+me,x+64,y,36)
+      Book.seatAvatar(me,x+64,y,34)
     }
     if(game.phase!=='end')stripNumber(Math.max(0,Math.ceil((closeAt-now)/1000)),
       game.phase==='pick'||game.phase==='hoa'||menu?W-safe[1]-23:x+101,y,17)
@@ -380,7 +381,7 @@ function portraitHud(now){
   for(const [dx,dy,w] of [[-1.04,-.66,27],[.93,-.39,18],[-.96,.65,13],[1.09,.31,29]])
     put('spark',cx+dx*s,H/2+dy*s,w*sz)
   put('heroName'+id,cx,safe[0]+31*sz,267*sz)
-  put('seatPin'+gallery,32,safe[0]+31,46)
+  Book.badge(gallery,safe[3]+68,safe[0]+31,16.5*Math.min(1,sz),124,gallery===game.current)
   button('close','close',W-safe[1]-33,safe[0]+31,48)
   put('caption'+id,cx,H-safe[2]-49*sz,Math.min(W-8,356*sz))
   const d=Math.min(W*.42,344)

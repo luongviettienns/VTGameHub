@@ -232,7 +232,7 @@ const Show=(()=>{
     const mark=Math.min(1.24,W/348,H/412)
     const top=cy-2.8*size-26*mark
     put('roll'+rolling.mode,cx,top,199*mark)
-    if(game)put('seatPin'+game.current,cx-114*mark,top,44*mark)
+    if(game)Book.badge(game.current,cx,Math.max(safe[0]+18,top-35*mark),14.5*mark,190*mark,true)
     const locked=ramp(t,674,118)
     if(locked>0){
       const result=rolling.mode==='R'||plain?rolling.a:rolling.mode==='B'?rolling.b:rolling.a+rolling.b
@@ -337,12 +337,12 @@ const Show=(()=>{
     porcelainSet(h,t,frame)
     put('hoaTitle',cx,top,249*s)
     if(room){
-      put('seatPin'+me,cx-167*s,top,43*s)
+      Book.seatAvatar(me,Math.max(safe[3]+22,cx-163*s),top,38*s)
       stripNumber(Math.max(0,Math.ceil((closeAt-now)/1000)),cx+163*s,top,23*s)
     }
     if(stage==='shake'){art('shake',0,-18,171);return}
     if(cover){
-      art('private',0,-78,224);art('seatPin'+me,0,-11,89);tap('show',0,73,145)
+      art('private',0,-78,224);Book.badge(me,cx,cy-11*s,18*s,190*s,true);tap('show',0,73,145)
       return
     }
     if(result&&!open){
@@ -364,9 +364,9 @@ const Show=(()=>{
     if(!bet){
       game.bank.forEach((_,k)=>{
         const u=lane(k)
-        art('seatPin'+k,u-22,-35,39)
+        Book.badge(k,cx+u*s,cy-51*s,11.5*s,90*s,k===h.actor)
         if(h.sides[k]<0){art('absent',u,6,94);return}
-        art('door'+h.sides[k],u+21,-35,55)
+        art('door'+h.sides[k],u,-26,55)
         const v=open?h.delta[k]:h.paid[k]
         art('chip',u-22,5,23)
         stripNumber(v>0&&open?'+'+v:v,cx+(u+9)*s,cy+5*s,21*s)
@@ -398,7 +398,8 @@ const Show=(()=>{
       art('fee',-144,78,82);stripNumber(Math.floor(h.paid[me]/2),cx-82*s,cy+78*s,20*s)
       tap('fold',5,78,113);tap('keep',125,78,113)
     }else{
-      art('your'+h.actor,-127,78,100)
+      if(room?.names)Book.turnTag(h.actor,cx-127*s,cy+78*s,13*s,108*s)
+      else art('your'+h.actor,-127,78,100)
       if(me===h.actor){tap('stop',-12,78,106);tap('add',117,78,138)}
       else art('waiting',54,78,211)
     }
@@ -470,7 +471,7 @@ const Show=(()=>{
           if(size>0)put('spark',x+cw*.41,crownY-cw*.22,size,t*.003)
         }
       }
-      if(!one)put('seatPin'+winners[j].i,x,cy+unitSize*.38,Math.min(41*s,unitSize*.83))
+      Book.badge(winners[j].i,x,cy+unitSize*.38,Math.max(11.5,14.5*s),Math.max(72,unitSize*1.45),true)
     }
     const by=wide?py-119*s:cy-4.91*unitSize
     put(one?'champ':'tied',px,by,Math.min((wide?224:277)*s,w*.74)*(.8+.2*ramp(t,60,302)))

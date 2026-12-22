@@ -55,7 +55,7 @@ function hudRadius(){return Math.max(41,51*scale)}
 function walletLayout(){
   const step=hudRadius()+3,width=W-safe[1]-safe[3]-18
   const gutter=room?143:0
-  const available=width-gutter-3*step
+  const available=width-gutter-4*step
   const stacked=available<game.count*68
   const cell=Math.min(106*scale,(stacked?width:available)/game.count)
   const height=walletHeight(cell)
@@ -241,17 +241,51 @@ function paintMap() {
     if(size>36 && !occupied) put('no'+i,x-size*.439,y-size*.332,Math.max(14,size*.32))
     regions.push({action:'tile'+i,x,y,w:size*1.54,h:size*1.54*slope})
   }
-  if(game)for(let i=0;i<game.count;i++){
-    const figure=models['hero'+game.hero[i]]
-    if(!figure?.visible||game.out[i])continue
-    const {x,z}=figure.position
-    const [px,py]=project(x,.30,z)
-    const width=size*figure.scale.x
-    put('base'+i,px,py+width*.16,width*.86)
-    if(i===game.current){
-      const [,top]=project(x,figure.position.y+figure.scale.y*2,z)
-      put('seatPin'+i,px,top-Math.max(5,width*.29),Math.max(13,width*.71))
+  if(game){
+    const tags=[]
+    const minY=walletLayout().bottom+4
+    for(let i=0;i<game.count;i++){
+      const figure=models['hero'+game.hero[i]]
+      if(!figure?.visible||game.out[i])continue
+      const {x,z}=figure.position
+      const [px,py]=project(x,.30,z)
+      const width=size*figure.scale.x
+      put('base'+i,px,py+width*.16,width*.86)
+      const [,top]=project(x,figure.position.y+figure.scale.y*1.95,z)
+      const fontSize=clamp(size*.26,10.5,14)
+      const maxW=clamp(size*2.15,66,118)
+      const active=i===game.current
+      const {w,h,text}=Book.measureTag(i,fontSize,maxW,active)
+      const tx=clamp(px,safe[3]+w/2+4,W-safe[1]-w/2-4)
+      const ty=clamp(top-h*.68-4,minY+h/2,H-safe[2]-h/2-4)
+      tags.push({i,px,py,x:tx,y:ty,w,h,fontSize,text,active})
     }
+    // Deterministic multi-pass anti-overlap layout when heroes share or crowd nearby tiles.
+    tags.sort((a,b)=>b.y-a.y||a.i-b.i)
+    for(let pass=0;pass<3;pass++){
+      for(let a=0;a<tags.length;a++){
+        for(let b=0;b<a;b++){
+          const A=tags[a],B=tags[b]
+          const dx=Math.abs(A.x-B.x),dy=Math.abs(A.y-B.y)
+          const needX=(A.w+B.w)/2+3,needY=(A.h+B.h)/2+3
+          if(dx<needX&&dy<needY){
+            if(pass===0&&Math.abs(A.px-B.px)>6&&dy<needY*.68){
+              const dir=A.px>=B.px?1:-1
+              const shift=(needX-dx)/2+1
+              const nxA=clamp(A.x+dir*shift,safe[3]+A.w/2+4,W-safe[1]-A.w/2-4)
+              const nxB=clamp(B.x-dir*shift,safe[3]+B.w/2+4,W-safe[1]-B.w/2-4)
+              const clear=tags.every((C,c)=>c===a||c===b||(
+                (Math.abs(nxA-C.x)>=(A.w+C.w)/2+2||Math.abs(A.y-C.y)>=(A.h+C.h)/2+2)&&
+                (Math.abs(nxB-C.x)>=(B.w+C.w)/2+2||Math.abs(B.y-C.y)>=(B.h+C.h)/2+2)))
+              if(clear&&Math.abs(nxA-nxB)>=needX-1){A.x=nxA;B.x=nxB;continue}
+            }
+            A.y=Math.max(minY+A.h/2,B.y-needY)
+          }
+        }
+      }
+    }
+    tags.sort((a,b)=>Number(a.active)-Number(b.active)||a.py-b.py)
+    for(const t of tags)Book.drawTag(t.i,t.x,t.y,t.w,t.h,t.fontSize,t.text,t.active,t.px)
   }
   for(const [i,,sx,sy,sz,w] of signs) {
     const [x,y]=project(sx,sy,sz)
@@ -316,7 +350,8 @@ function tableHud(left,right,top,bottom,s){
     if(game.phase==='hoa'||game.phase==='pick')return
     if(me!==game.current){
       if(TownFx.caption(mid,bottom-35*s))return
-      put('your'+game.current,mid,bottom-35*s,114*s)
+      if(room?.names)Book.turnTag(game.current,mid,bottom-35*s,16*s,Math.min(width-16,210*s))
+      else put('your'+game.current,mid,bottom-35*s,114*s)
       if(game.notice){
         const kind=game.notice.kind,id=PhoGame.powers.indexOf(kind)
         const label=kind==='shield'?'blocked':id>=0?'power'+id:'tag'+kind
@@ -335,7 +370,8 @@ function tableHud(left,right,top,bottom,s){
         button('seat'+n,(seats===n?'seat':'idle')+n,mid+(n-2.5)*slot,bottom-112*s,slot)
     }else{
       const step=Math.min(114*s,width/4),y=bottom-104*s
-      put('your'+game.current,mid-1.5*step,y,step)
+      if(room?.names)Book.turnTag(game.current,mid-1.5*step,y,16.5*s,step*.96)
+      else put('your'+game.current,mid-1.5*step,y,step)
       put('round'+PhoGame.round(game),mid-.5*step,y,step)
       const disabled=game.spent||game.plain[me]
       button('skill',!disabled&&PhoGame.unlocked(game,me)?'useSkill':'locked',mid+.5*step,y,step)
@@ -388,12 +424,21 @@ function paintHud(now) {
   const left=safe[3]+9, right=W-safe[1]-9, middle=(left+right)/2
   const small=right-left<555, radius=hudRadius(), step=radius+3
   const row=top+radius*.52
-  const logoWidth=Math.min((portrait?202:177)*s,right-left-3*step,portrait?W:W*.137)
-  if(!game)put('logo',left+logoWidth/2,top+logoWidth*.196,logoWidth)
+  const hasMenu=!game&&!travel&&location.protocol!=='file:'
+  const logoWidth=Math.min((portrait?202:177)*s,right-left-(hasMenu?3*step+82:4*step),portrait?W:W*.137)
+  if(!game&&logoWidth>48)put('logo',left+logoWidth/2,top+logoWidth*.196,logoWidth)
   button('home','home',right-radius*.5,row,radius)
   button('quality',levels[quality],right-radius*.5-step,row,radius)
-  if(!game&&!travel&&location.protocol!=='file:')button('entryMenu','openMenu',right-2*step-39,row,76)
-  if(game&&!travel)button('book','manual',right-radius*.5-step*2,row,radius)
+  if(hasMenu){
+    button('entryMenu','openMenu',right-2*step-39,row,76)
+    Book.helpButton(right-2*step-82-radius*.5,row,radius)
+  }else if(!game&&!travel){
+    Book.helpButton(right-radius*.5-step*2,row,radius)
+  }
+  if(game&&!travel){
+    button('book','manual',right-radius*.5-step*2,row,radius)
+    Book.helpButton(right-radius*.5-step*3,row,radius)
+  }
   if(messageUntil>now) put('mode'+quality,right-1.5*step,row+radius,142*s)
   const x=right-radius/2
   const gap=small?8:5
@@ -537,9 +582,9 @@ function token(){
 }
 // Offsets are in board units. Preserve the roster order when several pieces share a stop.
 const groups=[
-  [],[[0,0,.81]],[[-.36,0,.54],[.36,0,.54]],
-  [[0,-.41,.43],[-.36,.36,.43],[.36,.36,.43]],
-  [[-.36,-.43,.42],[.36,-.43,.42],[-.36,.4,.42],[.36,.4,.42]]
+  [],[[0,0,.86]],[[-.36,0,.58],[.36,0,.58]],
+  [[0,-.41,.47],[-.36,.36,.47],[.36,.36,.47]],
+  [[-.36,-.43,.45],[.36,-.43,.45],[-.36,.4,.45],[.36,.4,.45]]
 ]
 function formation(i,tile,moverTile){
   let rank=0,count=0
@@ -762,7 +807,7 @@ hud.onwheel=e=>{
 }
 document.onkeydown=e=>{
   const action=Entry.key(e.key)||{ArrowLeft:'back',ArrowRight:'next','+':'plus','=':'plus','-':'minus',Home:'center',
-    ' ':'roll',Escape:'close',1:'go0',2:'go1',3:'go2'}[e.key]
+    ' ':'roll',Escape:'close','?':'help',h:'help',H:'help',1:'go0',2:'go1',3:'go2'}[e.key]
   if(!ready||!action||e.ctrlKey||e.altKey||e.metaKey||(e.target!==hud&&e.target!==document.body))return
   e.preventDefault()
   activate(action);dirty=true

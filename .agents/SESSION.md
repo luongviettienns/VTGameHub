@@ -1,16 +1,16 @@
 # Session Memory
 
-- **Goal**: Build VTGameHub (web mini board game hub for 2–4 friends, Next.js + Node.js/Socket.io).
+- **Goal**: VTGameHub — multiplayer web mini board game hub for 2–4 friends (Node.js + `ws`, SQLite rooms, Render auto-deploy from `main`): Guess Who (`games/guess`), Bom Nổ (`games/ember`), XẠO! (`games/xao`), Tỷ Phú Phố Việt (`games/typhu`).
 - **Decisions**:
-  - Flow: Hub (`/`) -> Game page -> Create/Join room.
-  - First game: Guess Who? (2–4 players), ring target (`A->B->C->A`), default fixed targets. Correct guesses finish the guesser's task but they must still answer. Wrong guesses force a question next turn. At round end with at most one unfinished player, rank by finish round then fewer misses, allowing ties. Only Hardcore has instant wins and elimination on a miss.
-  - Decks: Phố đêm, Đoàn thám hiểm, Xưởng sáng tạo (24 per deck). Custom uses only the 2–4 submitted photos and names, one per player, with an honor-system notice. No filler.
-  - Secrets are sampled independently with replacement. Random first starter. Rotate starters across 3/5/7-game series, redraw secrets, retain Custom photos. Score 5/3/2/1 less one per miss. In Hardcore skip eliminated players and reset only boards whose targets changed.
-  - Remind at 20s and record unanswered at 45s. Yes, No and timeout all open private board editing for the current asker. Pause the affected turn on disconnect, resume with remaining time. Reserve each seat for 60s, then follow the mode-specific rules in docs/guess-who-spec.md.
-  - Current player's POV shows a private deck HUD. Stage folds/reopens there. Confirm once, play matching 3D hand/card contact locally and an equal-duration generic gesture remotely behind opaque racks, then advance. No changes → Giữ nguyên. Guesses still resolve immediately.
-  - Power-ups/support skills dropped.
-- **Done**: Documented game logic & UI spec in `README.md` and `docs/guess-who-spec.md`; initialized and pushed public GitHub repo.
-  - Original illustrated portrait masters and three deck catalogs in `shared/decks/` and `tools/decks/`. See `docs/decks/index.html` for the review UI. Answer hints, counts and filters are review-only. The room and fold studies use the matching Phố đêm print atlas. Keep the high-detail source on the HUD.
-- **Next**: Review `docs/art/README.md`, `docs/art/turn-and-motion.md` and `docs/guess-who-phase-1.md`, then scaffold `client/`, `server/`, `shared/`. Blender studies are preproduction only. Guess Who has no runtime yet.
-- **Game 02 (Bom Nổ) & 03 (XẠO!) Graphics Optimization**: Shared `vt.gfx` key (`low`/`medium`/`high`), `low` respects `prefers-reduced-motion`. Trimmed `games/ember/assets3d.js` (dropped 6 unused GLB clips → 4 live; 42/53 closed-manifold materials `doubleSided: false`; deduped 134 identical bufferViews; raw `3.50M → 3.07M` B, gz9 `951 KB`, br11 `734 KB`). Synced `build_ember_glb.py`. `server.cjs`: `gzip` L9 + `br` for files >100 KB (`assets3d.js`, `three-bundle.min.js`), dropped unused `1.svg`–`3.svg`. Bom Nổ (`stage3d.js`, `fx.js`, `game.css`, `index.html`): `1024²` on-demand shadows, dirty-flagged `syncDeckBatch`/`alignTableHUD`, true `idle: 0` on `low`, `faces.webp` atlas reuse scaled by tier (`0.5×/0.75×/1×`, removed `art.js` from ember), removed idle ambient loop & extra `adapt()` rAF, quality-gated `bumpMap`/`anisotropy`/`antialias`/`backdrop-filter`/`scene-4p.webp`. XẠO! (`stage.js`, `salon.js`, `hud.js`, `game.js`): pixel caps, idle sleep, static/dynamic `InstancedMesh` split, color-change cache, scaled salon textures (`0.5×/0.75×/1×`), HUD DPR `1/1.25/2`, cached HUD refs, no `shadowBlur` on `low`, zero-alloc `reach()`/`draw()`.
-- **Gotchas**: Custom mode relies on honor system. Never call `bpy.ops.wm.read_factory_settings` in `blender-mcp` (unloads addon). Keep `three-bundle.min.js` + base64 `assets3d.js` classic IIFE so `file://` works without CORS. Top-level `const` bindings (`Ember`, `EmberFX`) are not on `window`. Blender 5.3 GPU uses `CUDA` (not `OPTIX`). `HoneyBrass` GLB blades have inverted normals (`doubleSided: true`).
+  - Flow: Hub (`/`) -> Game page -> Create/Join room (`?room=CODE`), host-controlled game switching, `vt.gfx` quality tiers (`low`/`medium`/`high`).
+  - Tỷ Phú Phố Việt: keep 4 distinct 3D heroes always visible in all POVs with overhead seat-colored nickname pills (replacing `seatPin` numbers) and a dedicated `?` HUD Quick Guide separate from the full `Book` rulebook.
+- **Done**:
+  - All 4 games live with shared server (`games/ember/server.cjs`, `shared/rooms.cjs`), invite links, and 97/97 `npm test` passing.
+  - Bom Nổ & XẠO! graphics/bundle optimization (`assets3d.js` 3.07 MB, `gzip`/`br` >100 KB, quality-gated shaders/DPR/idle sleep).
+  - Tỷ Phú Phố Việt Blender 5.3 hero polish & Cycles vertex-bake (`city.js`, `extras.webp`), overhead nicknames with 3-pass anti-overlap (`map.js`, `table.js`, `cinema.js`), and 2-page `?` HUD Quick Guide (`companion.js`, `map.js`).
+- **Next**: Verify Render auto-deploy on `main` after push; iterate from live playtest feedback if needed.
+- **Gotchas**:
+  - Never call `bpy.ops.wm.read_factory_settings` in `blender-mcp` (unloads addon). Blender 5.3 GPU uses `CUDA` (not `OPTIX`).
+  - Keep `three-bundle.min.js` + base64 `assets3d.js` classic IIFE (`file://` compatible); top-level `const` (`Ember`, `EmberFX`) not on `window`; `HoneyBrass` GLB blades need `doubleSided: true`.
+  - `tools/typhu/online.py` asserts exact Vietnamese strings on `Book` `rules()` page 1 — do not alter `rules()` wording when editing Quick Guide (`helpPage`).
+  - Run `tools/typhu/paint.py` / `light.py` with `PYTHONPATH=build/typhu/lib` (`skia`, `embreex` live there).
