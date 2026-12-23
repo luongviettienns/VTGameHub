@@ -76,3 +76,68 @@ test('chair changes need consent, keep private hands and host, freeze at deal',(
   assert.equal(new Set(keys.flatMap((_,i)=>call(i,'sync',{match:1}).state.hand)).size,39)
   assert.throws(()=>call(1,'chair',{match:1,seat:2,rev:r.roster}))
 })
+
+test('emotes broadcast ephemerally for live seats only, enforce cooldown and reject spectators or end', t => {
+  let now = Date.now()
+  t.mock.method(Date, 'now', () => now)
+  const sent = []
+  const prevEmote = api.emote
+  api.emote = (code, emote) => sent.push({ code, ...emote })
+  t.after(() => { api.emote = prevEmote })
+  const a = api({ op: 'create', match: 0, ready: true }, 'xao'), code = a.code
+  const b = api({ op: 'join', code, match: 0, ready: true }, 'xao')
+  const c = api({ op: 'join', code, match: 0, ready: true }, 'xao')
+  const call = (who, op, opts = {}) => api({ op, code, key: who.key, ready: true, match: 1, ...opts }, 'xao')
+  call(b, 'sync', { match: 0 }); call(c, 'sync', { match: 0 })
+  const seats = [a, b, c]
+  const step = (ms) => {
+    for (let left = ms; left > 0; left -= 1500) {
+      now += Math.min(1500, left)
+      for (const s of seats) call(s, 'beat')
+    }
+  }
+  const started = call(a, 'start', { match: 0 })
+  const rev0 = started.state.rev
+  assert.deepEqual(call(a, 'emote', { action: 'hehe' }), { ok: true })
+  assert.equal(sent.length, 1)
+  assert.deepEqual(sent[0], { code, i: 0, kind: 'hehe' })
+  assert.equal(call(a, 'sync').state.rev, rev0)
+  // Cooldown suppresses bursts without throwing or advancing rev.
+  step(1000)
+  assert.deepEqual(call(a, 'emote', { action: 'taunt' }), { ok: false })
+  assert.equal(sent.length, 1)
+  step(1800)
+  assert.deepEqual(call(a, 'emote', { action: 'scared' }), { ok: true })
+  assert.equal(sent.length, 2)
+  assert.throws(() => call(a, 'emote', { action: 'invalid' }))
+  // Eliminate one seat in a live 3-player match and verify spectator cannot emote.
+  let cur = call(a, 'sync').state
+  const targetIdx = cur.turn
+  for (let hit = 0; hit < 2; hit++) {
+    while (cur.turn !== targetIdx) {
+      step(cur.lock + 50)
+      const w = seats[cur.turn]
+      const wc = call(w, 'sync').state.hand[0]
+      const p = call(w, 'act', { rev: cur.rev, action: { type: 'play', card: wc, claim: 0 } }).state
+      step(p.lock + 50)
+      cur = call(seats[p.turn], 'act', { rev: p.rev, action: { type: 'pass' } }).state
+    }
+    step(cur.lock + 50)
+    const who = seats[targetIdx]
+    const card = call(who, 'sync').state.hand[0]
+    const fakeClaim = (Math.floor(card / 4) + 1) % 13
+    const played = call(who, 'act', { rev: cur.rev, action: { type: 'play', card, claim: fakeClaim } }).state
+    step(played.lock + 50)
+    const caller = seats[played.turn]
+    cur = call(caller, 'act', { rev: played.rev, action: { type: 'call' } }).state
+  }
+  assert.equal(cur.phase, 'open')
+  assert.equal(cur.life[targetIdx], 0)
+  step(3500)
+  assert.throws(() => call(seats[targetIdx], 'emote', { action: 'taunt' }))
+  // Finished match cannot emote either.
+  for (const s of seats) if (s !== seats[(targetIdx + 1) % 3]) try { call(s, 'leave') } catch {}
+  const winner = seats[(targetIdx + 1) % 3]
+  assert.equal(call(winner, 'sync').state.phase, 'end')
+  assert.throws(() => call(winner, 'emote', { action: 'taunt' }))
+})

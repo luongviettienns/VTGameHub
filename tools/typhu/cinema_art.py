@@ -164,9 +164,23 @@ line([(39,142),(114,130,190,142)],dark,27);line([(39,142),(114,130,190,142)],gol
 line([(39,136),(114,124,190,136)],light,5)
 c.restore()
 sprites['chip']=[1810,1710,114,118,2]
-circle(1867,1771,55,dark);circle(1867,1773,50,amber);circle(1867,1765,49,light)
-circle(1867,1765,41,gold);circle(1867,1765,37,amber,4)
-star(1867,1765,31,5,light)
+c.save();c.translate(1867,1765)
+circle(0,7,52,dark);circle(0,6,48,0x994a08)
+circle(0,0,48,grad(-48,96,0xfffca6,0xffca28,0xe0820b))
+circle(0,0,48,0x6b3308,3.2)
+circle(0,0,37,grad(-37,74,0xe58e0e,0xffc928,0xffe87a))
+circle(0,0,37,0x9c4e0a,2.6)
+for k in range(12):
+    a=k*math.pi/6
+    line([(math.cos(a)*40,math.sin(a)*40),(math.cos(a)*44,math.sin(a)*44)],0xfff4ad,2.2)
+c.save()
+c.clipRRect(sk.RRect.MakeOval(sk.Rect.MakeXYWH(-45,-45,90,90)),True)
+c.drawOval(sk.Rect.MakeXYWH(-48,-52,74,48),brush(sk.GradientShader.MakeLinear([(0,-52),(0,-4)],[0x64ffffff,0x00ffffff])))
+c.restore()
+lettering('$',0,4,64,58,0x7d3a07,0x7d3a07)
+lettering('$',0,-1,64,58,0xfffbe2,0x8f4508)
+star(29,-31,14,4,ivory)
+c.restore()
 sprites['puff']=[1928,1710,116,118,2]
 for x,y,r in [(-31,7,25),(0,-14,32),(29,9,27),(0,23,26)]:
     circle(1986+x,1768+y,r,0xffebbe)

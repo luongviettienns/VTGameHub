@@ -24,7 +24,7 @@ test('all faces, selection before RNG, yellow bonus, and lap values',()=>{
       assert.equal(m.steps,mode==='R'?a:mode==='B'?b:a+b)
       assert.equal(g.pos[0],m.steps-1)
       assert.equal(m.lap,count===4?2:3)
-      if(mode==='Y')assert.equal(m.bonus,Number(count===2?(a===b||a+b>=11):a+b>=10))
+      if(mode==='Y')assert.equal(m.bonus,Number(a===b||a+b>=11))
     }
 })
 test('first eligible red target, exact hit, cap and fallback',()=>{

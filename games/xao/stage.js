@@ -35,6 +35,10 @@ const XaoStage = (() => {
     cos = Math.cos
   const clamp = (x) => Math.max(0, Math.min(1, x))
   const ease = (x) => clamp(x) ** 2 * (3 - 2 * clamp(x))
+  const smoother = (x) => {
+    const u = clamp(x)
+    return u * u * u * (u * (u * 6 - 15) + 10)
+  }
   const colors = new Map()
   function group(root, x = 0, y = 0, z = 0) {
     const obj = new T.Group()
@@ -102,6 +106,31 @@ const XaoStage = (() => {
     return m
   })
   const cone = new T.ConeGeometry(1, 1, 4)
+  function gloomMap() {
+    const c = document.createElement('canvas')
+    c.width = c.height = 64
+    const ctx = c.getContext('2d')
+    const g = ctx.createLinearGradient(0, 0, 0, 64)
+    g.addColorStop(0, 'rgba(9, 4, 16, 0.95)')
+    g.addColorStop(0.56, 'rgba(12, 5, 22, 0.88)')
+    g.addColorStop(0.8, 'rgba(14, 6, 24, 0.46)')
+    g.addColorStop(1, 'rgba(14, 6, 24, 0)')
+    ctx.fillStyle = g
+    ctx.fillRect(0, 0, 64, 64)
+    ctx.strokeStyle = 'rgba(4, 1, 10, 0.36)'
+    ctx.lineWidth = 1.5
+    for (let x = 2; x < 64; x += 5) {
+      ctx.beginPath()
+      ctx.moveTo(x, 0)
+      ctx.lineTo(x, 42 + ((x * 7) % 14))
+      ctx.stroke()
+    }
+    const map = new T.CanvasTexture(c)
+    map.colorSpace = T.SRGBColorSpace
+    return map
+  }
+  const gloomTex = gloomMap()
+  const gloomGeo = new T.SphereGeometry(1, 20, 10, 0, pi * 2, 0, pi * 0.52)
   const palettes = [
     [0xe28738, 0x305367],
     [0x817195, 0x8d2835],
@@ -157,6 +186,20 @@ const XaoStage = (() => {
     oval(body, brass, 0, 0.84, 0.51, 0.06, 0.06, 0.055)
     oval(head, 0x622f33, 0, -0.055, 0.622, 0.081, 0.053, 0.044)
     const mouth = oval(head, dark, 0, -0.24, 0.515, 0.075, 0.044, 0.043)
+    const tongue = oval(head, 0xf06277, 0, -0.275, 0.548, 0.064, 0.078, 0.042)
+    tongue.visible = false
+    const fang = oval(head, 0xfff6e0, 0.078, -0.228, 0.546, 0.022, 0.026, 0.018)
+    fang.visible = false
+    const gloom = new T.Mesh(
+      gloomGeo,
+      new T.MeshBasicMaterial({ map: gloomTex, transparent: true, opacity: 0, depthWrite: false }),
+    )
+    gloom.position.set(0, 0.025, 0.018)
+    gloom.scale.set(0.752, 0.625, 0.662)
+    gloom.rotation.x = 0.22
+    gloom.renderOrder = 2
+    gloom.visible = false
+    head.add(gloom)
     const tuft = group(head, 0, 0.574, 0.08)
     for (const s of [-1, 0, 1]) oval(tuft, fur, 0.087 * s, 0, 0, 0.085, 0.125, 0.09).rotation.z = -0.48
     const hat = group(head, 0, 0.54, 0)
@@ -167,7 +210,7 @@ const XaoStage = (() => {
       mesh(hat, new T.CylinderGeometry(0.37, 0.38, 0.078, 32), brass, 0, 0.095, 0)
     }
     const sweat = oval(head, 0x98dfea, 0.53, 0.15, 0.4, 0.042, 0.084, 0.043)
-    return { root, body, neck, head, eyes, arms, hat, tuft, mouth, sweat }
+    return { root, body, neck, head, eyes, arms, hat, tuft, mouth, sweat, tongue, fang, gloom }
   }
   // Two rigid segments. The elbow bends toward the floor, the wrist keeps its own orientation.
   const V = T.Vector3
@@ -397,15 +440,23 @@ const XaoStage = (() => {
     } catch {}
   }
   setQuality()
-  function draw(v, e, t, reduced, target) {
+  const heads = [
+    [0, 0],
+    [0, 0],
+    [0, 0],
+    [0, 0],
+  ]
+  const headVisible = [false, false, false, false]
+  function draw(v, e, t, reduced, target, emotes = null, at = performance.now()) {
     const resized = w !== innerWidth || h !== innerHeight
-    const stateKey = v ? `${v.rev}|${v.phase}|${v.turn}|${v.stock}|${v.pile}|${v.counts.join(',')}|${v.life.join(',')}|${reduced ? 1 : 0}` : 'menu'
+    const nowTs = at
+    const hasEmote = !!emotes?.some((em) => em && nowTs >= em.start && nowTs < em.start + em.dur)
+    const stateKey = v ? `${v.rev}|${v.phase}|${v.turn}|${v.stock}|${v.pile}|${v.counts.join(',')}|${v.life.join(',')}|${reduced ? 1 : 0}|${hasEmote ? 1 : 0}` : 'menu'
     if (stateKey !== lastStateKey) {
       lastStateKey = stateKey
       dirty = true
     }
-    const animating = !!e
-    const nowTs = performance.now()
+    const animating = !!e || hasEmote
     if (!resized && !dirty && !animating && !wasAnimating) {
       if (!v || quality.idle === 0 || nowTs - last < 1000 / quality.idle - 0.5) return
     }
@@ -576,21 +627,61 @@ const XaoStage = (() => {
     const brush = cinematic && out ? ramp(4730, 4930) * (1 - ramp(5210, 5440)) : 0
     const plea = cinematic && out ? ramp(1860, 2190) * (1 - ramp(2340, 2570)) : 0
     const widthScale = Math.min(1, ratio * 1.17)
+    const ownEm = !pov && !spectator && !call && !deal && !(play && e.i === me) && !(pass && e.i === me)
+      ? emotes?.[me]
+      : null
+    const ownTe = ownEm ? nowTs - ownEm.start : -1
+    const ownW = ownEm && ownTe >= 0 && ownTe < ownEm.dur
+      ? smoother(ownTe / 240) * (1 - smoother((ownTe - (ownEm.dur - 320)) / 320))
+      : 0
     nearPaws.forEach(({wrist, sleeve, s}) => {
-      wrist.visible = pov || spectator
-      if (!wrist.visible) return
+      if (pov || spectator) {
+        wrist.visible = true
+        sleeve.material = colors.get(palettes[me][1])
+        const down = s === 1 ? ramp(3370, 4120) : ramp(3760, 4200)
+        const scale = spectator ? widthScale : 1
+        wrist.scale.setScalar(scale)
+        wrist.position.set(
+          s * (spectator ? 0.87 * scale : 0.38 - 0.17 * down),
+          spectator ? 0.15 * scale : 0.15 + (1 - down) * (s > 0 ? 0.41 : 0.31 + 0.16 * plea),
+          spectator ? 2.54 : 1.38 + 0.16 * down,
+        )
+        wrist.rotation.set(spectator ? 0 : (1 - down) * 0.28, s * 0.18, 0)
+        return
+      }
+      if (ownW <= 0.004 || (ownEm.kind === 'taunt' && s !== 1)) {
+        wrist.visible = false
+        return
+      }
       sleeve.material = colors.get(palettes[me][1])
-      const down = s === 1 ? ramp(3370, 4120) : ramp(3760, 4200)
-      const scale = spectator ? widthScale : 1
-      wrist.scale.setScalar(scale)
-      wrist.position.set(
-        s * (spectator ? 0.87 * scale : 0.38 - 0.17 * down),
-        spectator ? 0.15 * scale : 0.15 + (1 - down) * (s > 0 ? 0.41 : 0.31 + 0.16 * plea),
-        spectator ? 2.54 : 1.38 + 0.16 * down,
-      )
-      wrist.rotation.set(spectator ? 0 : (1 - down) * 0.28, s * 0.18, 0)
+      wrist.scale.setScalar(1)
+      const mot = reduced ? 0 : 1
+      if (ownEm.kind === 'taunt') {
+        wrist.visible = true
+        wrist.position.set(0.44 + 0.06 * sin(ownTe * 0.015) * mot * ownW, -0.28 + 0.56 * ownW, 1.44)
+        wrist.rotation.set(0.32 * ownW, 0.14, 0.28 * sin(ownTe * 0.018) * mot * ownW)
+      } else if (ownEm.kind === 'scared') {
+        const ownTremble = smoother(ownTe / 190) * (1 - smoother((ownTe - 1360) / 220)) * ownW
+        wrist.visible = ownTremble > 0.004
+        if (!wrist.visible) return
+        const sh = sin(ownTe * 0.052) * mot * ownTremble
+        const mc = cos(ownTe * 0.078) * mot * ownTremble
+        wrist.position.set(s * (0.42 - 0.06 * ownTremble) + 0.014 * sh, -0.28 + 0.54 * ownTremble + 0.01 * mc, 1.44)
+        wrist.rotation.set(0.42 * ownTremble, s * 0.24, s * (-0.18 * ownTremble + 0.04 * sh))
+      } else {
+        let ownChuckle = 0
+        if (!reduced) {
+          for (const c0 of [320, 650, 980]) {
+            const u = (ownTe - c0) / 240
+            if (u > 0 && u < 1) ownChuckle += sin(pi * u) ** 2
+          }
+        }
+        wrist.visible = true
+        wrist.position.set(s * (0.36 - 0.1 * ownW), -0.3 + 0.42 * ownW + 0.025 * ownChuckle * ownW, 1.48)
+        wrist.rotation.set(0.18 * ownW, s * 0.34 * ownW, s * (-0.22 * ownW - 0.05 * ownChuckle * ownW))
+      }
     })
-    cats.forEach(({ root, body, neck, head, eyes, arms, hat, tuft, mouth, sweat }, i) => {
+    cats.forEach(({ root, body, neck, head, eyes, arms, hat, tuft, mouth, sweat, tongue, fang, gloom }, i) => {
       const slot = v ? Xao.distance(v,me,i) : i
       const side = slot - n / 2
       const width = Math.min(2.18, ratio * 1.98)
@@ -629,21 +720,69 @@ const XaoStage = (() => {
       const fluster = victim ? 0.105 * plea * sin((t - 1850) / 63) : 0
       const move = (seat) => !reduced && play && e.i === seat
       const breathing = 0.014 * sin(clock * 1.7 + i) * (cinematic || fall || reduced ? 0 : 1)
-      body.position.set(0, -0.18 + breathing + fall * 0.48 + bounce + 0.055 * tension, 0)
+      const em = emotes?.[i]
+      const te = em ? nowTs - em.start : -1
+      const duelFade = victim || striker || caller ? (reduced ? 0 : 1 - ease(t / 200)) : 1
+      const env = em && te >= 0 && te < em.dur && !fall
+        ? smoother(te / 300) * (1 - smoother((te - (em.dur - 360)) / 360)) * duelFade
+        : 0
+      const armEnv = em && te >= 0 && te < em.dur && !fall
+        ? ease(te / 380) * (1 - ease((te - (em.dur - 420)) / 420)) * duelFade
+        : 0
+      const emKind = env > 0.004 ? em.kind : ''
+      const mot = reduced ? 0 : 1
+      const swayA = emKind === 'taunt' ? sin((te - 120) * 0.011) * mot : 0
+      const swayLag = emKind === 'taunt' ? sin((te - 195) * 0.011) * mot : 0
+      const trembleW = emKind === 'scared' ? ease(te / 380) * (1 - ease((te - 1260) / 380)) * duelFade : 0
+      const peekW = emKind === 'scared' ? smoother((te - 1380) / 260) * (1 - smoother((te - 1820) / 300)) * duelFade : 0
+      const shiver = sin(te * 0.052) * mot * trembleW
+      const micro = cos(te * 0.056) * mot * trembleW
+      let chuckle = 0
+      if (emKind === 'hehe' && !reduced) {
+        for (const c0 of [320, 650, 980]) {
+          const u = (te - c0) / 240
+          if (u > 0 && u < 1) chuckle += sin(pi * u) ** 2
+        }
+      }
+      body.position.set(
+        0,
+        -0.18 +
+          breathing +
+          fall * 0.48 +
+          bounce +
+          0.055 * tension +
+          (emKind === 'taunt' ? 0.028 * env : emKind === 'scared' ? 0.045 * trembleW : emKind === 'hehe' ? 0.026 * chuckle * env : 0),
+        0,
+      )
       body.rotation.set(
-        fall * 1.17 + 0.07 * point + 0.11 * brush * Number(striker),
+        fall * 1.17 +
+          0.07 * point +
+          0.11 * brush * Number(striker) +
+          (emKind === 'scared' ? -0.09 * trembleW : emKind === 'hehe' ? (0.065 + 0.035 * chuckle) * env : 0),
         victim ? sideHit * (0.1 * bodyLag + 0.055 * sway) : striker ? sideHit * (-wind * 0.64 + strike * 0.14) : 0,
-        (victim ? sideHit * (-0.105 * bodyLag + 0.085 * sway) : 0) + 0.05 * introPose,
+        (victim ? sideHit * (-0.105 * bodyLag + 0.085 * sway) : 0) +
+          0.05 * introPose +
+          (emKind === 'taunt' ? 0.045 * env * swayA : 0),
       )
       neck.rotation.set(
-        0.3 * collapse - 0.1 * tension + (striker ? brush * 0.22 : 0),
-        cinematic
+        0.3 * collapse -
+          0.1 * tension +
+          (striker ? brush * 0.22 : 0) +
+          (emKind === 'taunt'
+            ? -0.08 * env
+            : emKind === 'scared'
+              ? 0.08 * trembleW - 0.04 * peekW
+              : emKind === 'hehe'
+                ? (0.21 + 0.03 * chuckle) * env
+                : 0),
+        (cinematic
           ? victim
             ? sideHit * (0.36 * recoil + 0.1 * sway) + fluster
             : sideHit * ((pov ? 0 : -0.07) + 0.42 * wind)
           : reduced || fall
             ? 0
-            : 0.06 * sin(clock * 0.97 + i),
+            : 0.06 * sin(clock * 0.97 + i)) +
+          (emKind === 'taunt' ? 0.09 * env * swayA : emKind === 'scared' ? 0.032 * shiver + 0.12 * peekW : 0),
         0,
       )
       const shade = occlusion[i]
@@ -655,25 +794,67 @@ const XaoStage = (() => {
       )
       shade.scale.set(size * 2.16, size * (1.35 + fall * 0.36), 1)
       shade.material.opacity = 0.7 + fall * 0.16
-      head.rotation.z = victim ? sideHit * (-0.26 * recoil + 0.065 * tension - 0.11 * sway) : caller ? -0.07 * point : 0
+      head.rotation.z =
+        (victim ? sideHit * (-0.26 * recoil + 0.065 * tension - 0.11 * sway) : caller ? -0.07 * point : 0) +
+        (emKind === 'taunt'
+          ? env * (0.16 + 0.14 * swayLag)
+          : emKind === 'scared'
+            ? 0.028 * micro - 0.08 * peekW
+            : emKind === 'hehe'
+              ? -0.06 * env
+              : 0)
       head.scale.x = 1 - (victim ? 0.065 * compress : 0)
       const drift = victim ? sideHit * (lag + 0.34 * sway) : 0
-      hat.rotation.z = (i === 1 ? 0.18 : -0.15) - 0.27 * drift
+      hat.rotation.z = (i === 1 ? 0.18 : -0.15) - 0.27 * drift - (emKind === 'taunt' ? 0.12 * env * swayLag : 0)
       hat.position.y = 0.54 + 0.074 * Math.abs(drift)
-      tuft.rotation.z = -0.33 * drift
-      sweat.visible = tension > 0.01
-      sweat.position.y = 0.24 - 0.23 * ramp(1930, 2700)
+      tuft.rotation.z = -0.33 * drift - (emKind === 'taunt' ? 0.16 * env * swayLag : 0)
+      const scareSweat = emKind === 'scared' && trembleW > 0.08
+      sweat.visible = tension > 0.01 || scareSweat
+      sweat.position.y =
+        tension > 0.01 ? 0.24 - 0.23 * ramp(1930, 2700) : scareSweat ? 0.24 - 0.22 * ((te % 720) / 720) : 0.24
+      tongue.visible = false
+      fang.visible = false
+      gloom.visible = emKind === 'hehe' && root.visible && env > 0.005
+      gloom.material.opacity = emKind === 'hehe' ? 0.84 * env : 0
+      mouth.position.set(0, -0.24, 0.515)
+      mouth.rotation.set(0, 0, 0)
       mouth.scale.y = 0.035 + 0.082 * tension + 0.012 * guard * sin(t/22) + 0.088 * point + (victim ? 0.05 * recoil : 0)
       mouth.scale.x = 0.078 - 0.036 * tension
+      if (emKind === 'taunt') {
+        const tongueW = smoother((te - 130) / 180) * (1 - smoother((te - 1680) / 230)) * env
+        mouth.scale.x += 0.022 * env
+        mouth.scale.y += 0.032 * tongueW
+        if (tongueW > 0.02) {
+          const wag = sin(te * 0.022) * mot
+          tongue.visible = true
+          tongue.position.set(0.018 * wag * tongueW, -0.258 - 0.062 * tongueW, 0.532 + 0.056 * tongueW)
+          tongue.scale.set(0.072 * (0.55 + 0.45 * tongueW), 0.11 * tongueW, 0.05 * tongueW)
+          tongue.rotation.set(0.36 * tongueW + 0.14 * sin(te * 0.031) * mot, 0, 0.18 * wag * tongueW)
+        }
+      } else if (emKind === 'scared') {
+        mouth.scale.x = mouth.scale.x * (1 - 0.18 * trembleW) + 0.01 * micro + 0.038 * peekW
+        mouth.scale.y = (mouth.scale.y + 0.042 * trembleW + 0.008 * shiver) * (1 - 0.32 * peekW)
+        mouth.rotation.z = -0.11 * peekW
+      } else if (emKind === 'hehe') {
+        mouth.scale.x += 0.088 * env
+        mouth.scale.y = Math.max(0.024, mouth.scale.y * (1 - 0.28 * env) + 0.006 * chuckle * env)
+        mouth.position.set(0.024 * env, -0.24 + 0.008 * env, 0.515 + 0.026 * env)
+        mouth.rotation.z = 0.15 * env
+        if (env > 0.25) {
+          fang.visible = true
+          fang.scale.set(0.026 * env, 0.03 * env, 0.02 * env)
+          fang.position.set(0.084, -0.228 + 0.004 * chuckle, 0.562)
+        }
+      }
       eyes.forEach(({ lid, bruise, brow, ear, pupil, glint, cheek, s, shut }, j) => {
         const bruised = life === 0 || (life === 1 && j === 0)
         const fresh = victim && !reduced && (oldLife === 2 || j === 1)
         const bloom = bruised ? (fresh ? ramp(3090, life === 0 ? 3420 : 3510) : 1) : 0
         bruise.visible = bloom > 0
         bruise.scale.set(0.224 * bloom, 0.21 * bloom, 0.079 * bloom)
-        const blink = clock > 0 && !call && (clock + i * 0.8) % 4 < 0.12
+        const blink = clock > 0 && !call && !emKind && (clock + i * 0.8) % 4 < 0.12
         const squint = victim ? flinch : 0
-        lid.scale.y =
+        let lidY =
           blink || fall || squint > 0.98 || bloom > 0.73
             ? 0.055
             : Math.max(0.05, (1 + 0.16 * tension) * (1 - 0.76 * bloom) * (1 - squint))
@@ -685,32 +866,102 @@ const XaoStage = (() => {
             ? Math.sign(Xao.distance(v,me,v.turn) - slot) * 0.025
             : 0
         pupil.position.x = focus - s * 0.02
-        glint.position.x = pupil.position.x - 0.024
+        glint.position.set(pupil.position.x - 0.024, 0.055, 0.11)
+        glint.scale.set(0.024, 0.027, 0.014)
         pupil.scale.x = 0.084 - 0.036 * tension
         pupil.scale.y = 0.119 - 0.025 * tension
-        shut.visible = lid.scale.y < 0.12
-        shut.rotation.z = -s * 0.17
-        lid.visible = !shut.visible
         brow.position.y = 0.185 + 0.077 * tension - 0.04 * squint
         brow.rotation.z = s * (0.19 - 0.53 * tension + 0.2 * point)
+        ear.rotation.z = -s * 0.39
+        let shutRot = -s * 0.17
+        if (emKind === 'taunt' && !bruised) {
+          if (life >= 2 && j === 1) {
+            const winkW = smoother((te - 80) / 150) * (1 - smoother((te - 1760) / 220)) * env
+            lidY *= 1 - 0.94 * winkW
+            shutRot = 0.24
+            brow.position.y -= 0.025 * winkW
+            brow.rotation.z += s * 0.18 * winkW
+          } else {
+            lidY *= 1 + 0.14 * env
+            brow.position.y += 0.045 * env
+            brow.rotation.z -= s * 0.28 * env
+          }
+        } else if (emKind === 'scared' && !bruised) {
+          lidY = lidY * (1 + 0.26 * trembleW) * (1 - 0.36 * peekW)
+          pupil.scale.x *= 1 - 0.44 * trembleW
+          pupil.scale.y *= 1 - 0.44 * trembleW
+          pupil.position.x += 0.042 * peekW
+          glint.position.x = pupil.position.x - 0.024
+          brow.position.y += 0.082 * trembleW + (j ? 0.045 : -0.025) * peekW
+          brow.rotation.z += -s * 0.52 * trembleW + s * 0.22 * peekW
+        } else if (emKind === 'hehe' && !bruised && !fall) {
+          lidY = Math.max(0.16, lidY * (1 - 0.58 * env))
+          brow.position.y -= 0.052 * env
+          brow.rotation.z += s * 0.34 * env
+          pupil.scale.x *= 1 - 0.18 * env
+          pupil.scale.y *= 1 - 0.15 * env
+          glint.position.set(pupil.position.x - 0.01 * (1 - env), 0.055 - 0.032 * env, 0.11 + 0.062 * env)
+          glint.scale.set(0.024 * (1 + 0.72 * env), 0.027 * (1 + 1.2 * env), 0.014)
+        }
+        lid.scale.y = lidY
+        shut.visible = lid.scale.y < 0.12
+        shut.rotation.z = shutRot
+        lid.visible = !shut.visible
         ear.rotation.x =
-          0.12 * sin(clock * 1.3 + j) * (reduced || call ? 0 : 1) + drift * 0.65 + tension * 0.22
+          0.12 * sin(clock * 1.3 + j) * (reduced || call ? 0 : 1) +
+          drift * 0.65 +
+          tension * 0.22 +
+          (emKind === 'taunt' ? 0.16 * env * swayLag : emKind === 'scared' ? -0.24 * trembleW : 0)
+        if (emKind === 'scared') ear.rotation.z = -s * (0.39 + 0.28 * trembleW)
         cheek.scale.x = 0.19 * (1 - (victim && s === -sideHit ? 0.08 * compress : 0))
       })
       arms.forEach(({ arm, elbow, paw, toes, pads }, j) => {
         const active = striker && j === (sideHit > 0 ? 1 : 0)
         const toss = move(i) && j === 1 ? sin(pi * clamp(t / 430)) : 0
         const wave = pass && e.i === i && !reduced && j === 1 ? sin(pi * clamp(t / 180)) : 0
+        const freeArm =
+          (1 - toss) *
+          (1 - wave) *
+          (1 - plea) *
+          (1 - brush) *
+          (1 - guard) *
+          (1 - fall) *
+          (1 - Math.max(wind, strike)) *
+          (1 - Math.max(introPose, point))
+        const wTaunt = emKind === 'taunt' && j === 1 ? armEnv * freeArm : 0
+        const wScare = emKind === 'scared' ? trembleW * freeArm : 0
+        const wHehe = emKind === 'hehe' ? armEnv * freeArm : 0
         arm.rotation.set(
           -(active ? wind * 0.72 + strike * 0.9 : 0) -
             toss * 0.46 -
             wave * 1.4 -
-            (j ? point * 0.87 + introPose * 0.82 : 0),
-          active ? -wind * 0.32 : j ? -point * 0.33 : 0,
+            (j ? point * 0.87 + introPose * 0.82 : 0) -
+            0.66 * wTaunt -
+            (0.62 + 0.015 * micro) * wScare -
+            (0.16 + 0.03 * chuckle) * wHehe,
+          (active ? -wind * 0.32 : j ? -point * 0.33 : 0) +
+            0.34 * wTaunt +
+            (j ? -0.24 : 0.24) * wScare +
+            (j ? -0.28 : 0.28) * wHehe,
           0,
         )
-        elbow.rotation.set(-(active ? wind * 0.91 : 0) - wave * 0.65, 0, 0)
-        paw.rotation.set((active ? -0.35 * wind : 0) + 0.44 * wave, 0, j ? 1.2 * wave - 0.64 * point : 0)
+        elbow.rotation.set(
+          -(active ? wind * 0.91 : 0) -
+            wave * 0.65 -
+            0.62 * wTaunt -
+            (0.68 + 0.025 * shiver) * wScare -
+            (0.24 + 0.035 * chuckle) * wHehe,
+          0,
+          0,
+        )
+        paw.rotation.set(
+          (active ? -0.35 * wind : 0) + 0.44 * wave + 0.3 * wTaunt + 0.26 * wScare,
+          0,
+          (j ? 1.2 * wave - 0.64 * point : 0) +
+            0.38 * sin(te * 0.015) * mot * wTaunt +
+            ((j ? -0.2 : 0.2) + 0.05 * shiver) * wScare +
+            (j ? -0.26 : 0.26) * wHehe,
+        )
         toes.forEach((toe, k) => {
           pads[k].visible = active && (wind > 0 || strike > 0)
           const extend = j && k === 0 ? point : 0
@@ -906,18 +1157,29 @@ const XaoStage = (() => {
       shade.material.opacity = 0.6 - 0.38 * sin(pi * u)
     })
     syncBatches()
+    for (let i = 0; i < 4; i++) {
+      if (i < n && cats[i].root.visible) {
+        _tPos.set(0, 0.72, 0)
+        cats[i].head.localToWorld(_tPos).project(camera)
+        heads[i][0] = (_tPos.x * 0.5 + 0.5) * w
+        heads[i][1] = (-_tPos.y * 0.5 + 0.5) * h
+        headVisible[i] = _tPos.z < 1
+      } else headVisible[i] = false
+    }
     renderer.render(scene, camera)
     renders++
   }
   return {
     draw,
+    heads,
+    headVisible,
     get fps() {
       return quality.fps
     },
     get idle() {
       return quality.idle
     },
-    debugState: () => ({
+    debugState: (seat = -1) => ({
       quality: selector.value,
       renders,
       staticUploads,
@@ -925,6 +1187,32 @@ const XaoStage = (() => {
       dpr: renderer.getPixelRatio(),
       width: canvas.width,
       height: canvas.height,
+      ...(seat >= 0 && cats[seat]
+        ? (() => {
+            const c = cats[seat]
+            return {
+              pose: {
+                bodyY: c.body.position.y,
+                bodyRx: c.body.rotation.x,
+                bodyRz: c.body.rotation.z,
+                neckRx: c.neck.rotation.x,
+                neckRy: c.neck.rotation.y,
+                headRz: c.head.rotation.z,
+                mouthSx: c.mouth.scale.x,
+                mouthSy: c.mouth.scale.y,
+                mouthRz: c.mouth.rotation.z,
+                lidY0: c.eyes[0].lid.scale.y,
+                lidY1: c.eyes[1].lid.scale.y,
+                arm0Rx: c.arms[0].arm.rotation.x,
+                arm1Rx: c.arms[1].arm.rotation.x,
+                tongue: c.tongue.visible,
+                fang: c.fang.visible,
+                gloom: c.gloom.visible,
+                gloomAlpha: c.gloom.material.opacity,
+              },
+            }
+          })()
+        : null),
     }),
   }
 })()

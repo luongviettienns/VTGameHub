@@ -246,8 +246,27 @@ const Show=(()=>{
     }
   }
   let began=0,previousStage,coinsAt=0,coins=[]
+  let hoaGuide=false,hoaGuideManual=false,hoaSeen=false
+  function resetGuide(){hoaSeen=hoaGuide=hoaGuideManual=false}
+  function hoaInput(action){
+    if(!game?.hoa)return false
+    if(action==='hoaHelp'||action==='help'){
+      hoaGuide=!hoaGuide;hoaGuideManual=hoaGuide;return true
+    }
+    if(!hoaGuide)return false
+    if(['hoaGo','close','roll',''].includes(action)){hoaGuide=hoaGuideManual=false;return true}
+    return true
+  }
   function enter(old,current,now){
+    if(!current||(old&&current.turn<old.turn))resetGuide()
     const h=current?.hoa,last=old?.hoa
+    if(h&&!last){
+      if(!hoaSeen){hoaSeen=true;hoaGuide=true;hoaGuideManual=false}
+    }else if(!h){
+      hoaGuide=hoaGuideManual=false
+    }else if(h.stage!==last?.stage&&(h.stage==='peek'||h.stage==='result')&&!hoaGuideManual){
+      hoaGuide=false
+    }
     if(h?.stage!==last?.stage||!old||old.turn!==current?.turn||old.phase!==current?.phase){
       previousStage=last?.stage
       began=now
@@ -323,10 +342,176 @@ const Show=(()=>{
       put('chip',0,0,scale*(17+16*arc),k*PI*.27);ctx.restore()
     }
   }
+  function drawHoaSteps(cx,y,maxW,s,stage){
+    const idx={shake:0,bet:0,raise:1,peek:2,result:3}[stage]??0
+    const labels=['1. Chọn cửa','2. Tăng +3v','3. Hé 1 viên','4. Mở bát']
+    const totalW=Math.min(maxW,406*s),gap=4.5*s,pw=(totalW-gap*3)/4,ph=22*s
+    ctx.save()
+    for(let k=0;k<4;k++){
+      const px=cx-totalW/2+pw/2+k*(pw+gap),cur=k===idx,done=k<idx
+      ctx.beginPath();ctx.roundRect(px-pw/2,y-ph/2,pw,ph,ph/2)
+      if(cur){
+        const g=ctx.createLinearGradient(0,y-ph/2,0,y+ph/2)
+        g.addColorStop(0,'#ffeb7a');g.addColorStop(1,'#f59e0b')
+        ctx.fillStyle=g;ctx.fill()
+        ctx.lineWidth=2*s;ctx.strokeStyle='#48284a';ctx.stroke()
+      }else if(done){
+        ctx.fillStyle='#1c9762';ctx.fill()
+        ctx.lineWidth=1.4*s;ctx.strokeStyle='#fff6d6';ctx.stroke()
+      }else{
+        ctx.fillStyle='rgba(36,7,19,.58)';ctx.fill()
+        ctx.lineWidth=1.2*s;ctx.strokeStyle='rgba(255,224,150,.36)';ctx.stroke()
+      }
+      ctx.textAlign='center';ctx.textBaseline='middle'
+      ctx.font='bold '+(11.4*s)+'px Arial, sans-serif'
+      ctx.fillStyle=cur?'#3b1224':done?'#ffffff':'rgba(255,244,214,.76)'
+      ctx.fillText((done?'✓ ':'')+labels[k],px,y+.5*s,pw-8*s)
+    }
+    ctx.restore()
+  }
+  function drawHoaArt(step,x,y,w,h,s){
+    ctx.save()
+    ctx.beginPath();ctx.roundRect(x,y,w,h,10*s)
+    const bg=ctx.createLinearGradient(0,y,0,y+h)
+    bg.addColorStop(0,'#7b1128');bg.addColorStop(1,'#470918')
+    ctx.fillStyle=bg;ctx.fill()
+    ctx.lineWidth=1.6*s;ctx.strokeStyle='#e3be68';ctx.stroke()
+    ctx.clip()
+    const cx=x+w/2,cy=y+h/2,u=Math.min(w/100,h/70)
+    const pill=(px,py,pw,ph,c1,c2,txt,ts)=>{
+      const g=ctx.createLinearGradient(0,py-ph/2,0,py+ph/2)
+      g.addColorStop(0,c1);g.addColorStop(1,c2)
+      ctx.beginPath();ctx.roundRect(px-pw/2,py-ph/2,pw,ph,ph/2)
+      ctx.fillStyle=g;ctx.fill()
+      ctx.lineWidth=1.5*u;ctx.strokeStyle='#fff6d6';ctx.stroke()
+      Book.label(txt,px,py+.4*u,ts*u,pw-6*u,'white')
+    }
+    if(step===0){
+      pill(cx-24*u,cy-12*u,42*u,21*u,'#46dfff','#1865c4','XỈU',11.5)
+      pill(cx+24*u,cy-12*u,42*u,21*u,'#ff8c66','#d92638','TÀI',11.5)
+      for(let j=-1;j<=1;j++)put('chip',cx+j*16*u,cy+15*u,18*u)
+      Book.label('1–3v',cx,cy+15*u,10.5*u,40*u,'white')
+    }else if(step===1){
+      // Two alternating curved arrows around a glowing +3v gold chip
+      ctx.strokeStyle='#ffdf59';ctx.lineWidth=2.6*u;ctx.lineCap='round'
+      ctx.beginPath();ctx.arc(cx,cy,21*u,PI*1.12,PI*1.88);ctx.stroke()
+      ctx.beginPath();ctx.arc(cx,cy,21*u,PI*.12,PI*.88);ctx.stroke()
+      ctx.fillStyle='#ffdf59'
+      ctx.beginPath();ctx.moveTo(cx+22*u,cy-7*u);ctx.lineTo(cx+14*u,cy-11*u);ctx.lineTo(cx+19*u,cy-17*u);ctx.fill()
+      ctx.beginPath();ctx.moveTo(cx-22*u,cy+7*u);ctx.lineTo(cx-14*u,cy+11*u);ctx.lineTo(cx-19*u,cy+17*u);ctx.fill()
+      put('chip',cx-12*u,cy,23*u)
+      pill(cx+11*u,cy,34*u,20*u,'#83ee6a','#169960','+3v',12)
+    }else if(step===2){
+      // Porcelain plate + tilted bowl revealing 1 die + Giữ/Rút badges
+      ctx.fillStyle='#eef6ff';ctx.strokeStyle='#1d68b8';ctx.lineWidth=2*u
+      ctx.beginPath();ctx.ellipse(cx,cy+10*u,36*u,11*u,0,0,PI*2);ctx.fill();ctx.stroke()
+      put('die5',cx-9*u,cy+1*u,20*u,-.12)
+      ctx.save();ctx.translate(cx+7*u,cy-4*u);ctx.rotate(.36)
+      ctx.fillStyle='#f8fbff';ctx.strokeStyle='#1d68b8';ctx.lineWidth=2*u
+      ctx.beginPath();ctx.arc(0,4*u,22*u,PI,0);ctx.closePath();ctx.fill();ctx.stroke()
+      ctx.strokeStyle='#3989d6';ctx.lineWidth=2.2*u
+      ctx.beginPath();ctx.arc(0,4*u,15*u,PI*1.15,PI*1.85);ctx.stroke()
+      ctx.restore()
+      pill(cx-22*u,cy+23*u,34*u,15*u,'#83ee6a','#169960','Giữ',9.5)
+      pill(cx+22*u,cy+23*u,34*u,15*u,'#ff9570','#e03445','Rút',9.5)
+    }else{
+      // Open dish with 3 dice + sparkles + gold chips
+      ctx.fillStyle='#eef6ff';ctx.strokeStyle='#1d68b8';ctx.lineWidth=2*u
+      ctx.beginPath();ctx.ellipse(cx,cy+9*u,38*u,13*u,0,0,PI*2);ctx.fill();ctx.stroke()
+      put('die2',cx-19*u,cy+4*u,18*u,-.18)
+      put('die5',cx,cy-1*u,19*u,.06)
+      put('die6',cx+19*u,cy+4*u,18*u,.15)
+      put('spark',cx-28*u,cy-17*u,17*u,.3)
+      put('spark',cx+28*u,cy-16*u,15*u,-.2)
+      put('chip',cx-10*u,cy-19*u,14*u);put('chip',cx+10*u,cy-20*u,14*u)
+      pill(cx,cy+23*u,66*u,15*u,'#ffdf59','#d97706','THẮNG ĂN TIỀN',8.5)
+    }
+    ctx.restore()
+  }
+  function paintHoaGuide(now){
+    dimTable()
+    const w=W-safe[1]-safe[3],h=H-safe[0]-safe[2]
+    const landscape=w>h*1.12
+    const pw=landscape?588:384,ph=landscape?356:498
+    const s=Math.min(1.34,(w-12)/pw,(h-12)/ph)
+    const cx=safe[3]+w/2,cy=safe[0]+h/2
+    const left=cx-pw*s/2,top=cy-ph*s/2,W0=pw*s,H0=ph*s
+    const steps=[
+      ['Bước 1 · Chọn Xỉu hoặc Tài','Đặt 1–3 vàng vào Xỉu (3–10) hoặc Tài (11–18)','Không chơi ván này thì bấm Bỏ qua'],
+      ['Bước 2 · Cược thêm +3 vàng','Hai bên lần lượt chọn thêm +3 vàng','Thấy đủ rồi thì bấm Dừng'],
+      ['Bước 3 · Mở hé 1 viên','Xem trước 1 viên trong bát rồi quyết định','Chọn Giữ để theo tiếp, hoặc Rút (mất nửa cược)'],
+      ['Bước 4 · Mở bát chia vàng','Cộng 3 viên: 3–10 là Xỉu · 11–18 là Tài','Bên thắng ăn hết tiền thua và tiền rút'],
+    ]
+    ctx.save()
+    // Warm parchment card frame
+    ctx.fillStyle='#562c42'
+    ctx.beginPath();ctx.roundRect(left,top+4*s,W0,H0,24*s);ctx.fill()
+    const bg=ctx.createLinearGradient(0,top,0,top+H0)
+    bg.addColorStop(0,'#fffbe9');bg.addColorStop(1,'#ffde91')
+    ctx.beginPath();ctx.roundRect(left,top,W0,H0,22*s)
+    ctx.fillStyle=bg;ctx.fill()
+    ctx.lineWidth=3*s;ctx.strokeStyle='#48284a';ctx.stroke()
+    // Festive crimson header ribbon
+    const hg=ctx.createLinearGradient(0,top+10*s,0,top+54*s)
+    hg.addColorStop(0,'#cf203d');hg.addColorStop(1,'#8d1029')
+    ctx.beginPath();ctx.roundRect(left+12*s,top+10*s,W0-24*s,44*s,16*s)
+    ctx.fillStyle=hg;ctx.fill()
+    ctx.lineWidth=2.2*s;ctx.strokeStyle='#ffde59';ctx.stroke()
+    Book.label('LUẬT CHIẾU HOA · 4 BƯỚC',cx-(room?0:12*s),top+32*s,(landscape?19:16.5)*s,W0-(room?118:84)*s,'white')
+    if(room)stripNumber(Math.max(0,Math.ceil((closeAt-now)/1000)),left+36*s,top+32*s,17*s)
+    // 4 illustrated step cards (2x2 on landscape, 4 stacked rows on portrait)
+    steps.forEach(([title,l1,l2],k)=>{
+      let rx,ry,rw,rh,ax,ay,aw,ah,tx,ty,tw
+      if(landscape){
+        const col=k%2,row=Math.floor(k/2)
+        rw=(W0-38*s)/2;rh=114*s
+        rx=left+14*s+col*(rw+10*s);ry=top+62*s+row*(rh+9*s)
+        aw=104*s;ah=rh-14*s;ax=rx+7*s;ay=ry+7*s
+        tx=ax+aw+10*s;ty=ry+25*s;tw=rw-aw-24*s
+      }else{
+        rw=W0-28*s;rh=87*s
+        rx=left+14*s;ry=top+62*s+k*(rh+8*s)
+        aw=100*s;ah=rh-12*s;ax=rx+6*s;ay=ry+6*s
+        tx=ax+aw+10*s;ty=ry+22*s;tw=rw-aw-22*s
+      }
+      ctx.beginPath();ctx.roundRect(rx,ry,rw,rh,13*s)
+      ctx.fillStyle=k%2?'#fff9e2':'#ffefb9';ctx.fill()
+      ctx.lineWidth=1.5*s;ctx.strokeStyle='#e3be68';ctx.stroke()
+      drawHoaArt(k,ax,ay,aw,ah,s)
+      ctx.textAlign='left';ctx.textBaseline='middle'
+      ctx.font='bold '+((landscape?14.5:14)*s)+'px Arial, sans-serif'
+      ctx.fillStyle='#8f142c'
+      ctx.fillText(title,tx,ty,tw)
+      ctx.font='600 '+((landscape?12.6:12.4)*s)+'px Arial, sans-serif'
+      ctx.fillStyle='#243b55'
+      ctx.fillText(l1,tx,ty+(landscape?26:22)*s,tw)
+      ctx.fillStyle='#684d2a'
+      ctx.fillText(l2,tx,ty+(landscape?46:40)*s,tw)
+    })
+    ctx.restore()
+    regions.push({action:'hoaGuideCard',x:cx,y:cy,w:W0,h:H0})
+    button('close','close',left+W0-32*s,top+32*s,34*s,36)
+    // Primary CTA button at bottom
+    const bw=214*s,bh=38*s,by=top+H0-26*s,hot=hover==='hoaGo'
+    const dw=bw*(hot?1.04:1),dh=bh*(hot?1.04:1)
+    ctx.save()
+    ctx.fillStyle='#562c42'
+    ctx.beginPath();ctx.roundRect(cx-dw/2,by-dh/2+3*s,dw,dh,dh/2);ctx.fill()
+    const bg2=ctx.createLinearGradient(0,by-dh/2,0,by+dh/2)
+    bg2.addColorStop(0,'#83ee6a');bg2.addColorStop(1,'#169960')
+    ctx.beginPath();ctx.roundRect(cx-dw/2,by-dh/2,dw,dh,dh/2)
+    ctx.fillStyle=bg2;ctx.fill()
+    ctx.lineWidth=2.4*s;ctx.strokeStyle='#48284a';ctx.stroke()
+    ctx.beginPath();ctx.roundRect(cx-dw/2+2*s,by-dh/2+2*s,dw-4*s,dh-4*s,dh/2-2*s)
+    ctx.lineWidth=1.4*s;ctx.strokeStyle='#fff6d6';ctx.stroke()
+    Book.label(hoaGuideManual?'Đóng hướng dẫn':'Đã hiểu · Chơi luôn!',cx,by+.5*s,16*s,dw-20*s,'white')
+    ctx.restore()
+    regions.push({action:'hoaGo',x:cx,y:by,w:Math.max(dw,44),h:Math.max(dh,38)})
+  }
   function hoa(now){
     regions=[]
     const frame=placement()
-    const {s,cx,cy,top,x,y,size}=frame
+    const {wide,s,cx,cy,top,x,y,size}=frame
     const h=game.hoa,t=reduced.matches?5000:Math.max(0,now-began)
     const elapsed=reduced.matches?5000:Math.max(0,now-coinsAt)
     const stage=h.stage,bet=stage==='bet',peek=stage==='peek',result=stage==='result'
@@ -335,14 +520,20 @@ const Show=(()=>{
     const tap=(key,u,v,w)=>button(key,key,cx+u*s,cy+v*s,w*s)
     const lane=k=>(k-(game.count-1)/2)*100
     porcelainSet(h,t,frame)
+    if(hoaGuide){paintHoaGuide(now);return}
     put('hoaTitle',cx,top,249*s)
     if(room){
       Book.seatAvatar(me,Math.max(safe[3]+22,cx-163*s),top,38*s)
       stripNumber(Math.max(0,Math.ceil((closeAt-now)/1000)),cx+163*s,top,23*s)
     }
+    drawHoaSteps(cx,cy-114*s,wide?(W-safe[1]-safe[3])*.49:W-safe[1]-safe[3]-16,s,stage)
+    Book.helpButton(W-safe[1]-24,safe[0]+24,36,'hoaHelp')
     if(stage==='shake'){art('shake',0,-18,171);return}
     if(cover){
-      art('private',0,-78,224);Book.badge(me,cx,cy-11*s,18*s,190*s,true);tap('show',0,73,145)
+      art('private',0,-78,224)
+      Book.label(peek?'Xem 1 viên đã hé rồi chọn Giữ hay Rút':'Chọn cửa Xỉu / Tài và số vàng muốn đặt',cx,cy-46*s,13.5*s,340*s,'#ffe9b8')
+      Book.badge(me,cx,cy-4*s,18*s,190*s,true)
+      tap('show',0,68,166)
       return
     }
     if(result&&!open){
@@ -359,18 +550,18 @@ const Show=(()=>{
         if(f>0&&f<1)put('spark',x+size*cos(a)*(1.85+f),y+size*sin(a)*(1+f),32*s*sin(f*PI),a+f)
       }
     }else{
-      art(bet?'secret':peek?'peek':'plus3',0,-81,bet?200:peek?259:314)
+      art(bet?'secret':peek?'peek':'plus3',0,-81,bet?246:peek?282:294)
     }
     if(!bet){
       game.bank.forEach((_,k)=>{
         const u=lane(k)
         Book.badge(k,cx+u*s,cy-51*s,11.5*s,90*s,k===h.actor)
-        if(h.sides[k]<0){art('absent',u,6,94);return}
+        if(h.sides[k]<0){art('absent',u,6,96);return}
         art('door'+h.sides[k],u,-26,55)
         const v=open?h.delta[k]:h.paid[k]
         art('chip',u-22,5,23)
         stripNumber(v>0&&open?'+'+v:v,cx+(u+9)*s,cy+5*s,21*s)
-        if(k===h.pending)art('pending',u,34,69)
+        if(k===h.pending)art('pending',u,34,78)
         if(open&&h.fold[k])art('passed',u,34,68)
         if(open&&v>0&&t<1820){
           coinStream([x,y],[cx+u*s,cy+6*s],t-982,v,s)
@@ -383,7 +574,7 @@ const Show=(()=>{
     }
     if(open){
       if(me===game.current)tap('resume',0,82,149)
-    }else if(h.submitted)art('chose',0,73,126)
+    }else if(h.submitted)art('chose',0,73,142)
     else if(bet){
       const max=Math.min(game.bank[me],3)
       for(let n=1;n<=max;n++){
@@ -396,7 +587,7 @@ const Show=(()=>{
       stripNumber(game.bank[me],cx+14*s,cy+107*s,18*s)
     }else if(peek){
       art('fee',-144,78,82);stripNumber(Math.floor(h.paid[me]/2),cx-82*s,cy+78*s,20*s)
-      tap('fold',5,78,113);tap('keep',125,78,113)
+      tap('fold',5,78,113);tap('keep',125,78,118)
     }else{
       if(room?.names)Book.turnTag(h.actor,cx-127*s,cy+78*s,13*s,108*s)
       else art('your'+h.actor,-127,78,100)
@@ -499,5 +690,5 @@ const Show=(()=>{
     renderer.initTexture(r.shared.art.value)
     renderer.compile(r.scene,r.camera)
   }
-  return {prime,roll,hoa,celebrate,enter,live,coinStream,arrive(now){began=now}}
+  return {prime,roll,hoa,celebrate,enter,live,coinStream,hoaInput,resetGuide,arrive(now){began=now}}
 })()

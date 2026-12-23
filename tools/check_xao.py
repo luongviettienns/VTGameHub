@@ -62,18 +62,165 @@ try:
         a.wait_for_timeout(2350)
         a.screenshot(path=out/'call.jpg')
         a.evaluate("""() => {
-            const draw=XaoStage.draw
+            window._realDraw=XaoStage.draw
             XaoStage.draw=()=>{}
             const event={...v.event,lifeBefore:1,ms:Xao.duel.out.duration}
             v.life[event.loser]=0
-            window.pose=ms=>draw(v,event,ms,false)
+            window.pose=ms=>window._realDraw(v,event,ms,false)
         }""")
         for t in [2800,3280,4250,4650,5600]:
             a.wait_for_timeout(120)
             a.evaluate('ms=>pose(ms)',t)
             a.screenshot(path=out/f'pose{t}.jpg')
+        a.evaluate("() => { XaoStage.draw = window._realDraw }")
+        # Strict 60 Hz kinematic continuity, rest recovery, 1-life eye safety, and duel cross-fade audit.
+        report = a.evaluate("""() => {
+            const g = Xao.start(4, 0, () => 0)
+            const st = Xao.view(g, 0, g.unlock)
+            const keys = ['bodyY','bodyRx','bodyRz','neckRx','neckRy','headRz','mouthSx','mouthSy','mouthRz','arm0Rx','arm1Rx']
+            const res = {}
+            let t0 = 100000
+            for (const kind of ['taunt', 'scared', 'hehe']) {
+              for (const lifeVal of [2, 1]) {
+                t0 += 10000
+                const sv = {...st, life: [2, lifeVal, 2, 2]}
+                const dur = EMOTE_DUR[kind]
+                const em = [null, null, null, null]
+                XaoStage.draw(sv, null, 0, false, null, em, t0)
+                const idle = XaoStage.debugState(1).pose
+                em[1] = { kind, start: t0, dur }
+                let prev = idle
+                let maxStep = 0, startStep = 0, peakProp = false, minHealthyLid = 2
+                for (let dt = 16.6667; dt <= dur + 34; dt += 16.6667) {
+                  XaoStage.draw(sv, null, 0, false, null, em, t0 + dt)
+                  const p = XaoStage.debugState(1).pose
+                  let step = 0
+                  for (const k of keys) step = Math.max(step, Math.abs(p[k] - prev[k]))
+                  if (dt < 20) startStep = step
+                  maxStep = Math.max(maxStep, step)
+                  if (kind === 'taunt' && p.tongue) peakProp = true
+                  if (kind === 'scared' && p.lidY1 > 1.1) peakProp = true
+                  if (kind === 'hehe' && p.gloom && p.gloomAlpha > 0.7 && p.fang) peakProp = true
+                  if (lifeVal === 1 && dt < dur) minHealthyLid = Math.min(minHealthyLid, p.lidY1)
+                  prev = p
+                }
+                const tEnd = t0 + dur + 120
+                XaoStage.draw(sv, null, 0, false, null, em, tEnd)
+                const endPose = XaoStage.debugState(1).pose
+                XaoStage.draw({...sv, rev: sv.rev + 1}, null, 0, false, null, [null, null, null, null], tEnd)
+                const refEnd = XaoStage.debugState(1).pose
+                let restErr = 0
+                for (const k of keys) restErr = Math.max(restErr, Math.abs(endPose[k] - refEnd[k]))
+                res[kind + '_L' + lifeVal] = {
+                  startStep: +startStep.toFixed(4),
+                  maxStep: +maxStep.toFixed(4),
+                  restErr: +restErr.toFixed(5),
+                  peakProp,
+                  minHealthyLid: +minHealthyLid.toFixed(3),
+                  cleanEnd: !endPose.tongue && !endPose.gloom && !endPose.fang,
+                }
+              }
+            }
+            // Mid-emote duel interruption must cross-fade without a violent jump.
+            const sv2 = {...st, life: [2, 2, 2, 2]}
+            const tDuel = t0 + 10000
+            const em2 = [null, { kind: 'hehe', start: tDuel, dur: EMOTE_DUR.hehe }, null, null]
+            XaoStage.draw(sv2, null, 0, false, null, em2, tDuel + 700)
+            let prevD = XaoStage.debugState(1).pose
+            const duelEv = { type: 'call', i: 1, last: 0, loser: 0, card: 0, claim: 1, lie: true, lifeBefore: 2, ms: Xao.duel.first.duration }
+            let maxDuelStep = 0
+            for (let dt = 16.6667; dt <= 240; dt += 16.6667) {
+              XaoStage.draw(sv2, duelEv, dt, false, null, em2, tDuel + 700 + dt)
+              const p = XaoStage.debugState(1).pose
+              for (const k of ['headRz','neckRx','bodyRx']) maxDuelStep = Math.max(maxDuelStep, Math.abs(p[k] - prevD[k]))
+              prevD = p
+            }
+            res.duelInterrupt = +maxDuelStep.toFixed(4)
+            return res
+        }""")
+        for name, m in report.items():
+            if name == 'duelInterrupt':
+                assert m < 0.08, (name, m)
+                continue
+            assert m['startStep'] < 0.02, (name, m)
+            assert m['maxStep'] < 0.065, (name, m)
+            assert m['restErr'] < 0.005, (name, m)
+            assert m['peakProp'] and m['cleanEnd'], (name, m)
+            if name.endswith('_L1'):
+                assert m['minHealthyLid'] > 0.14, (name, m)
+        print('Emote kinematics OK:', {k: v['maxStep'] if isinstance(v, dict) else v for k, v in report.items()}, flush=True)
+        # Rule 1 & 2: spectator/end hides #emotes; offline bots never emit emotes.
+        assert a.evaluate("""() => {
+            v.life = [0, 2]
+            v.phase = 'play'
+            v.event = null
+            v.lock = elapsed = 0
+            frameUI()
+            const hiddenDead = document.getElementById('emotes').hidden
+            v.life = [2, 2]
+            v.phase = 'end'
+            frameUI()
+            const hiddenEnd = document.getElementById('emotes').hidden
+            return hiddenDead && hiddenEnd && emotes.every(x => !x)
+        }""")
+        # Idle-turn wakeup: triggering an emote wakes 3D rendering above idle rate, then sleeps again.
+        a.evaluate("""() => {
+            const g = local = Xao.start(2)
+            g.auto.fill(false)
+            g.opener = g.turn = 0
+            g.unlock = Date.now()
+            previous = ''
+            update(Xao.view(g, 0))
+            elapsed = v.lock + 500
+            frameUI()
+        }""")
+        a.wait_for_selector('#emotes summary')
+        r0 = a.evaluate('XaoStage.debugState().renders')
+        a.click('#emotes summary')
+        a.click('[data-emote="taunt"]')
+        a.wait_for_timeout(420)
+        r1 = a.evaluate('XaoStage.debugState().renders')
+        assert r1 - r0 >= 10, f'Expected active emote render wakeup, got {r1 - r0} frames in 420ms'
+        a.wait_for_function('!hasActiveEmote()', timeout=3500)
+        a.click('#options summary')
+        a.select_option('#quality', 'low')
+        a.click('#options summary')
+        a.wait_for_timeout(120)
+        rs0 = a.evaluate('XaoStage.debugState().renders')
+        a.wait_for_timeout(240)
+        rs1 = a.evaluate('XaoStage.debugState().renders')
+        assert rs1 - rs0 == 0, f'Expected idle sleep on low after emote, got {rs1 - rs0} frames'
+        a.click('#options summary')
+        a.select_option('#quality', 'high')
+        a.click('#options summary')
+        # Verify 1-eye POV state classes and low-quality blur disable on #eye.
+        assert a.evaluate("""() => {
+            const shot = Xao.duel.first
+            v.phase = 'play'
+            v.life = [1, 2]
+            v.event = {type:'call', card:0, claim:0, lie:true, i:1, last:0, loser:0, lifeBefore:2, ms:shot.duration}
+            v.lock = shot.duration
+            elapsed = shot.hit + 50
+            frameUI()
+            const eye = document.getElementById('eye')
+            const freshOk = document.body.classList.contains('one-eye') &&
+                document.body.classList.contains('eye-fresh') &&
+                getComputedStyle(eye, '::before').display !== 'none'
+            v.event = null
+            v.lock = elapsed = 0
+            frameUI()
+            const stayOk = document.body.classList.contains('one-eye') &&
+                !document.body.classList.contains('eye-fresh')
+            return freshOk && stayOk
+        }""")
+        a.click('#options summary')
+        a.select_option('#quality', 'low')
+        assert a.evaluate("document.body.classList.contains('low-gfx') && getComputedStyle(document.getElementById('eye'), '::before').display === 'none'")
+        a.select_option('#quality', 'high')
+        a.click('#options summary')
         # Deterministic last-card path with UI controls and normal challenge timeout.
         a.evaluate("""() => {
+            resetEmotes()
             const g = local = Xao.start(2)
             g.opener=g.turn=0
             g.unlock=Date.now()
@@ -99,6 +246,7 @@ try:
         a.wait_for_selector('#lobby h2')
         code = a.inner_text('#lobby h2')
         b.click('.xao')
+        b.wait_for_url('**/games/xao/**')
         b.fill('#code',code)
         def lose_reply(route):
             assert route.fetch().status == 200
@@ -120,6 +268,12 @@ try:
             p.wait_for_function("v && v.hand.length===13 && elapsed>=v.lock")
         assert not set(a.evaluate('v.hand')).intersection(b.evaluate('v.hand'))
         opener,other=(a,b) if a.evaluate('v.turn===v.i') else (b,a)
+        rev_before = other.evaluate('v.rev')
+        opener_seat = opener.evaluate('v.i')
+        opener.click('#emotes summary')
+        opener.click('[data-emote="hehe"]')
+        other.wait_for_function("s => emotes[s]?.kind === 'hehe'", arg=opener_seat)
+        assert other.evaluate('v.rev') == rev_before
         opener.click('#options summary')
         opener.select_option('#quality','low')
         opener.click('#options summary')
@@ -145,7 +299,10 @@ try:
         other.wait_for_function("v.round===2", timeout=5000)
         other.evaluate('releaseSync()')
         for p in (a,b):
-            p.wait_for_function("v.round===2 && v.life.includes(1)")
+            p.wait_for_function("v.round===2 && v.life.includes(1) && elapsed>=v.lock")
+        injured, healthy = (a, b) if a.evaluate('v.life[v.i]===1') else (b, a)
+        assert injured.evaluate("document.body.classList.contains('one-eye') && !document.body.classList.contains('eye-fresh') && parseFloat(getComputedStyle(document.getElementById('eye')).opacity) > 0")
+        assert healthy.evaluate("!document.body.classList.contains('one-eye')")
         # Stop guest heartbeats but retain this tab's session credentials.
         before=b.evaluate('v.hand')
         b.goto(url)

@@ -19,13 +19,18 @@ test('reverse red hits behind, ignores rent and start',()=>{
   assert.ok(play(g,'skill'));assert.ok(!play(g,'skill'));play(g,'roll',null,null,'R')
   assert.equal(g.pos[0],1);assert.deepEqual(g.bank,[16,8,10,10]);assert.equal(g.last.lap,0)
 })
-test('donation fills from bank, robbery respects shield, distance and repeat lock',()=>{
+test('donation respects shield and drains only on first use; robbery skips lock when blocked',()=>{
   const g=table();g.current=1;g.bank=[0,1,10,0];g.guard[2]=true
-  play(g,'skill');assert.deepEqual(g.bank,[0,3,9,0]);assert.ok(g.guard[2])
-  g.current=2;g.spent=false
-  assert.ok(!play(g,'skill',3));assert.equal(g.uses[2],0)
-  g.guard[1]=true;assert.ok(play(g,'skill',1));assert.ok(!g.guard[1]);assert.equal(g.bank[1],3)
-  g.turn=28;g.spent=false;assert.ok(!play(g,'skill',1))
+  play(g,'skill');assert.deepEqual(g.bank,[0,3,10,0]);assert.ok(!g.guard[2])
+  g.turn=28;g.spent=false
+  play(g,'skill');assert.deepEqual(g.bank,[0,5,10,0]) // second use never drains rival
+  const d=table();d.current=1;d.bank=[0,1,10,0]
+  play(d,'skill');assert.deepEqual(d.bank,[0,3,9,0]) // unshielded first use drains 1v
+  const r=table();r.current=2;r.bank=[0,3,10,0]
+  assert.ok(!play(r,'skill',3));assert.equal(r.uses[2],0)
+  r.guard[1]=true;assert.ok(play(r,'skill',1));assert.ok(!r.guard[1]);assert.equal(r.bank[1],3);assert.equal(r.robbed[2],-1)
+  r.turn=28;r.spent=false;assert.ok(play(r,'skill',1));assert.equal(r.bank[1],1);assert.equal(r.robbed[2],1)
+  r.uses[2]=1;r.usedAt[2]=1;r.spent=false;assert.ok(!play(r,'skill',1)) // repeat lock still holds after successful rob
 })
 test('no double robbery, free acquisition cannot build immediately',()=>{
   const g=table();g.current=2;g.pos[1]=6;play(g,'skill',1);play(g,'roll',0,0,'R')
@@ -74,12 +79,32 @@ test('secret bets, stable revision, alternating raises, refund and fold',()=>{
   assert.equal(h.stage,'raise');assert.ok(!add(0));assert.ok(add(1));assert.ok(!add(1))
   assert.ok(add(0));assert.ok(add(3));assert.equal(h.pending,3)
   G.tick(g,g.until,()=>0)
-  assert.deepEqual(g.bank,[4,4,7,7]);assert.deepEqual(G.view(g,2).hoa.dice,[1])
+  assert.deepEqual(g.bank,[5,4,7,7]);assert.deepEqual(G.view(g,2).hoa.dice,[1])
   assert.ok(G.act(g,0,{op:'fold'},13000));assert.ok(!G.act(g,0,{op:'keep'},13000))
   assert.equal(G.view(g,2).hoa.fold,undefined)
   G.tick(g,g.until);assert.equal(h.stage,'result');assert.equal(h.delta[0],-3)
   assert.deepEqual(h.delta,[-3,4,-3,2]);const before=g.bank.slice()
   G.tick(g,g.until);assert.equal(g.phase,'manage');assert.deepEqual(g.bank,before)
+})
+test('all 4 Chiếu Hoa tiles trigger from round 1 with 1-round cooldown',()=>{
+  for(const tile of G.hoaTiles){
+    const g=G.start(4,0,0,()=>0)
+    for(let i=0;i<4;i++)assert.ok(G.act(g,i,{op:'pick',target:i},0))
+    assert.equal(G.round(g),1)
+    g.pos[0]=(tile-2+64)%64
+    assert.ok(play(g,'roll'))
+    assert.equal(g.phase,'hoa')
+    G.tick(g,g.until) // all skip -> back to manage
+    assert.equal(g.phase,'manage')
+    // Round 2 cooldown blocks reopening
+    g.phase='choose';g.turn=4;g.current=0;g.pos[0]=(tile-2+64)%64
+    assert.ok(play(g,'roll'))
+    assert.equal(g.phase,'manage')
+    // Round 3 allows reopening again
+    g.phase='choose';g.turn=8;g.current=0;g.pos[0]=(tile-2+64)%64
+    assert.ok(play(g,'roll'))
+    assert.equal(g.phase,'hoa')
+  }
 })
 test('all skip, one side, cooldown, last matched +3, cap at wallet',()=>{
   const g=hoa(2);G.tick(g,g.until);assert.equal(g.phase,'manage')
@@ -160,9 +185,9 @@ test('forfeit skips seat in pick and ends 2-player match after Chiếu Hoa',()=>
 
 test('log keeps 32 public actions, including both assets sold to pay rent',()=>{
   const g=table()
-  g.owner[2]=1;g.house[2]=true;g.bank[0]=0
+  g.owner[2]=1;g.house[2]=true;g.bank[0]=0;g.pos[1]=20
   g.owner[1]=0;g.house[1]=true
-  assert.ok(play(g,'roll'))
+  assert.ok(play(g,'roll',null,null,'R',()=>.25))
   assert.deepEqual(g.history.at(-1).assets,[
     {tile:1,type:'house',added:false},{tile:1,type:'land',added:false}
   ])
@@ -198,4 +223,14 @@ test('leave records exactly the buildings and lots returned to the board',()=>{
   assert.deepEqual(e.assets,[{tile:1,type:'house',added:false},{tile:1,type:'land',added:false},{tile:2,type:'land',added:false}])
   assert.deepEqual(g.owner.slice(1,4),[-1,-1,2])
   assert.equal(g.house[1],false)
+})
+
+test('blocked bomb records target tile on shield notice for ripple placement',()=>{
+  const g=table()
+  g.owner[2]=1;g.house[2]=true;g.guard[1]=true
+  g.hand[0]=['bomb']
+  assert.ok(play(g,'card',2,'bomb'))
+  assert.equal(g.house[2],true)
+  assert.equal(g.guard[1],false)
+  assert.deepEqual(g.notice,{kind:'shield',k:1,tile:2})
 })

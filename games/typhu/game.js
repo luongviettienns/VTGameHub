@@ -3,7 +3,7 @@ const PhoGame=(()=>{
   const R=typeof module==='undefined'?PhoRules:require('./rules.js')
   const H=typeof module==='undefined'?PhoHoa:require('./hoa.js')
   const cards=['bomb','chicken','banana','swap','magnet','shield']
-  const draws=[6,15,21,36,44,46,57,63],events=[9,16,24,26,39,48,53]
+  const draws=[6,15,21,36,44,46,57,63],events=[9,16,24,48],hoaTiles=[13,26,39,53]
   const round=g=>1+Math.floor(g.turn/g.count)
   const distance=(x,y)=>Math.min((x-y+64)%64,(y-x+64)%64)
   const seats=g=>g.bank.map((_,i)=>i).filter(i=>!g.out[i])
@@ -58,7 +58,9 @@ const PhoGame=(()=>{
     if(g.guard[k])g.guard[k]=false
     else if(shield(g,k))g.hand[k].splice(g.hand[k].indexOf('shield'),1)
     else {g.hits[k]++;return true}
-    g.notice={kind:'shield',k}
+    const notice={kind:'shield',k}
+    if(g.notice?.kind==='bomb')notice.tile=g.notice.target
+    g.notice=notice
     return false
   }
   const powers=['reverse','donate','rob','deal']
@@ -79,12 +81,12 @@ const PhoGame=(()=>{
     if(kind==='deal')g.owner[g.deal=t]=i
     if(kind==='donate'){
       const rich=seats(g).filter(k=>k!==i&&g.bank[k]>0).sort((a,b)=>g.bank[b]-g.bank[a])
-      if(rich.length&&(g.count===4||g.uses[i]===1))g.bank[rich[0]]--
+      if(rich.length&&g.uses[i]===1&&hit(g,rich[0]))g.bank[rich[0]]--
       g.bank[i]+=2
     }
     if(kind==='rob'){
-      g.robbed[i]=t
       if(hit(g,t)){
+        g.robbed[i]=t
         const amount=Math.min(2,g.bank[t])
         g.bank[t]-=amount;g.bank[i]+=amount;g.took=t
       }
@@ -141,7 +143,7 @@ const PhoGame=(()=>{
     if(end===19&&targets(g,'swap').length)g.phase='swap'
     if(end===32)g.phase='fly'
     g.until=now+18000
-    if(end===13&&round(g)>1&&round(g)>g.lastHoa+1){
+    if(hoaTiles.includes(end)&&round(g)>g.lastHoa+1){
       g.lastHoa=round(g);H.open(g,now,rng)
     }
     return true
@@ -271,6 +273,6 @@ const PhoGame=(()=>{
     return {...g,elapsed:g.online&&g.last?.at?Math.max(0,now-g.last.at):0,hand:g.hand.map((a,k)=>i===k?a.slice():Array(a.length).fill(null)),
       hoa:g.hoa?H.view(g,i):null,ms:Math.max(0,g.until-now)}
   }
-  return {start,act,view,tick,forfeit,round,powers,targets,unlocked,immune,draws,events}
+  return {start,act,view,tick,forfeit,round,powers,targets,unlocked,immune,draws,events,hoaTiles}
 })()
 if(typeof module!=='undefined')module.exports=PhoGame

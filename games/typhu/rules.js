@@ -31,7 +31,7 @@ const PhoRules = (() => {
     const stolen=victim<0?0:Math.min(bank[victim],!duel&&near.nearest===steps?2:1)
     let bonus=0
     if(mode==='R' && victim<0 && (duel?near.distance>=8&&a>=4:a>=4))bonus=1
-    if(mode==='Y' && (duel?a===b||steps>=11:steps>=10))bonus=1
+    if(mode==='Y' && (a===b||steps>=11))bonus=1
     const lap=end<start?(count===4?2:3):0
     const price=mode==='B'?1:2
     const landRent=mode==='B'?0:1

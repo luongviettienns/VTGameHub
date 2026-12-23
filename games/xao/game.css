@@ -31,6 +31,50 @@ canvas {
   height: 100%;
   pointer-events: none;
 }
+#eye {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  background:
+    radial-gradient(ellipse 46% 36% at 96% 8%, rgb(12 4 11 / 0.48) 0%, rgb(52 16 38 / 0.18) 55%, transparent 100%),
+    radial-gradient(ellipse 42% 32% at 96% 94%, rgb(12 4 11 / 0.38) 0%, transparent 100%),
+    radial-gradient(ellipse 68% 82% at 32% 52%, transparent 56%, rgb(56 16 40 / 0.28) 78%, rgb(16 5 13 / 0.62) 92%, rgb(8 2 7 / 0.82) 100%);
+  transition: opacity 0.65s ease;
+}
+#eye::before,
+#eye::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+#eye::before {
+  backdrop-filter: blur(3.5px);
+  -webkit-backdrop-filter: blur(3.5px);
+  -webkit-mask-image: radial-gradient(ellipse 68% 82% at 32% 52%, transparent 52%, #000 88%);
+  mask-image: radial-gradient(ellipse 68% 82% at 32% 52%, transparent 52%, #000 88%);
+}
+#eye::after {
+  opacity: 0;
+  background:
+    radial-gradient(ellipse 52% 42% at 94% 6%, rgb(10 3 10 / 0.45) 0%, rgb(68 18 42 / 0.2) 58%, transparent 100%),
+    radial-gradient(ellipse 48% 38% at 94% 94%, rgb(10 3 10 / 0.35) 0%, transparent 100%),
+    radial-gradient(ellipse 62% 76% at 30% 52%, transparent 48%, rgb(66 18 44 / 0.25) 72%, rgb(14 4 11 / 0.48) 100%);
+  transition: opacity 0.9s ease-out;
+}
+body.one-eye #eye {
+  opacity: 1;
+}
+body.eye-fresh #eye {
+  transition: opacity 0.12s ease;
+}
+body.eye-fresh #eye::after {
+  opacity: 1;
+  transition: opacity 0.1s ease;
+}
+body.low-gfx #eye::before {
+  display: none;
+}
 header {
   position: relative;
   z-index: 6;
@@ -295,8 +339,62 @@ h2 {
   pointer-events: none;
   text-shadow: 0 2px 4px #000;
 }
-#table :is(button, #hand, #result, #pause) {
+#table :is(button, #hand, #result, #pause, #emotes) {
   pointer-events: auto;
+}
+#emotes {
+  position: fixed;
+  top: 48px;
+  right: max(8px, env(safe-area-inset-right));
+  z-index: 7;
+  text-shadow: none;
+}
+#emotes summary {
+  display: grid;
+  place-items: center;
+  list-style: none;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: #0d2220e6;
+  border: 1px solid #eac58077;
+  color: var(--cream);
+  cursor: pointer;
+  box-shadow: 0 3px 10px #0008;
+  transition: opacity 0.2s ease, border-color 0.15s ease, color 0.15s ease;
+}
+#emotes summary::-webkit-details-marker {
+  display: none;
+}
+#emotes summary:hover,
+#emotes summary:focus-visible {
+  border-color: var(--gold);
+  color: var(--gold);
+}
+#emotes.cooling summary {
+  opacity: 0.55;
+}
+#emotes div {
+  position: absolute;
+  top: 48px;
+  right: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+  min-width: 126px;
+  background: #0a1c1bf5;
+  border: 1px solid #bf955e;
+  border-radius: 13px;
+  box-shadow: 0 9px 25px #0008;
+}
+#emotes button {
+  min-height: 44px;
+  padding: 6px 12px;
+  font-size: 14px;
+  font-weight: 700;
+  white-space: nowrap;
+  text-align: center;
 }
 /* HUD visuals are canvas sprites. Keep focus, touch and live announcements native. */
 #notice,
@@ -580,5 +678,8 @@ output {
   * {
     transition: none !important;
     animation: none !important;
+  }
+  #eye::before {
+    display: none;
   }
 }

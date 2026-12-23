@@ -5,10 +5,11 @@
   - Flow: Hub (`/`) -> Game page -> Create/Join room (`?room=CODE`), host-controlled game switching, `vt.gfx` quality tiers (`low`/`medium`/`high`).
   - Tỷ Phú Phố Việt: keep 4 distinct 3D heroes always visible in all POVs with overhead seat-colored nickname pills (replacing `seatPin` numbers) and a dedicated `?` HUD Quick Guide separate from the full `Book` rulebook.
 - **Done**:
-  - All 4 games live with shared server (`games/ember/server.cjs`, `shared/rooms.cjs`), invite links, and 97/97 `npm test` passing.
-  - Bom Nổ & XẠO! graphics/bundle optimization (`assets3d.js` 3.07 MB, `gzip`/`br` >100 KB, quality-gated shaders/DPR/idle sleep).
-  - Tỷ Phú Phố Việt Blender 5.3 hero polish & Cycles vertex-bake (`city.js`, `extras.webp`), overhead nicknames with 3-pass anti-overlap (`map.js`, `table.js`, `cinema.js`), and 2-page `?` HUD Quick Guide (`companion.js`, `map.js`).
-- **Next**: Verify Render auto-deploy on `main` after push; iterate from live playtest feedback if needed.
+  - All 4 games live with shared server (`games/ember/server.cjs`, `shared/rooms.cjs`), invite links, `101/101` `npm test` + `check_hud.py` (39 layouts) + Chrome smoke suites passing.
+  - Bom Nổ (`ember`): `assets3d.js` optimization and deferred `E.leave`/`settleDeparted` bomb recall past `room.unlockAt`.
+  - XẠO! (`xao`): 1-eye swollen/dark POV (`#eye`) + 3 procedural 3D cat emotes (`Lêu lêu`, `Sợ quá sợ quá`, `Hehe`) with FK smoothness audit (`< 0.045 rad/frame`), 60 FPS wakeup/idle sleep, and ephemeral WS sync (live players only, no bot/spectator emotes).
+  - Tỷ Phú Phố Việt (`typhu`): Cycles hero vertex-bake, `?` Help Quick Guide & `MatchHud`, cut-in click-through fix, `Book.colors`/`Book.glass` dedup, and bomb-shield ripple tile fix.
+- **Next**: Review working tree changes and push `main` to verify Render auto-deploy; decide on optional XẠO! cinematic polish.
 - **Gotchas**:
   - Never call `bpy.ops.wm.read_factory_settings` in `blender-mcp` (unloads addon). Blender 5.3 GPU uses `CUDA` (not `OPTIX`).
   - Keep `three-bundle.min.js` + base64 `assets3d.js` classic IIFE (`file://` compatible); top-level `const` (`Ember`, `EmberFX`) not on `window`; `HoneyBrass` GLB blades need `doubleSided: true`.

@@ -102,6 +102,11 @@ api.changed = code => {
   for (const ws of sockets.clients)
     if (ws.session?.code === code && ws.readyState === 1) ws.send('changed')
 }
+api.emote = (code, emote) => {
+  const packet = JSON.stringify({ emote })
+  for (const ws of sockets.clients)
+    if (ws.session?.code === code && ws.readyState === 1) ws.send(packet)
+}
 const server = createServer(async (req, res) => {
   res.setHeader('Cache-Control', 'no-store')
   try {

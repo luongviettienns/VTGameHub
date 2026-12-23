@@ -2,7 +2,7 @@
 // Server snapshots and same-device play use the same view, including sealed votes.
 let gallery=-1,displayStage,heading=0
 let room=null,localGame=null,me=0,busy='',request=0,closeAt=0,lastSecond=-1
-let menu='',aim=null,cover=false,stake=1,problem=0
+let menu='',menuAt=0,aim=null,cover=false,stake=1,problem=0
 const extras=new Image()
 extras.src='extras.webp'
 function watchRoom(){
@@ -37,7 +37,7 @@ async function sendRoom(op,args={}){
     room=data;me=data.i
     if(entering){Entry.close();connectTable()}
     Live.tools(room,sendRoom)
-    if(changed){game=null;menu='';cover=false;aim=null}
+    if(changed){game=null;menu='';cover=false;aim=null;MatchHud.close();Show.resetGuide()}
     receive(data.state)
   }catch(err){
     if(id!==request)return
@@ -49,9 +49,10 @@ async function sendRoom(op,args={}){
 }
 // Use the same stored profile and session as the Hub. All input is on the game canvas.
 const Entry=(()=>{
-  let screen='',code='',message=''
+  let screen='',code='',message='',openedAt=0
   const keys='0123456789ABCDEF'
-  const open=()=>{screen='main';code=message='';dirty=true}
+  const open=()=>{screen='main';code=message='';openedAt=performance.now();dirty=true}
+  function animating(now){return !!(screen&&quality&&!reduced.matches&&now-openedAt<210)}
   function input(action){
     if(action==='entryMenu'){picking=false;overview();open();return true}
     if(!screen)return false
@@ -68,7 +69,7 @@ const Entry=(()=>{
       }
       overview()
     }
-    if(action==='joinRoom')screen='code'
+    if(action==='joinRoom'){screen='code';openedAt=performance.now()}
     if(action==='erase')code=code.slice(0,-1)
     if(/^key[0-9A-F]$/.test(action)&&code.length<6)code+=action.slice(3)
     if(action==='createRoom'||action==='connect'){
@@ -79,39 +80,95 @@ const Entry=(()=>{
     }
     return true
   }
-  function paint(){
+  function paintGlassCard(cx,cy,cw,ch,rad,now){
+    const l=cx-cw/2,t=cy-ch/2
+    ctx.save()
+    Book.glass(l,t,cw,ch,rad,{shadow:'rgba(5,14,30,.46)',dy:6,top:'rgba(16,46,82,.78)',mid:'rgba(10,30,58,.82)',bot:'rgba(7,20,42,.88)',sheen:.16,sheenH:.44,lw:1.5,rim:'rgba(218,244,255,.42)'})
+    // High-tier subtle moving glass sheen sweep + warm top hairline
+    if(quality&&quality>=2&&!reduced.matches){
+      const p=((now%4200)/4200)
+      if(p<.24){
+        ctx.save()
+        ctx.beginPath();ctx.roundRect(l+1,t+1,cw-2,ch-2,Math.max(4,rad-1));ctx.clip()
+        const sx=l-cw*.3+(p/.24)*(cw*1.6)
+        ctx.translate(sx,cy);ctx.rotate(.36)
+        const sw=ctx.createLinearGradient(-34,0,34,0)
+        sw.addColorStop(0,'rgba(255,255,255,0)');sw.addColorStop(.5,'rgba(255,255,255,.11)');sw.addColorStop(1,'rgba(255,255,255,0)')
+        ctx.fillStyle=sw;ctx.fillRect(-34,-ch,68,ch*2)
+        ctx.restore()
+      }
+    }
+    ctx.beginPath();ctx.moveTo(l+rad,t+1.5);ctx.lineTo(l+cw-rad,t+1.5)
+    ctx.lineWidth=1.4;ctx.strokeStyle='rgba(255,244,200,.52)';ctx.stroke()
+    ctx.restore()
+  }
+  function paint(now=performance.now()){
     if(!screen)return
-    dimTable()
-    const s=Math.min(1.35,(W-safe[1]-safe[3]-8)/390,(H-safe[0]-safe[2]-8)/364)
+    regions=[]
+    ctx.save()
+    ctx.fillStyle='rgba(8,22,46,.52)'
+    ctx.fillRect(0,0,W,H)
+    ctx.restore()
+    const k=quality&&!reduced.matches?Math.min(1,Math.max(0,(now-openedAt)/180)):1
+    const ease=1-(1-k)**3
+    const s=Math.min(1.24,(W-safe[1]-safe[3]-18)/416,(H-safe[0]-safe[2]-22)/388)
     const x=(W+safe[3]-safe[1])/2,y=(H+safe[0]-safe[2])/2
+    const cw=(screen==='main'?402:406)*s,ch=(screen==='main'?350:326)*s
+    ctx.save()
+    ctx.globalAlpha=ease
+    ctx.translate(x,y+(1-ease)*12*s)
+    ctx.scale(.94+.06*ease,.94+.06*ease)
+    ctx.translate(-x,-y)
+    paintGlassCard(x,y+8*s,cw,ch,26*s,now)
     function btn(k,dx,dy,w,key=k){
       button(k,key,x+dx*s,y+dy*s,w*s,Math.min(44,46*s))
     }
     if(screen==='main'){
-      put('logo',x,y-112*s,271*s)
-      btn('createRoom',-89,-14,178)
-      btn('joinRoom',89,-14,178)
-      btn('passPlay',-72,49,202)
-      btn('book',100,49,142,'guideBook')
-      btn('exploreMap',0,110,229,'explore')
-      button('home','home',W-safe[1]-29,safe[0]+29,44)
+      // 4 Blender 3D hero cutouts warmly flanking the logo!
+      const narrow=W<480
+      const hSz=(narrow?64:84)*s
+      const bob=i=>quality&&!reduced.matches?Math.sin(idleTime*2.3+i*1.4)*3.2*s:0
+      const casts=[
+        [0,x-(narrow?156:172)*s,y-92*s+bob(0),-.10,false],
+        [1,x-(narrow?118:132)*s,y-116*s+bob(1),-.04,false],
+        [2,x+(narrow?118:132)*s,y-116*s+bob(2),.04,true],
+        [3,x+(narrow?156:172)*s,y-92*s+bob(3),.10,true],
+      ]
+      for(const [id,hx,hy,rot,flip] of casts){
+        ctx.save()
+        ctx.translate(hx,hy)
+        ctx.fillStyle='rgba(255,244,200,.14)'
+        ctx.beginPath();ctx.arc(0,0,hSz*.40,0,Math.PI*2);ctx.fill()
+        ctx.rotate(rot)
+        if(flip)ctx.scale(-1,1)
+        put('cut'+id,0,0,hSz)
+        ctx.restore()
+      }
+      put('logo',x,y-108*s,244*s)
+      btn('createRoom',-89,-10,174)
+      btn('joinRoom',89,-10,174)
+      btn('passPlay',-72,52,198)
+      btn('book',100,52,140,'guideBook')
+      btn('exploreMap',0,113,226,'explore')
     }else{
-      put('banner',x,y-122*s,292*s)
-      Book.label('Mã phòng  '+code.padEnd(6,'·').split('').join(' '),x,y-122*s,21*s,270*s,'white')
-      for(let i=0;i<16;i++)btn('key'+keys[i],(i%8-3.5)*47,-52+Math.floor(i/8)*54,47)
-      btn('back',-145,80,50)
-      btn('erase',-57,80,98)
-      btn('connect',81,80,161)
+      put('banner',x,y-110*s,292*s)
+      Book.label('Mã phòng  '+code.padEnd(6,'·').split('').join(' '),x,y-110*s,21*s,270*s,'white')
+      for(let i=0;i<16;i++)btn('key'+keys[i],(i%8-3.5)*47,-40+Math.floor(i/8)*54,47)
+      btn('back',-145,92,50)
+      btn('erase',-57,92,98)
+      btn('connect',81,92,161)
     }
     const note=busy?'Đang kết nối…':message||(screen==='main'&&portrait&&touchScreen.matches?'Xoay ngang để nhìn rõ bàn cờ':'')
-    if(note)Book.label(note,x,y+157*s,17*s,354*s,'white')
+    if(note)Book.label(note,x,y+162*s,16*s,354*s,'white')
+    ctx.restore()
+    if(screen==='main')button('home','home',W-safe[1]-29,safe[0]+29,44)
   }
   addEventListener('paste',e=>{
     if(screen!=='code'||busy)return
     const text=e.clipboardData.getData('text').trim().toUpperCase()
     if(/^[0-9A-F]{6}$/.test(text)){code=text;message='';dirty=true}
   })
-  return {open,input,paint,close(){screen=''},get visible(){return !!screen},
+  return {open,input,paint,paintGlassCard,animating,close(){screen=''},get visible(){return !!screen},
     error(text){message=text;dirty=true},
     key(k){return screen==='code'&&({Backspace:'erase',Enter:'connect'}[k]||(/^[0-9a-f]$/i.test(k)?'key'+k.toUpperCase():''))}}
 })()
@@ -128,8 +185,8 @@ function localView(){
 }
 function receive(snapshot){
   const old=game,now=performance.now()
-  if(!snapshot||snapshot.phase==='hoa'||snapshot.phase==='end')Book.close()
-  else if(old?.turn!==snapshot?.turn||old?.phase!==snapshot?.phase)Book.close(false)
+  if(!snapshot||snapshot.phase==='hoa'||snapshot.phase==='end'){Book.close();MatchHud.close()}
+  else if(old?.turn!==snapshot?.turn||old?.phase!==snapshot?.phase){Book.close(false);MatchHud.close()}
   Sound.change(old,snapshot)
   Show.enter(old,snapshot,now)
   TownFx.change(old,snapshot,now)
@@ -164,7 +221,15 @@ function submit(op,fields={}){
 function playAction(key){
   if(key==='room'){
     const panel=document.getElementById('room-tools')
-    if(panel)setTimeout(()=>{panel.open=!panel.open},0)
+    if(panel){
+      const next=!panel.open
+      panel.open=next
+      if(next){
+        const guard=e=>{if(!panel.contains(e.target))e.stopImmediatePropagation()}
+        document.addEventListener('click',guard,{capture:true,once:true})
+        setTimeout(()=>document.removeEventListener('click',guard,{capture:true}),250)
+      }
+    }
     return
   }
   if(room&&!game){
@@ -179,7 +244,7 @@ function playAction(key){
   }
   if(key==='again'){
     if(room)return sendRoom('lobby')
-    localGame=game=null;player=0;picking=true;seats=1;first=0;overview();return
+    localGame=game=null;player=0;picking=true;seats=1;first=0;MatchHud.close();Show.resetGuide();overview();return
   }
   if(cover){if(key==='show')cover=false;return}
   if(game.phase==='hoa'){
@@ -210,7 +275,7 @@ function playAction(key){
     if(PhoRules.canBuild(game,tile))submit('build',{target:tile})
     return
   }
-  if(['hand','skill'].includes(key)){menu=key;return}
+  if(['hand','skill'].includes(key)){if(key==='hand')TownFx.seenHand(me);menu=key;menuAt=performance.now();return}
   if(key==='use'||key.startsWith('cardUse')){
     const op=key==='use'?'skill':'card'
     const kind=op==='skill'?PhoGame.powers[game.hero[me]]:game.hand[me][Number(key.slice(7))]
@@ -234,29 +299,30 @@ function stripNumber(value,x,y,size){
 function dimTable(){
   regions=[]
   ctx.save()
-  ctx.fillStyle='rgba(14,32,61,.72)'
+  ctx.fillStyle='rgba(8,22,46,.56)'
   ctx.fillRect(0,0,W,H);ctx.restore()
 }
-function roomHud(){
+function roomHud(now=performance.now()){
   dimTable()
-  const s=Math.min((W-16)/442,(H-14)/396,1.26),cx=W/2,cy=H/2
-  put('logo',cx,cy-132*s,267*s)
+  const s=Math.min((W-20)/460,(H-20)/416,1.22),cx=W/2,cy=H/2
+  Entry.paintGlassCard(cx,cy+14*s,446*s,392*s,26*s,now)
+  put('logo',cx,cy-128*s,256*s)
   if(!room.names){put('join',cx,cy,199*s);return}
-  put('yourRoom',cx-69*s,cy-63*s,118*s)
-  stripNumber(room.code,cx+62*s,cy-63*s,22*s)
+  put('yourRoom',cx-69*s,cy-60*s,118*s)
+  stripNumber(room.code,cx+62*s,cy-60*s,22*s)
   const n=room.names.length
   for(let i=0;i<n;i++){
     const x=cx+(i-(n-1)/2)*105*s
-    Book.avatar(i,x,cy-15*s,48*s)
-    Book.nick(i,x,cy+19*s,17*s,99*s)
-    put(!room.connected[i]?'offline':!room.ready[i]?'waiting':me===i?'me':'readySeat',x,cy+44*s,99*s)
+    Book.avatar(i,x,cy-12*s,48*s)
+    Book.nick(i,x,cy+22*s,17*s,99*s)
+    put(!room.connected[i]?'offline':!room.ready[i]?'waiting':me===i?'me':'readySeat',x,cy+47*s,99*s)
   }
   button('book','manual',safe[3]+29,safe[0]+29,46)
-  button('invite','invite',cx-119*s,cy+113*s,125*s)
-  button('room','room',cx,cy+113*s,105*s)
-  button('home','home',cx+106*s,cy+110*s,54*s)
-  if(room.host===me&&Live.canStart(room))button('startGame','startGame',cx,cy+173*s,158*s)
-  else put('waiting',cx,cy+171*s,201*s)
+  button('invite','invite',cx-119*s,cy+114*s,125*s)
+  button('room','room',cx,cy+114*s,105*s)
+  button('home','home',cx+106*s,cy+111*s,54*s)
+  if(room.host===me&&Live.canStart(room))button('startGame','startGame',cx,cy+171*s,158*s)
+  else put('waiting',cx,cy+169*s,201*s)
 }
 function draftHud(){
   dimTable()
@@ -277,17 +343,41 @@ function draftHud(){
   }
   put('hintHero',W/2,y+rows*w*1.5+19*s,Math.min(W-14,465*s))
 }
-function inventory(){
+function inventory(now=performance.now()){
   dimTable()
   const i=game.current,skill=menu==='skill'
   const data=skill?['hero'+game.hero[i]]:game.hand[i].map(k=>'card'+k)
   const n=data.length,cx=W/2,cy=H/2
   const w=Math.min((W-16)/Math.max(1,n),(H-118)/(skill?1.5:1.18),262)
   const row=cy+w*(skill?.75:.59)
+  const k=quality&&!reduced.matches?Math.min(1,Math.max(0,(now-menuAt)/180)):1
+  const ease=1-(1-k)**3
+  ctx.save()
+  ctx.globalAlpha=ease
+  ctx.translate(cx,cy+(1-ease)*12)
+  ctx.scale(.93+.07*ease,.93+.07*ease)
+  ctx.translate(-cx,-cy)
   if(!n)put('emptyHand',cx,cy-41,157)
   data.forEach((key,j)=>{
     const x=cx+(j-(n-1)/2)*w,kind=skill?PhoGame.powers[game.hero[i]]:game.hand[i][j]
     put(key,x,cy-27,w*.96)
+    if(!skill){
+      const src=TownFx.cardSource(i,j)
+      if(src){
+        const tag='Từ: '+src
+        const fs=Math.max(10.5,Math.min(13,w*.058))
+        const py=Math.max(safe[0]+15,cy-27-w*.555-12)
+        ctx.save()
+        ctx.font='bold '+fs+'px Arial, sans-serif'
+        const pw=Math.min(w*.94,ctx.measureText(tag).width+18),ph=fs*1.62
+        ctx.fillStyle='rgba(12,38,68,.92)'
+        ctx.beginPath();ctx.roundRect(x-pw/2,py-ph/2,pw,ph,ph/2);ctx.fill()
+        ctx.lineWidth=1.2;ctx.strokeStyle='rgba(255,232,140,.72)';ctx.stroke()
+        ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle='#fff4bd'
+        ctx.fillText(tag,x,py+.5,pw-12)
+        ctx.restore()
+      }
+    }
     let reason=''
     if(kind==='shield')reason='shielded'
     else if(game.spent||game.plain[i])reason='taken'
@@ -297,6 +387,7 @@ function inventory(){
     else button(skill?'use':'cardUse'+j,'use',x,row,Math.min(127,w))
   })
   button('cancel','cancel',cx,n?row+50:cy+34,106)
+  ctx.restore()
 }
 function targetHud(mid,bottom,s,width){
   const kind=aim?.kind||game.phase,list=PhoGame.targets(game,kind)
@@ -315,10 +406,10 @@ function targetHud(mid,bottom,s,width){
 function overlay(now){
   if(!game&&!room)return
   if(gallery>=0){portraitHud(now);return}
-  if(!game)roomHud()
+  if(!game)roomHud(now)
   else if(!travel&&!rolling){
     if(game.phase==='pick')draftHud()
-    else if(menu)inventory()
+    else if(menu)inventory(now)
   }
   if(room&&game){
     if(game.phase==='pick')Book.seatAvatar(me,safe[3]+23,safe[0]+27,36)

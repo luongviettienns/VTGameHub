@@ -34,7 +34,7 @@ const PhoViet = (() => {
     ['Vườn tre','tree','Nghe lá tre xào xạc trong gió.'],
     ['Túi lì xì','mail','Một lời chúc may mắn đầu năm.'],
     ['Đường làng','bridge','Qua cầu nhỏ, về sân đình.'],
-    ['Chiếu Hoa','star','Từ vòng 2, cả bàn cùng lắc bát!'],
+    ['Chiếu Hoa','star','Dừng chân mở sới lắc bát cả bàn!'],
     ['Quà quê','gift','Túi quà to hơn cả ba lô!'],
     ['Chuyến tàu Bắc','train','Tàu lăn bánh ra thủ đô.'],
 
@@ -49,7 +49,7 @@ const PhoViet = (() => {
 
     ['Điểm đón xe','bus','Đón xe buýt đi dạo phố.'],
     ['Rạp chiếu phim','star','Bắp rang thơm cả góc phố.'],
-    ['Ngân hàng','coin','Nuôi heo đất, chờ ngày giàu.'],
+    ['Chiếu Hoa · Đại lộ','star','Dừng chân mở sới lắc bát cả bàn!'],
     ['Siêu thị','shop','Mua một túi, xách về ba túi.'],
     ['Khu cao ốc','city','Đố bạn đếm hết các ô cửa!'],
     ['Cà phê trứng','cup','Lớp kem bông như mây.'],
@@ -63,7 +63,7 @@ const PhoViet = (() => {
     ['Vé may mắn','star','Cào nhẹ xem trúng gì nào!'],
     ['Hồ Tây','ice','Vừa đạp vịt vừa ăn kem.'],
     ['Đường Thanh Niên','tree','Hai bên đường là hai mặt hồ.'],
-    ['Xe điện','bus','Tà tà dạo phố cùng bạn bè.'],
+    ['Chiếu Hoa · Hồ Gươm','star','Dừng chân mở sới lắc bát cả bàn!'],
 
     ['Kem Tràng Tiền','ice','Ăn nhanh kẻo kem chảy mất.'],
     ['Cầu Thê Húc','bridge','Cầu đỏ cong mình trong nắng sớm.'],
@@ -79,7 +79,7 @@ const PhoViet = (() => {
     ['Vườn bách thảo','tree','Nghỉ chân dưới tán cây xanh.'],
     ['Bảo tàng','monument','Chuyến tham quan đầy bất ngờ.'],
     ['Đường Hùng Vương','tree','Hàng cây rợp bóng mát.'],
-    ['Quảng trường','flag','Thảm cỏ xanh giữa Ba Đình.'],
+    ['Chiếu Hoa · Ba Đình','star','Dừng chân mở sới lắc bát cả bàn!'],
     ['Lăng Bác','monument','Ghé Ba Đình trong nắng sớm.'],
     ['Chùa Một Cột','tower','Đóa sen giữa mặt nước.'],
 

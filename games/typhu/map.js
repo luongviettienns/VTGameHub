@@ -23,9 +23,10 @@ try {
   if(n>=0) quality=n
 } catch {}
 let renderer, ready=false, W,H,safe,scale,base,zoom=1,panX=0,panY=0,portrait
-let focus, travel, rolling, selected=null, hover='', player=0, messageUntil=0
+let focus, travel, rolling, selected=null, hover='', downAction='', player=0, messageUntil=0, messageAt=0
 let game=null, seats=1, first=0, picking=false, building=false
 let wasActive=false,lastBoard=0
+const worldUniforms={uTime:{value:0},uQuality:{value:quality}}
 let regions=[], frames=0, previous=0, idleTime=0, dirty=true
 const angle=.057, slope=Math.sin(.835), rise=Math.cos(.835)
 const touchScreen=matchMedia('(pointer:coarse)')
@@ -60,7 +61,17 @@ function walletLayout(){
   const cell=Math.min(106*scale,(stacked?width:available)/game.count)
   const height=walletHeight(cell)
   const y=stacked?step+height/2:step*.55
-  return {offset:stacked?0:gutter,cell,y,bottom:7+Math.max(step,y+height/2)}
+  const walletBottom=Math.max(step,y+height/2)
+  const row1Left=stacked?gutter:gutter+game.count*cell+8
+  const row1Right=width-4*step-8
+  const row1Gap=row1Right-row1Left
+  const inline=row1Gap>=148
+  const pillH=Math.round(clamp((inline?30:28)*scale,inline?25:25,34))
+  const pillW=inline?Math.min(286*scale,row1Gap):Math.min(296*scale,width)
+  const pillX=inline?(row1Left+row1Right)/2:width/2
+  const pillY=inline?step*.52:walletBottom+pillH/2+4
+  const bottom=7+(inline?walletBottom:walletBottom+pillH+6)
+  return {offset:stacked?0:gutter,cell,y,bottom,pill:{inline,x:pillX,y:pillY,w:pillW,h:pillH}}
 }
 function setCamera() {
   const a=Math.abs(Math.cos(angle)),b=Math.abs(Math.sin(angle))
@@ -135,7 +146,64 @@ async function loadTown(){
   const stream=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))
   const buffer=await new Response(stream).arrayBuffer()
   const data=new DataView(buffer)
-  const mat=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide})
+  const srgbFn=`vec3 toSrgb(vec3 c){
+    vec3 lo=c*12.92;
+    vec3 hi=1.055*pow(max(c,vec3(0.)),vec3(1./2.4))-0.055;
+    return mix(lo,hi,step(vec3(0.0031308),c));
+  }`
+  const townMat=new T.ShaderMaterial({
+    vertexColors:true,side:T.DoubleSide,
+    uniforms:worldUniforms,
+    vertexShader:`varying vec3 vCol,vW;
+      void main(){
+        vCol=color;
+        vec4 wp=modelMatrix*vec4(position,1.);
+        vW=wp.xyz;
+        gl_Position=projectionMatrix*viewMatrix*wp;
+      }`,
+    fragmentShader:`varying vec3 vCol,vW;
+      uniform float uTime,uQuality;
+      ${srgbFn}
+      void main(){
+        vec3 c=vCol;
+        if(uQuality>.5){
+          c*=1.022;
+        }
+        if(uQuality>1.5){
+          // Gentle drifting cloud shadow bands + warm top-left sunlight gradient
+          float cw=sin(vW.x*.22+vW.z*.16-uTime*.22)*cos(vW.x*.11-vW.z*.24+uTime*.15);
+          float cloud=smoothstep(.24,.88,cw);
+          c*=mix(1.,0.915,cloud);
+          float sunGrad=clamp(.52-vW.x*.018-vW.z*.014,0.,1.);
+          c*=mix(vec3(.97,.98,1.02),vec3(1.06,1.03,.97),sunGrad);
+        }
+        gl_FragColor=vec4(toSrgb(c),1.);
+      }`
+  })
+  const heroMat=new T.ShaderMaterial({
+    vertexColors:true,side:T.DoubleSide,
+    uniforms:worldUniforms,
+    vertexShader:`varying vec3 vCol,vN;
+      void main(){
+        vCol=color;
+        vec3 n=normalMatrix*normal;
+        vN=dot(n,n)>1e-8?normalize(n):vec3(0.,0.,1.);
+        gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+      }`,
+    fragmentShader:`varying vec3 vCol,vN;
+      uniform float uQuality;
+      ${srgbFn}
+      void main(){
+        vec3 c=vCol;
+        if(uQuality>1.5){
+          // Crisp golden-warm Fresnel rim-light so 3D Blender heroes pop off the board
+          float nz=dot(vN,vN)>1e-8?abs(normalize(vN).z):1.;
+          float rim=pow(max(0.,1.-nz),2.35);
+          c+=vec3(.34,.28,.16)*rim;
+        }
+        gl_FragColor=vec4(toSrgb(c),1.);
+      }`
+  })
   const linear=Float32Array.from({length:256},(_,i)=>new T.Color().setRGB(i/255,0,0,T.SRGBColorSpace).r)
   let offset=0
   for(const [name,count,len] of townMeshes){
@@ -154,14 +222,18 @@ async function loadTown(){
     g.setAttribute('position',new T.BufferAttribute(pos,3))
     g.setAttribute('color',new T.BufferAttribute(cols,3))
     g.setIndex(new T.BufferAttribute(elements,1))
-    models[name]=new T.Mesh(g,mat)
-    models[name].visible=!name.startsWith('hero')
+    const isHero=name.startsWith('hero')
+    if(isHero)g.computeVertexNormals()
+    models[name]=new T.Mesh(g,isHero?heroMat:townMat)
+    models[name].visible=!isHero
     scene.add(models[name])
   }
   const water=new T.Mesh(new T.PlaneGeometry(180,180),new T.ShaderMaterial({
+    uniforms:worldUniforms,
     vertexShader:`varying vec2 p;
       void main(){p=position.xy;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
     fragmentShader:`varying vec2 p;
+    uniform float uTime,uQuality;
     float bank(vec2 q,vec2 extent){
       q=abs(q)-extent+.78;
       return length(max(q,0.))+min(max(q.x,q.y),0.)-.78;
@@ -173,12 +245,26 @@ async function loadTown(){
       d=min(d,bank(s-vec2( 1.55,-5.425),vec2(4.19,3.415)));
       d=min(d,bank(s-vec2(-6.20, 5.425),vec2(4.19,3.415)));
       d=min(d,bank(s-vec2( 3.10, 5.425),vec2(4.19,3.415)));
-      float wave=d+0.045*sin(p.y*7.+p.x*3.)+0.03*cos(p.x*6.-p.y*4.);
+      float t=uQuality>.5?uTime:0.;
+      float wave=d+0.048*sin(p.y*7.+p.x*3.+t*2.0)+0.032*cos(p.x*6.-p.y*4.-t*1.65);
       vec3 deep=vec3(.065,.525,.824),shoal=vec3(.29,.866,.866);
       vec3 col=mix(shoal,deep,smoothstep(.18,6.,wave));
-      col+=.029*sin(wave*8.)*(1.-smoothstep(.1,2.,d));
-      col+=.33*(1.-smoothstep(.02,.061,abs(wave-.2)));
-      col+=.12*(1.-smoothstep(.04,.1,abs(wave-.45)));
+      col+=.032*sin(wave*8.-t*2.5)*(1.-smoothstep(.1,2.2,d));
+      float foamShift=uQuality>.5?.025*sin(t*2.1+p.x*.9):.0;
+      col+=.34*(1.-smoothstep(.02,.064,abs(wave-.2+foamShift)));
+      col+=.13*(1.-smoothstep(.04,.105,abs(wave-.45-foamShift*.7)));
+      if(uQuality>1.5){
+        // High tier: coastal caustic web + delicate horizontal sunlit wave-crest shimmers
+        float c1=sin(p.x*2.4+t*1.3)*cos(p.y*2.6-t*1.1);
+        float c2=sin((p.x-p.y)*1.9-t*1.5)*cos((p.x+p.y)*1.7+t*.95);
+        float caustics=smoothstep(.45,.96,abs(c1+c2)*.55)*(1.-smoothstep(.35,3.2,d));
+        col+=vec3(.13,.24,.22)*caustics;
+        float w1=sin(p.y*5.6+sin(p.x*1.3+t*.8)*1.4-t*2.1);
+        float w2=cos(p.x*.95+p.y*3.8+t*1.7);
+        float patchMask=smoothstep(.12,.82,sin(p.x*.31-p.y*.24+t*.35)*cos(p.x*.19+p.y*.28-t*.25));
+        float glint=pow(max(0.,w1*w2),11.)*patchMask*smoothstep(.5,1.8,d);
+        col+=vec3(.96,.99,1.)*glint*1.35;
+      }
       col*=.68+.32*smoothstep(.0,.15,d);
       gl_FragColor=vec4(col,1.);
     }`
@@ -195,7 +281,24 @@ function put(key,x,y,w,rot=0){
 }
 function button(action,key,x,y,w,min=44) {
   const h=w*stickers[key][3]/stickers[key][2]
-  put(key,x,y,w*(hover===action?1.054:1))
+  const pressed=downAction===action
+  const sc=pressed?.955:hover===action?1.045:1
+  const by=y+(pressed?1.5:0)
+  put(key,x,by,w*sc)
+  if(quality>=2&&!reduced.matches&&['roll','done','createRoom','startGame'].includes(action)){
+    const p=((performance.now()%3600)/3600)
+    if(p<.22){
+      const bw=w*sc*.88,bh=h*sc*.76
+      ctx.save()
+      ctx.beginPath();ctx.roundRect(x-bw/2,by-bh/2,bw,bh,bh*.42);ctx.clip()
+      const sx=x-bw*.75+(p/.22)*(bw*1.5)
+      ctx.translate(sx,by);ctx.rotate(.36)
+      const g=ctx.createLinearGradient(-16,0,16,0)
+      g.addColorStop(0,'rgba(255,255,255,0)');g.addColorStop(.5,'rgba(255,255,255,.32)');g.addColorStop(1,'rgba(255,255,255,0)')
+      ctx.fillStyle=g;ctx.fillRect(-16,-bh,32,bh*2)
+      ctx.restore()
+    }
+  }
   regions.push({action,x,y,w:Math.max(w,min),h:Math.max(h,min)})
 }
 function hit(x,y){
@@ -214,16 +317,17 @@ function lotMarker(x,y,size,occupied,built){
   if(occupied)return [x+size*.35,y-height*.16,height*.58]
   return built?[x,y,height*.94]:[x+size*.26,y,height*.78]
 }
-function paintMap() {
+function paintMap(now=performance.now()) {
   const size=base*zoom
   const destination=travel?.end
   const targets=game&&tileAim()?PhoGame.targets(game,aim?.kind||game.phase):null
+  const pickPulse=reduced.matches?.5:.5-.5*Math.cos(now*.0075)
   for(let i=0;i<stops.length;i++){
     const [x,y]=tilePoint(i)
     if(x < -size || y < -size || x>W+size || y>H+size)continue
-    const active=targets?targets.includes(i):building ? PhoRules.canBuild(game,i) :
-      destination===i || selected===i || hover==='tile'+i || game?.phase==='manage'&&i===player
-    if(active)put('focus',x,y,size*1.21)
+    const pickable=!!(targets?targets.includes(i):building&&PhoRules.canBuild(game,i))
+    const active=pickable || (!targets&&!building&&(destination===i || selected===i || TownFx.inspectedTile()===i || hover==='tile'+i || game?.phase==='manage'&&i===player))
+    if(active&&!pickable)put('focus',x,y,size*1.21)
     const [u,v]=stops[i].pos
     const current=travel ? Math.hypot(token().position.x-u,token().position.z-v)<.83 : i===player
     const occupied=current||game?.pos.some((p,k)=>p===i&&k!==game.current&&!game.out[k])
@@ -234,8 +338,27 @@ function paintMap() {
       if(!occupied)put((built?'estate':'claim')+owner,x,y,size*1.28,.045)
       const [px,py,w]=lotMarker(x,y,size,occupied,built)
       if(!built&&!occupied)put(stops[i].icon,x-size*.24,y,size*.68)
-      if(!TownFx.hides(i))put((built?'house':'plot')+owner,px,py,w)
-    }else if(!occupied)put(i===13?'flower':stops[i].icon,x,y,size*(active?.975:.852))
+      if(!TownFx.hides(i)){
+        const lift=pickable&&building?-size*.09*pickPulse:0
+        const grow=pickable&&building?1+.16*pickPulse:1
+        put((built?'house':'plot')+owner,px,py+lift,w*grow)
+      }
+    }else if(!occupied)put(PhoGame.hoaTiles.includes(i)?'flower':stops[i].icon,x,y,size*(active?.975:.852))
+    if(pickable){
+      const gw=size*(1.12+.18*pickPulse),gh=gw*slope
+      ctx.save()
+      ctx.fillStyle='rgba(255,232,74,'+(.18+.22*pickPulse).toFixed(3)+')'
+      ctx.beginPath();ctx.roundRect(x-gw/2,y-gh/2,gw,gh,Math.max(4,size*.18));ctx.fill()
+      const rw=size*(1.14+.34*pickPulse),rh=rw*slope
+      ctx.lineWidth=Math.max(3.6,size*.1)
+      ctx.strokeStyle='rgba(72,40,74,'+(.72-.42*pickPulse).toFixed(3)+')'
+      ctx.beginPath();ctx.roundRect(x-rw/2,y-rh/2,rw,rh,Math.max(5,size*.2));ctx.stroke()
+      ctx.lineWidth=Math.max(2.2,size*.062)
+      ctx.strokeStyle='rgba(255,244,108,'+(.96-.46*pickPulse).toFixed(3)+')'
+      ctx.beginPath();ctx.roundRect(x-rw/2,y-rh/2,rw,rh,Math.max(5,size*.2));ctx.stroke()
+      ctx.restore()
+      put('focus',x,y,size*(1.16+.34*pickPulse))
+    }
     if(current&&!travel&&!active)put('here',x,y-size*.206,size*1.46)
     if(board?.trap.includes(i))put('tagbanana',x,y+size*.23,Math.max(24,size*.83))
     if(size>36 && !occupied) put('no'+i,x-size*.439,y-size*.332,Math.max(14,size*.32))
@@ -300,37 +423,67 @@ function paintMap() {
     }
   }
 }
-function drawFunds(x,y,step){
+function drawFunds(x,y,step,now){
   const scores=game.phase==='end'?PhoRules.ranking(game):null
-  for(let i=0;i<game.count;i++)drawFund(i,x+i*step,y,step,scores)
+  for(let i=0;i<game.count;i++)drawFund(i,x+i*step,y,step,scores,now)
 }
-function drawFund(i,cx,y,step,scores){
+function drawFund(i,cx,y,step,scores,now=performance.now()){
   const over=!!scores
+  const active=!over&&game.current===i
   const amount=String(over?scores.find(row=>row.i===i).total:(travel?.before||game).bank[i])
+  const bump=TownFx.walletScale(i,now)
   const k=step/112
+  const wh=walletHeight(step)
+  ctx.save()
+  if(bump!==1){ctx.translate(cx,y);ctx.scale(bump,bump);ctx.translate(-cx,-y)}
+  // Breathing golden turn aura on Medium+ quality
+  if(active&&quality>=1&&!reduced.matches){
+    const pulse=.5+.5*Math.sin(now*.0052)
+    ctx.save()
+    ctx.strokeStyle='rgba(255,223,94,'+(.32+.36*pulse).toFixed(3)+')'
+    ctx.lineWidth=(3.2+2.2*pulse)*k
+    ctx.beginPath();ctx.roundRect(cx-step*.465,y-wh*.44,step*.93,wh*.88,wh*.44);ctx.stroke()
+    ctx.restore()
+  }
   if(room?.names){
-    put((!over&&game.current===i?'active':'wallet')+i,cx,y,step)
+    put((active?'active':'wallet')+i,cx,y,step)
     Book.avatar(i,cx-32*k,y,30*k)
     Book.nick(i,cx+15*k,y-9*k,16*k,66*k)
     Book.label(amount,cx+21*k,y+10*k,17*k,38*k,'white')
-    if(game.hero[i]>=0)regions.push({action:'inspect'+i,x:cx,y,w:step,h:walletHeight(step)})
+    if(game.hero[i]>=0)regions.push({action:'inspect'+i,x:cx,y,w:step,h:wh})
     if(game.out[i]||!room.connected[i])put(game.out[i]?'suspended':'offline',cx,y+19*k,78*k)
-    return
+  }else{
+    put((active?'turn':'funds')+i,cx,y,step)
+    if(game.hero[i]>=0){
+      put('face'+game.hero[i],cx-46*k,y-14*k,29*k)
+      regions.push({action:'inspect'+i,x:cx,y,w:step,h:wh})
+    }
+    if(game.out[i]||room&&!room.connected[i])put(game.out[i]?'suspended':'offline',cx,y+21*k,82*k)
+    for(let j=0;j<amount.length;j++)
+      put('digit'+amount[j],cx+(28+14*(j-(amount.length-1)/2))*k,y,17*k)
   }
-  put((!over&&game.current===i?'turn':'funds')+i,cx,y,step)
-  if(game.hero[i]>=0){
-    put('face'+game.hero[i],cx-46*k,y-14*k,29*k)
-    regions.push({action:'inspect'+i,x:cx,y,w:step,h:walletHeight(step)})
+  // High-tier sleek diagonal glass sheen glint across the active wallet
+  if(active&&quality>=2&&!reduced.matches){
+    const p=((now%3200)/3200)
+    if(p<.24){
+      ctx.save()
+      ctx.beginPath();ctx.roundRect(cx-step*.45,y-wh*.41,step*.9,wh*.82,wh*.41);ctx.clip()
+      const sx=cx-step*.65+(p/.24)*(step*1.3)
+      ctx.translate(sx,y);ctx.rotate(.36)
+      const g=ctx.createLinearGradient(-12*k,0,12*k,0)
+      g.addColorStop(0,'rgba(255,255,255,0)');g.addColorStop(.5,'rgba(255,255,255,.36)');g.addColorStop(1,'rgba(255,255,255,0)')
+      ctx.fillStyle=g;ctx.fillRect(-12*k,-wh,24*k,wh*2)
+      ctx.restore()
+    }
   }
-  if(game.out[i]||room&&!room.connected[i])put(game.out[i]?'suspended':'offline',cx,y+21*k,82*k)
-  for(let j=0;j<amount.length;j++)
-    put('digit'+amount[j],cx+(28+14*(j-(amount.length-1)/2))*k,y,17*k)
+  ctx.restore()
 }
-function tableHud(left,right,top,bottom,s){
+function tableHud(left,right,top,bottom,s,now){
   const width=right-left,mid=(right+left)/2
   if(game){
-    const {offset,cell,y}=walletLayout()
-    drawFunds(left+offset+cell/2,top+y,cell)
+    const {offset,cell,y,pill}=walletLayout()
+    drawFunds(left+offset+cell/2,top+y,cell,now)
+    MatchHud.paintPill(left,top,pill,now)
   }
   if(travel){
     const locked=travel,{a,b}=locked
@@ -369,14 +522,27 @@ function tableHud(left,right,top,bottom,s){
       for(let n=1;n<=4;n++)
         button('seat'+n,(seats===n?'seat':'idle')+n,mid+(n-2.5)*slot,bottom-112*s,slot)
     }else{
-      const step=Math.min(114*s,width/4),y=bottom-104*s
-      if(room?.names)Book.turnTag(game.current,mid-1.5*step,y,16.5*s,step*.96)
-      else put('your'+game.current,mid-1.5*step,y,step)
-      put('round'+PhoGame.round(game),mid-.5*step,y,step)
+      const step=Math.min(126*s,width/3),btnW=Math.min(114*s,step),y=bottom-104*s
+      if(room?.names)Book.turnTag(game.current,mid-step,y,16.5*s,step*.96)
+      else put('your'+game.current,mid-step,y,btnW)
       const disabled=game.spent||game.plain[me]
-      button('skill',!disabled&&PhoGame.unlocked(game,me)?'useSkill':'locked',mid+.5*step,y,step)
-      button('hand','status',mid+1.5*step,y,step)
-      stripNumber(game.hand[me].length,mid+1.92*step,y-16*s,16*s)
+      button('skill',!disabled&&PhoGame.unlocked(game,me)?'useSkill':'locked',mid,y,btnW)
+      button('hand','status',mid+step,y,btnW)
+      stripNumber(game.hand[me].length,mid+step+btnW*.42,y-16*s,16*s)
+      if(TownFx.hasNewCard(me)&&game.hand[me].length){
+        const glow=reduced.matches?.8:.58+.42*Math.sin(idleTime*5.6)
+        const bx=mid+step,bh=btnW*(112/244)
+        ctx.save()
+        ctx.strokeStyle='rgba(255,228,110,'+(glow*.92).toFixed(3)+')'
+        ctx.lineWidth=Math.max(2,2.6*s)
+        ctx.beginPath();ctx.roundRect(bx-btnW*.49,y-bh*.49,btnW*.98,bh*.98,bh*.48);ctx.stroke()
+        const nw=34*s,nh=15*s,nx=bx-btnW*.34,ny=y-bh*.48
+        ctx.fillStyle='#dc2626'
+        ctx.beginPath();ctx.roundRect(nx-nw/2,ny-nh/2,nw,nh,nh/2);ctx.fill()
+        ctx.lineWidth=1.1;ctx.strokeStyle='#fff7cc';ctx.stroke()
+        Book.label('MỚI',nx,ny+.4,9.5*s,nw-6,'white')
+        ctx.restore()
+      }
       const note=game.notice
       if(!TownFx.caption(mid,y-42*s)&&note){
         const idx=PhoGame.powers.indexOf(note.kind)
@@ -419,6 +585,33 @@ function tableHud(left,right,top,bottom,s){
   const gap=Math.min(135*s,width/tags.length)
   tags.forEach((key,i)=>put(key,mid+(i-(tags.length-1)/2)*gap,cy-52*s,Math.min(gap,stickers[key][2]*s/2)))
 }
+function paintQualityToast(x,y,s,now){
+  const tiers=[
+    ['Đồ họa Thấp','30 FPS · Siêu nhẹ, tiết kiệm pin'],
+    ['Đồ họa Vừa','60 FPS · Biển động & HUD mượt'],
+    ['Đồ họa Cao','60 FPS · Biển lấp lánh, mây & ánh sáng'],
+  ]
+  const [head,sub]=tiers[quality]||tiers[1]
+  const t=now-messageAt,rem=messageUntil-now
+  const a=reduced.matches?1:Math.min(1,t/140,rem/260)
+  const w=Math.min(W-safe[1]-safe[3]-16,Math.max(204,236*s)),h=48*s
+  const cx=clamp(x,safe[3]+w/2+8,W-safe[1]-w/2-8),cy=y+h/2+4
+  ctx.save()
+  ctx.globalAlpha=Math.max(0,a)
+  Book.glass(cx-w/2,cy-h/2,w,h,14*s,{shadow:'rgba(6,16,32,.42)',dy:3,top:'rgba(16,52,86,.92)',bot:'rgba(9,28,52,.95)',lw:1.4})
+  // 3 lit tier bars on left
+  for(let i=0;i<3;i++){
+    const bx=cx-w/2+(12+i*7)*s,bh=(8+i*5)*s
+    ctx.fillStyle=i<=quality?'#ffdf5e':'rgba(255,255,255,.22)'
+    ctx.beginPath();ctx.roundRect(bx,cy+8*s-bh,4.6*s,bh,2*s);ctx.fill()
+  }
+  ctx.textAlign='left';ctx.textBaseline='middle'
+  ctx.font='bold '+(13.5*s)+'px Arial, sans-serif';ctx.fillStyle='#ffffff'
+  ctx.fillText(head,cx-w/2+38*s,cy-7*s,w-46*s)
+  ctx.font='600 '+(11*s)+'px Arial, sans-serif';ctx.fillStyle='#bfe8ff'
+  ctx.fillText(sub,cx-w/2+38*s,cy+9.5*s,w-46*s)
+  ctx.restore()
+}
 function paintHud(now) {
   const s=scale, top=safe[0]+7, bottom=H-safe[2]-7
   const left=safe[3]+9, right=W-safe[1]-9, middle=(left+right)/2
@@ -439,7 +632,7 @@ function paintHud(now) {
     button('book','manual',right-radius*.5-step*2,row,radius)
     Book.helpButton(right-radius*.5-step*3,row,radius)
   }
-  if(messageUntil>now) put('mode'+quality,right-1.5*step,row+radius,142*s)
+  if(messageUntil>now) paintQualityToast(right-1.5*step,row+radius*.55,s,now)
   const x=right-radius/2
   const gap=small?8:5
   const strip=bottom-79*s-gap
@@ -456,7 +649,7 @@ function paintHud(now) {
   } else if(zoom>1.01) button('center','aim',x,(row+bottom)*.5,radius)
   const by=bottom-37*s
   if(game||picking||rolling||travel){
-    tableHud(left,right,top,bottom,s)
+    tableHud(left,right,top,bottom,s,now)
     return
   }
   if(!travel)button('roll','roll',right-83*s,by,166*s)
@@ -535,7 +728,12 @@ function tableAction(action){
   }
 }
 function activate(action) {
-  if(Book.handle(action)||Entry.input(action))return
+  if(TownFx.skipCutin(performance.now())||action==='cutin')return
+  if(action==='tileCard')return
+  if(action==='tileClose'){TownFx.closeTile();return}
+  if(!action||action==='close'){if(TownFx.closeTile())return}
+  else if(!action.startsWith('tile'))TownFx.closeTile()
+  if(Show.hoaInput(action)||MatchHud.handle(action)||Book.handle(action)||Entry.input(action))return
   if(gallery>=0){
     if(action==='back'||action==='next'){
       const delta=action==='back'?-1:1
@@ -555,8 +753,10 @@ function activate(action) {
   if(action==='quality'){
     quality=(quality+1)%3
     try{localStorage.setItem('vt.typhu.quality',levels[quality])}catch{}
+    worldUniforms.uQuality.value=quality
     resize()
-    messageUntil=performance.now()+1500
+    messageAt=performance.now()
+    messageUntil=messageAt+2400
     return
   }
   if(rolling||travel)return
@@ -596,9 +796,14 @@ function formation(i,tile,moverTile){
   return groups[count][rank]||groups[1][0]
 }
 function moveToken(now){
-  let pos=stops[player].pos,height=0,lean=0,pitch=0,yaw=0,stretch=1
+  let pos=stops[player].pos,height=0,lean=0,pitch=0,yaw=0,stretch=1,tSteps=0
   if(travel){
-    const t=reduced.matches ? travel.steps : Math.min(travel.steps,(now-travel.start)/232)
+    if(travel.pauseAt&&!TownFx.cutinLive(now)){
+      travel.paused=(travel.paused||0)+(now-travel.pauseAt)
+      travel.pauseAt=0
+    }
+    const elapsed=(travel.pauseAt||now)-travel.start-(travel.paused||0)
+    const t=tSteps=reduced.matches ? travel.steps : Math.min(travel.steps,Math.max(0,elapsed/232))
     const n=Math.floor(t), a=t-n
     let f=a*a*(3-2*a)
     const dir=travel.dir||1
@@ -623,12 +828,24 @@ function moveToken(now){
       height=.25*arc;lean=-.17*stride;yaw=.38*stride;pitch=-.13*arc
     }
     pos=begin.map((v,j)=>v+(end[j]-v)*f)
+    if(n>(travel._step||0)&&n<=travel.steps){
+      travel._step=n
+      TownFx.stepDust((64+player+dir*n)%64,now)
+    }
+    if(game&&travel.stolen>0&&travel.victim>=0&&!travel._robFx&&n>=1&&n<travel.steps){
+      const curSq=(64+player+dir*n)%64
+      if(curSq===(travel.before||game).pos[travel.victim]){
+        travel._robFx=true
+        if(TownFx.passBy(game,travel,now))travel.pauseAt=now
+      }
+    }
     if(n===travel.steps){
-      player=travel.end
+      const done=travel
+      player=done.end
       travel=null
       if(game){
         Show.arrive(now)
-        TownFx.land(game,now)
+        TownFx.land(game,now,done)
         if(game.hoa)Sound.play('bowl')
         else if(game.history?.at(-1)?.delta.some(Boolean))Sound.play('coin')
         guide.textContent='P'+(game.current+1)+' đến '+stops[player].name+'. Còn '+game.bank[game.current]+' vàng.'
@@ -644,7 +861,7 @@ function moveToken(now){
     pawn.rotation.set(0,angle+.28,-height*.24,'YXZ')
     return
   }
-  const t=travel?Math.max(0,(now-travel.start)/232):0
+  const t=travel?tSteps:0
   const moverTile=!travel?player:t<.5?player:t>travel.steps-.5?travel.end:-1
   for(let i=0;i<game.count;i++){
     const id=game.hero[i]
@@ -673,8 +890,10 @@ function tick(now) {
     lastSecond=Math.ceil((closeAt-now)/1000);dirty=true
   }
   if(problem&&problem<=now){problem=0;dirty=true}
-  const fx=TownFx.live(now)
-  const active=!!(travel||rolling||focus||Show.live(now)||fx)
+  const fx=TownFx.live(now),toast=TownFx.toastLive(now),cut=TownFx.cutinLive(now),hfx=TownFx.hudFxLive(now)
+  const uiAnim=Entry.animating(now)||Book.animating(now)||MatchHud.animating(now)||!!(menu&&quality&&!reduced.matches&&now-menuAt<210)
+  const pulseTile=!reduced.matches&&!travel&&!rolling&&!Book.open&&!MatchHud.open&&!menu&&(building||!!(game&&tileAim()))
+  const active=!!(travel||rolling||focus||Show.live(now)||fx||toast||cut||hfx||uiAnim||pulseTile)
   if(wasActive&&!active)dirty=true
   wasActive=active
   const {fps,idle}=detail[quality]
@@ -720,29 +939,42 @@ function tick(now) {
       dirty=false;frames++;return
     }
     // The HUD can animate independently over the last composited WebGL frame.
-    if(dirty||!fx||travel||focus||idle&&now-lastBoard>=1000/idle){
+    if(dirty||!(fx||toast||cut||hfx||uiAnim||pulseTile)||travel||focus||idle&&now-lastBoard>=1000/idle){
+      worldUniforms.uTime.value=idleTime
+      worldUniforms.uQuality.value=quality
       renderer.render(scene,camera)
       lastBoard=now
     }
   }
-  if(dirty || active) {
+  const hudIdle=!reduced.matches&&quality>=1&&!inset&&gallery<0
+  if(dirty || active || hudIdle) {
     ctx.clearRect(0,0,W,H)
     regions=[]
     if(gallery<0){
-      paintMap()
+      paintMap(now)
+      TownFx.paintWorldFx(now)
       if(!Entry.visible&&(!room||game))paintHud(now)
       TownFx.paint(now)
+      TownFx.paintWalletFx(now)
+      TownFx.paintCardFx(now)
+      TownFx.paintRound(now)
+      TownFx.paintRoll(now)
+      TownFx.paintTileCard(now)
     }
     overlay(now)
-    Entry.paint()
-    if(!Entry.visible&&portrait&&touchScreen.matches&&!Book.open&&gallery<0&&!menu&&!aim&&!building&&!travel&&
+    Entry.paint(now)
+    if(!Entry.visible&&portrait&&touchScreen.matches&&!Book.open&&!MatchHud.open&&gallery<0&&!menu&&!aim&&!building&&!travel&&
        (!picking||game)&&selected===null&&zoom===1&&!focus&&game?.phase!=='pick'){
       const width=Math.min(332,W-safe[1]-safe[3]-24)
-      const y=safe[0]+(game?132:97)
+      const y=Math.max(safe[0]+(game?132:97),game?walletLayout().bottom+width*.11+8:0)
       const limit=room&&!game?H/2-190*Math.min((W-16)/442,(H-14)/396,1.26):tilePoint(54)[1]-base
       if(y+width*.11<limit)put('landscapeHint',(W+safe[3]-safe[1])/2,y,width)
     }
-    Book.paint()
+    if(gallery<0){
+      MatchHud.paintCard(now)
+      TownFx.paintCutin(now)
+    }
+    Book.paint(now)
   }
   dirty=false
   frames++
@@ -757,8 +989,11 @@ hud.onpointerdown=e=>{
   pointers.set(e.pointerId,{x:e.clientX,y:e.clientY})
   if(pointers.size===1){
     const x=e.clientX,y=e.clientY
-    gesture={x,y,panX,panY,heading,action:hit(x,y)}
+    const act=hit(x,y)
+    gesture={x,y,panX,panY,heading,action:act}
+    if(act&&!act.startsWith('tile')){downAction=act;dirty=true}
   }else{
+    downAction=''
     gesture.moved=true
     gesture.span=span()
   }
@@ -777,7 +1012,7 @@ hud.onpointermove=e=>{
     if(Math.abs(x-gesture.x)>4){gesture.moved=true;heading=gesture.heading+(x-gesture.x)*.014;dirty=true}
     return
   }
-  if(Entry.visible || Book.open || travel || rolling)return
+  if(Entry.visible || Book.open || MatchHud.open || travel || rolling)return
   if(pointers.size===2){
     const next=span()
     focus=null
@@ -794,20 +1029,21 @@ hud.onpointermove=e=>{
 }
 hud.onpointerup=e=>{
   if(!pointers.delete(e.pointerId))return
+  downAction=''
   if(!gesture.moved && !pointers.size)activate(gesture.action)
   hover='';dirty=true
 }
-hud.onpointercancel=e=>{pointers.delete(e.pointerId);if(gesture)gesture.moved=true}
-hud.onpointerleave=()=>{hover='';dirty=true}
+hud.onpointercancel=e=>{pointers.delete(e.pointerId);downAction='';if(gesture)gesture.moved=true;dirty=true}
+hud.onpointerleave=()=>{hover='';downAction='';dirty=true}
 hud.onwheel=e=>{
   e.preventDefault()
-  if(Entry.visible || Book.open || !ready || rolling || travel || gallery>=0)return
+  if(Entry.visible || Book.open || MatchHud.open || !ready || rolling || travel || gallery>=0)return
   focus=null
   setZoom(zoom*Math.exp(-.0016*e.deltaY),e.clientX,e.clientY)
 }
 document.onkeydown=e=>{
   const action=Entry.key(e.key)||{ArrowLeft:'back',ArrowRight:'next','+':'plus','=':'plus','-':'minus',Home:'center',
-    ' ':'roll',Escape:'close','?':'help',h:'help',H:'help',1:'go0',2:'go1',3:'go2'}[e.key]
+    ' ':'roll',Enter:'hoaGo',Escape:'close','?':'help',h:'help',H:'help',1:'go0',2:'go1',3:'go2'}[e.key]
   if(!ready||!action||e.ctrlKey||e.altKey||e.metaKey||(e.target!==hud&&e.target!==document.body))return
   e.preventDefault()
   activate(action);dirty=true

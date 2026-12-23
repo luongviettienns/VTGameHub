@@ -22,6 +22,12 @@ const XaoHUD = (() => {
   const gold = '#efc673',
     paper = '#fff3d6',
     ink = '#102527'
+  const EMOTE_UI = {
+    taunt: { text: 'Lêu lêu!', fill: '#1e3b37f0', border: '#efc673', color: '#fff3d6', serif: false },
+    scared: { text: 'Sợ quá sợ quá!', fill: '#122b32f0', border: '#8fdbe8', color: '#e9fbff', serif: false },
+    hehe: { text: 'Hehe...', fill: '#14081df2', border: '#c94b5b', accent: '#efc673', color: '#ffd98e', serif: true },
+  }
+  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)')
   function rounded(c, x, y, w, h, r, fill, border) {
     c.beginPath()
     c.roundRect(x, y, w, h, r)
@@ -263,12 +269,13 @@ const XaoHUD = (() => {
     'resize',
   ])
     window.addEventListener(name, dirty, { capture: true, passive: true })
-  function draw(v, names, e, t, selected) {
+  function draw(v, names, e, t, selected, emotes = null, at = performance.now()) {
     const w = innerWidth,
       h = innerHeight
     const duel = e?.type === 'call'
     const qval = qualityEl.value
     const dpr = Math.min(devicePixelRatio || 1, qval === 'low' ? 1 : qval === 'medium' ? 1.25 : 2)
+    const hasEmote = !!emotes?.some((em) => em && at >= em.start && at < em.start + em.dur)
     const key = [
       w,
       h,
@@ -281,6 +288,7 @@ const XaoHUD = (() => {
       v.paused,
       v.resume,
       !!e,
+      hasEmote,
       selected,
       timeEl.textContent,
       turnEl.textContent,
@@ -290,7 +298,7 @@ const XaoHUD = (() => {
       names.join('/'),
     ].join('|')
     // During the opening riffle only the 3D cards move.
-    if (lastKey === key && (!e || (e.type === 'deal' && t < 1200)) && performance.now() > until) return
+    if (lastKey === key && !hasEmote && (!e || (e.type === 'deal' && t < 1200)) && performance.now() > until) return
     lastKey = key
     if (layer.width !== Math.round(w * dpr) || layer.height !== Math.round(h * dpr)) {
       layer.width = Math.round(w * dpr)
@@ -299,6 +307,75 @@ const XaoHUD = (() => {
     }
     ctx.clearRect(0, 0, w, h)
     if (!duel) seats(v, names, e, t, w, h)
+    if (hasEmote && resultEl.hidden) {
+      const lowGfx = qval === 'low'
+      const sm = (x) => {
+        const u = Math.max(0, Math.min(1, x))
+        return u * u * u * (u * (u * 6 - 15) + 10)
+      }
+      for (let i = 0; i < names.length; i++) {
+        const em = emotes[i]
+        if (!em) continue
+        const te = at - em.start
+        if (te < 0 || te >= em.dur) continue
+        if (duel && t >= 1800 && (i === e.loser || i === (e.lie ? e.i : e.last))) continue
+        const spec = EMOTE_UI[em.kind]
+        if (!spec) continue
+        const enter = sm(te / 190)
+        const exit = sm((te - (em.dur - 260)) / 260)
+        const alpha = enter * (1 - exit)
+        if (alpha <= 0.01) continue
+        const sc = reducedMotion.matches ? 1 : 0.78 + 0.22 * enter + 0.04 * Math.sin(Math.PI * Math.min(1, te / 260))
+        const fs = w < 520 ? 13 : 15
+        ctx.save()
+        ctx.font = 'bold ' + fs + 'px ' + (spec.serif ? '"Times New Roman"' : '"Segoe UI",sans-serif')
+        const bw = Math.max(76, Math.min(w - 20, Math.ceil(ctx.measureText(spec.text).width) + 28))
+        const bh = fs + 16
+        let bx = w / 2,
+          by = Math.max(58, promptEl.getBoundingClientRect().top - 26),
+          tail = false,
+          tx = bx
+        if (i !== v.i) {
+          if (!XaoStage.headVisible?.[i]) {
+            ctx.restore()
+            continue
+          }
+          const [hx, hy] = XaoStage.heads[i]
+          tx = hx
+          bx = Math.max(bw / 2 + 8, Math.min(w - bw / 2 - 8, hx))
+          by = Math.max(46, Math.min(h * 0.54, hy - 22))
+          tail = true
+        }
+        const bob = reducedMotion.matches ? 0 : (1 - enter) * 8 - exit * 6
+        ctx.globalAlpha = alpha
+        ctx.translate(bx, by + bob)
+        ctx.scale(sc, sc)
+        if (!lowGfx) {
+          ctx.shadowColor = '#040208b8'
+          ctx.shadowBlur = 10
+          ctx.shadowOffsetY = 3
+        }
+        rounded(ctx, -bw / 2, -bh / 2, bw, bh, bh / 2, spec.fill, spec.border)
+        if (spec.accent) rounded(ctx, -bw / 2 + 2.5, -bh / 2 + 2.5, bw - 5, bh - 5, bh / 2 - 2.5, 'transparent', spec.accent)
+        if (tail) {
+          const ox = Math.max(-bw / 2 + 16, Math.min(bw / 2 - 16, tx - bx))
+          ctx.shadowBlur = 0
+          ctx.beginPath()
+          ctx.moveTo(ox - 6, bh / 2 - 1)
+          ctx.lineTo(ox + 6, bh / 2 - 1)
+          ctx.lineTo(ox, bh / 2 + 6)
+          ctx.closePath()
+          ctx.fillStyle = spec.fill
+          ctx.fill()
+          ctx.strokeStyle = spec.border
+          ctx.lineWidth = 1
+          ctx.stroke()
+        }
+        ctx.shadowBlur = 0
+        type(ctx, spec.text, 0, 0.5, fs, spec.color, bw - 18, spec.serif)
+        ctx.restore()
+      }
+    }
     if (!resultEl.hidden) {
       const result = resultEl,
         again = againBtn

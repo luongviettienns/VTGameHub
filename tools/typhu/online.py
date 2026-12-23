@@ -105,7 +105,7 @@ def run(browser,url,full=False):
             assert f'Ba cách tung · {n+1} người' in lines,lines
             assert ('Lấy 1 ·' if n==1 else 'Trúng lấy 2') in lines,lines
             assert ('Thuê nhà 2 vàng' if n==1 else 'Thuê nhà 1 vàng') in lines,lines
-            assert ('tổng từ 11' if n==1 else 'Tổng từ 10') in lines,lines
+            assert 'Trùng số hoặc tổng từ 11' in lines,lines
             assert ('Nhận 2 vàng' if n==3 else 'Nhận 3 vàng') in lines,lines
     host,guest=players[:2]
     if full:
@@ -156,6 +156,8 @@ def run(browser,url,full=False):
             if phase=='hoa':
                 for p in players:
                     p.wait_for_function("game.hoa?.stage==='bet'")
+                    if p.evaluate("regions.some(r=>r.action==='hoaGo')"):
+                        tap(p,'hoaGo')
                 balances=actor.evaluate('game.bank')
                 if min(balances)<6:
                     for i,p in enumerate(players):

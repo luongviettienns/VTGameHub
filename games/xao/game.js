@@ -14,7 +14,25 @@ let muted = false,
   handKey = '',
   epoch = 0,
   request = 0,
-  refreshAt = 0
+  refreshAt = 0,
+  emoteUntil = 0,
+  matchId = -1
+const EMOTE_DUR = { taunt: 2100, scared: 2200, hehe: 2150 }
+const EMOTE_COOLDOWN = 3000
+const emotes = [null, null, null, null]
+const hasActiveEmote = (ts = performance.now()) =>
+  emotes.some((em) => em && ts >= em.start && ts < em.start + em.dur)
+function resetEmotes() {
+  emotes.fill(null)
+  emoteUntil = 0
+}
+function triggerEmote(i, kind, at = performance.now()) {
+  if (!v || v.phase === 'end' || !(v.life[i] > 0) || !Object.hasOwn(EMOTE_DUR, kind)) return false
+  emotes[i] = { kind, start: at, dur: EMOTE_DUR[kind] }
+  sound(kind, audio?.currentTime, 0.62)
+  frameUI()
+  return true
+}
 const nameOf = (i) => (i === v.i ? 'Bạn' : names[i])
 const now = () => Date.now()
 const reduced = matchMedia('(prefers-reduced-motion: reduce)')
@@ -46,6 +64,9 @@ function sound(kind, at = audio?.currentTime, gain = 1, ctx = audio) {
     thud: 0.34,
     ring: 0.76,
     tick: 0.085,
+    taunt: 0.34,
+    scared: 0.36,
+    hehe: 0.38,
   }[kind]
   const buffer = ctx.createBuffer(1, Math.ceil(seconds * ctx.sampleRate), ctx.sampleRate)
   const data = buffer.getChannelData(0)
@@ -87,6 +108,24 @@ function sound(kind, at = audio?.currentTime, gain = 1, ctx = audio) {
       case 'pulse':
         value = 0.16 * tone(68) * Math.sin(Math.PI * x) ** 2
         break
+      case 'taunt': {
+        const f = x < 0.33 ? 660 : x < 0.66 ? 785 : 645
+        const u = (x % 0.33) / 0.33
+        value = (0.14 * tone(f) + 0.05 * tone(f * 2)) * Math.sin(Math.PI * u)
+        break
+      }
+      case 'scared': {
+        const vib = 430 + 38 * Math.sin(2 * Math.PI * 18 * t)
+        value = (0.11 * tone(vib) + 0.06 * noise) * Math.sin(Math.PI * x) ** 1.4
+        break
+      }
+      case 'hehe': {
+        const idx = x < 0.33 ? 0 : x < 0.66 ? 1 : 2
+        const u = (x - idx * 0.33) / 0.3
+        const f = [156, 142, 128][idx]
+        value = u >= 0 && u <= 1 ? (0.19 * tone(f) + 0.08 * tone(f * 2.02) + 0.05 * noise) * Math.sin(Math.PI * u) ** 2 : 0
+        break
+      }
     }
     data[i] = gain * value
   }
@@ -154,12 +193,44 @@ $('#sound').onclick = () => {
 document.addEventListener('click', (e) => {
   const menu = $('#options')
   if (!menu.contains(e.target) || e.target.closest('button')) menu.open = false
+  const emMenu = $('#emotes')
+  if (emMenu && (!emMenu.contains(e.target) || e.target.closest('button'))) emMenu.open = false
 })
 document.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape' && $('#options').open) {
-    $('#options').open = false
-    $('#options summary').focus()
+  if (e.key === 'Escape') {
+    if ($('#options').open) {
+      $('#options').open = false
+      $('#options summary').focus()
+    } else if ($('#emotes').open) {
+      $('#emotes').open = false
+      $('#emotes summary').focus()
+    }
   }
+})
+for (const btn of document.querySelectorAll('#emotes [data-emote]')) {
+  btn.onclick = () => {
+    const kind = btn.dataset.emote
+    $('#emotes').open = false
+    const ts = performance.now()
+    if (!v || v.phase === 'end' || !(v.life[v.i] > 0) || ts < emoteUntil) return
+    emoteUntil = ts + EMOTE_COOLDOWN
+    triggerEmote(v.i, kind, ts)
+    if (room) {
+      Live.rpc('/xao-api', {
+        op: 'emote',
+        key: room.key,
+        code: room.code,
+        match: room.match,
+        action: kind,
+      }).catch(() => {})
+    }
+  }
+}
+Live.onEmote(({ i, kind }) => {
+  if (!v || v.phase === 'end' || !(v.life[i] > 0)) return
+  const ts = performance.now()
+  if (i === v.i && emotes[i]?.kind === kind && ts - emotes[i].start < 900) return
+  triggerEmote(i, kind, ts)
 })
 $('#help').onclick = () => $('#rules').showModal()
 for (const el of document.querySelectorAll('dialog>button')) el.onclick = () => el.parentElement.close()
@@ -169,6 +240,7 @@ function solo() {
   local = Xao.start(Number($('#size').value))
   local.auto = local.auto.map((_, i) => i !== 0)
   names = [VT.name || 'Bạn', 'Mít', 'Bơ', 'Mướp'].slice(0, local.life.length)
+  resetEmotes()
   previous = ''
   update(Xao.view(local, 0))
 }
@@ -266,9 +338,10 @@ async function send(op, extras = {}) {
     Live.tools(room, send)
     $('#exit').hidden = false
     if (!data.state) {
-      document.body.classList.remove('duel')
+      document.body.classList.remove('duel', 'one-eye', 'eye-fresh')
       $('#world').style.filter = ''
       stopCues()
+      resetEmotes()
       v = null
       previous = ''
       document.body.classList.remove('playing')
@@ -380,7 +453,12 @@ function update(state) {
   v = state
   stamp = performance.now()
   elapsed = 0
-  const id = (room?.match || 0) + '/' + v.rev
+  const m = room?.match || 0
+  if (m !== matchId) {
+    matchId = m
+    resetEmotes()
+  }
+  const id = m + '/' + v.rev
   if (previous !== id) {
     previous = id
     $('#picker').close()
@@ -432,7 +510,14 @@ function frameUI() {
     t >= shot.povEnd,
     t >= e?.ms - 420,
   ].join(':')
+  const lowGfx = $('#quality').value === 'low'
+  document.body.classList.toggle('low-gfx', lowGfx)
   document.body.classList.toggle('duel', duel)
+  const ownHit = duel && e.loser === v.i
+  const eyeLife = ownHit && t < shot.hit ? (e.lifeBefore ?? v.life[v.i] + 1) : v.life[v.i]
+  const oneEye = v.phase !== 'end' && eyeLife === 1 && (!duel || ownHit)
+  document.body.classList.toggle('one-eye', oneEye)
+  document.body.classList.toggle('eye-fresh', oneEye && ownHit && t >= shot.hit)
   // Fade only the world. Card proof and the connection overlay stay legible.
   const pulse = (at, width) => Math.max(0, 1 - Math.abs(t - at) / width)
   let cut = 0, blur = 0
@@ -449,7 +534,7 @@ function frameUI() {
     }
   }
   document.body.style.setProperty('--cut', cut)
-  $('#world').style.filter = blur > 0.1 && $('#quality').value !== 'low' ? 'blur(' + blur.toFixed(1) + 'px)' : ''
+  $('#world').style.filter = blur > 0.1 && !lowGfx ? 'blur(' + blur.toFixed(1) + 'px)' : ''
   if (duel) $('#notice').classList.toggle('reveal', t >= 1450)
   else $('#notice').classList.remove('reveal')
   document.body.classList.toggle('receiving', duel && e.draw && t >= e.ms - 420)
@@ -550,8 +635,15 @@ function frameUI() {
     if (e.type === 'play' && e.i === v.i) target = playedRect
     else target = $('.incoming')?.getBoundingClientRect()
   }
-  XaoStage.draw(v, acting, t, reduced.matches, target)
-  XaoHUD.draw(v, names, acting, t, selected)
+  const canEmote = v.phase !== 'end' && v.life[v.i] > 0 && !duel
+  const cooling = performance.now() < emoteUntil
+  const emBox = $('#emotes')
+  emBox.hidden = !canEmote
+  if (!canEmote) emBox.open = false
+  emBox.classList.toggle('cooling', cooling)
+  for (const b of emBox.querySelectorAll('button')) b.disabled = !canEmote || cooling
+  XaoStage.draw(v, acting, t, reduced.matches, target, emotes)
+  XaoHUD.draw(v, names, acting, t, selected, emotes)
 }
 let lastFrame = -Infinity
 function animate(ts = performance.now()) {
@@ -559,7 +651,11 @@ function animate(ts = performance.now()) {
     requestAnimationFrame(animate)
     return
   }
-  const moving = v && !v.paused && elapsed < v.lock
+  const moving =
+    v &&
+    ((!v.paused && elapsed < v.lock) ||
+      hasActiveEmote(ts) ||
+      (emoteUntil > 0 && ts >= emoteUntil && $('#emotes').classList.contains('cooling')))
   const rate = !v ? 4 : moving ? (XaoStage.fps || 60) : Math.max(4, XaoStage.idle || 0)
   const interval = 1000 / rate
   const delta = ts - lastFrame
@@ -586,6 +682,10 @@ function animate(ts = performance.now()) {
   } else XaoStage.draw(null, null, 0, reduced.matches)
   requestAnimationFrame(animate)
 }
+$('#quality').addEventListener('change', () => {
+  document.body.classList.toggle('low-gfx', $('#quality').value === 'low')
+  if (v) frameUI()
+})
 if (location.protocol === 'file:') $('#join').hidden = true
 Live.ready()
 room = JSON.parse(sessionStorage.getItem('vt.room') || 'null')

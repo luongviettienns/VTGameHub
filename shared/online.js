@@ -1,7 +1,7 @@
 const Live = (() => {
   let ws, retry, timer, heartbeat, sync, current, page, backoff = 1000
   let sequence = 0, ping = 0, loaded = false
-  let beating = false
+  let beating = false, emoteHandler = null
   const pending = new Map()
   const status = document.createElement('div')
   status.id = 'connection'
@@ -41,8 +41,9 @@ const Live = (() => {
     socket.onmessage = ({data}) => {
       if (ws !== socket) return
       if (data === 'changed') return refresh()
-      const {id, result} = JSON.parse(data)
-      pending.get(id)?.(result)
+      const packet = JSON.parse(data)
+      if (packet.emote) return emoteHandler?.(packet.emote)
+      pending.get(packet.id)?.(packet.result)
     }
     socket.onclose = () => {
       clearTimeout(timeout)
@@ -70,7 +71,7 @@ const Live = (() => {
           pending.delete(id)
           resolve(result)
         })
-        pending.get(id).beat = body.op === 'beat'
+        pending.get(id).beat = body.op === 'beat' || body.op === 'emote'
         socket.send(JSON.stringify({id, page, body}))
       })
     }
@@ -204,5 +205,5 @@ const Live = (() => {
     const tools = document.querySelector('#room-tools')
     if (tools && !tools.contains(e.target)) tools.open = false
   })
-  return {watch, close, rpc, tools, ready, label, changed, canStart}
+  return {watch, close, rpc, tools, ready, label, changed, canStart, onEmote(fn) { emoteHandler = fn }}
 })()

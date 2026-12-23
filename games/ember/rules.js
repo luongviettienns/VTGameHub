@@ -419,19 +419,28 @@ const Ember = (() => {
       g.phase = 'end'
     } else if (g.turn === i) advance(g)
   }
-  // A disconnected seat can resume. Only an explicit departure returns its bomb.
-  function leave(g, i) {
-    if (g.phase === 'end') return
-    const p = g.players[i]
-    p.departed = true
-    if (p.hand.includes('coal') && !g.trading) {
+  function settleDeparted(g) {
+    if (g.phase === 'end' || g.trading) return
+    let returned = false
+    for (const p of g.players) {
+      while (p.departed && p.hand.includes('coal')) {
+        returned = true
+        recall(g, p)
+      }
+    }
+    if (returned) {
       g.autoSaved = []
-      recall(g, p)
       g.rev++
       g.move = null
       g.drawn = null
       g.received = null
     }
+  }
+  // A disconnected seat can resume. Only an explicit departure returns its bomb.
+  function leave(g, i, locked = false) {
+    if (g.phase === 'end') return
+    g.players[i].departed = true
+    if (!locked) settleDeparted(g)
   }
   function settleHeld(g) {
     for (const [i, p] of g.players.entries()) {
@@ -995,6 +1004,7 @@ const Ember = (() => {
   return {
     start,
     leave,
+    settleDeparted,
     act,
     actor,
     view,

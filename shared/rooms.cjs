@@ -28,6 +28,8 @@ function applyMove(room, i, action, now = Date.now()) {
 function checkClock(room, now = Date.now()) {
   const g = room.game
   if (!g || g.phase === 'end' || now < room.unlockAt) return
+  E.settleDeparted(g)
+  if (g.phase === 'end') return
   const i = E.actor(g)
   if (now >= room.deadline) {
     applyMove(room, i, E.timeoutAction(g), now)
@@ -42,7 +44,7 @@ function processRequest(
 ) {
   check(typeof name === 'string' || name == null, 'Tên không hợp lệ.')
   check(modes.includes(page), 'Game không hợp lệ.')
-  check(['create','join','sync','beat','leave','switch','lobby','kick','lock','deck','chair','character','pace','start','act'].includes(op), 'Thao tác không hợp lệ.')
+  check(['create','join','sync','beat','emote','leave','switch','lobby','kick','lock','deck','chair','character','pace','start','act'].includes(op), 'Thao tác không hợp lệ.')
   if ((op === 'create' || op === 'join') && !api.storageReady)
     throw Object.assign(Error('Đang khôi phục lưu trữ. Hãy thử lại sau.'), {status:503})
   if ((op === 'create' || op === 'join') && entryId != null) {
@@ -121,7 +123,7 @@ function processRequest(
     }
     if (room.game) {
       // Preserve the ring until the end, even if the user explicitly exits.
-      if (room.mode === 'ember') E.leave(room.game, i)
+      if (room.mode === 'ember') E.leave(room.game, i, now < (room.unlockAt || 0))
       if (city) P.forfeit(room.game,i,now)
       if (xao) X.forfeit(room.game,i,now)
       room.seen[i] = 0
@@ -139,6 +141,15 @@ function processRequest(
   if (guess && room.game) R.tick(room.game, room.d, room.seen, now)
   if (xao && room.game) X.tick(room.game,now,room.seen)
   if (room.mode === 'ember') checkClock(room, now)
+  if (op === 'emote') {
+    check(xao && room.game && match === room.match && room.game.phase !== 'end' && room.game.life[i] > 0, 'Không thể thả biểu cảm lúc này.')
+    check(['taunt', 'scared', 'hehe'].includes(action), 'Biểu cảm không hợp lệ.')
+    room.emoteAt ??= []
+    if (now - (room.emoteAt[i] || 0) < 2800) return { ok: false }
+    room.emoteAt[i] = now
+    api.emote?.(code, { i, kind: action })
+    return { ok: true }
+  }
   if (op === 'beat') return { beat: true, mode: room.mode }
   const redirect = () => ({ key, code, mode: room.mode, match: room.match })
   if (page !== room.mode) {
@@ -219,6 +230,7 @@ function processRequest(
       const order = chairs.map((_,j)=>j).sort((a,b)=>chairs[a]-chairs[b])
       room.game = X.start(room.names.length,now,X.random,order)
       room.seatOffer = null
+      room.emoteAt = []
     }
     else if (guess) room.game = R.start(room.names, room.cast, room.d)
     else {
@@ -272,6 +284,7 @@ function processRequest(
 
 function returnToLobby(r) {
   r.seatOffer = null
+  r.emoteAt = []
   r.match++
   r.game = null
   r.ready.fill(false)

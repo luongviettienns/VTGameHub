@@ -51,7 +51,7 @@ check = """game => {
   const hud = visible({
     ember: '.seat,.last-play,.meter,.range,.heat,.draw-due,.your-turn,.tool:not(.target-mode .tool),.timer,#menu,.target-mode,.prompt',
     guess: 'header,.bar,aside,.gallery',
-    xao: '#options summary,#exit,#actions button,#prompt'
+    xao: '#options summary,#exit,#emotes summary,#actions button,#prompt'
   }[game])
   const name = el => el.id || el.classList[0] || el.tagName
   for (const [i,el] of hud.entries()) {
@@ -63,7 +63,7 @@ check = """game => {
   const buttons=visible({
     ember:'#menu,.heat,.fan-btn,.meter,.draw:enabled,.target-mode button,.seat.eligible,.prompt button:enabled',
     guess:'[data-op=secret],[data-op=ask],#question,.gallery button,[data-op=cue]',
-    xao:'#options summary,#exit,#play'
+    xao:'#options summary,#exit,#emotes summary,#play'
   }[game])
   for (const b of buttons) {
     const r=rect(b)

@@ -261,3 +261,37 @@ test('Ember keeps a single private trade deadline for both seats and auto-picks 
     assert.equal(swapped.state.phase,'play')
   }
 })
+
+test('Ember defers departed bomb recall until the room unlock window expires', t => {
+  const E = require('../games/ember/rules.js')
+  const start = E.start
+  t.mock.method(E, 'start', names => {
+    const g = start(names)
+    g.turn = 0
+    g.players[0].hand = ['look', 'skip']
+    g.players[1].hand = ['coal', 'wind']
+    g.deck = ['skip', 'look', 'coal']
+    return g
+  })
+  t.mock.timers.enable({apis:['Date'], now:Date.now()})
+  const host = api({op:'create'}, 'ember')
+  const {code} = host
+  const guest = api({op:'join', code}, 'ember')
+  const call = (p,op,args={}) => api({op,code,key:p.key,match:1,ready:true,...args},'ember')
+  call(guest, 'sync', {match:0})
+  call(host, 'start', {match:0})
+  const played = call(host, 'act', {rev:0, action:'look'})
+  assert.equal(played.remaining, 4800)
+  assert.equal(played.state.move.kind, 'look')
+  assert.equal(call(guest, 'leave').left, true)
+  const duringLock = call(host, 'sync')
+  assert.equal(duringLock.state.rev, 1)
+  assert.equal(duringLock.state.move.kind, 'look')
+  assert.equal(duringLock.state.players[1].count, 2)
+  t.mock.timers.tick(played.remaining)
+  const unlocked = call(host, 'sync')
+  assert.equal(unlocked.state.rev, 2)
+  assert.equal(unlocked.state.move, null)
+  assert.equal(unlocked.state.players[1].count, 1)
+  assert.equal(unlocked.state.left, 4)
+})
