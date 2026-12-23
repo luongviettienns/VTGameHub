@@ -340,7 +340,7 @@ const TownFx=(()=>{
     if(PhoGame.hoaTiles.includes(move.end)&&!g.hoa)parts.push('Chiếu Hoa đang nghỉ 1 vòng')
     if(!parts.length){
       if(PhoRules.canBuy(g))parts.push('Đất trống · Mua '+move.price+'v')
-      else if(g.owner[move.end]===g.current)parts.push('Đất của bạn')
+      else if(g.owner[move.end]===g.current)parts.push(g.current===me?'Đất của bạn':'Đất của '+seatName(g.current))
       else if(PhoRules.plots[move.end]&&g.owner[move.end]===-1)parts.push('Đất trống (cần '+move.price+'v)')
       else parts.push('An toàn · Còn '+g.bank[g.current]+'v')
     }
@@ -348,7 +348,8 @@ const TownFx=(()=>{
     const net=lastLog?.kind==='roll'&&lastLog.turn===g.turn?lastLog.delta[g.current]:
       (move.stolen||0)+(move.bonus||0)+(move.lap||0)+(move.end===42?3:0)+(move.event||0)-(move.end===30?2:0)-(move.rent||0)
     const tone=move.stopped||net<0?'bad':net>0||move.drew||move.end===7||move.end===54||g.phase==='swap'||g.phase==='fly'?'good':'neutral'
-    return {mode:move.mode,theme,sub:parts.join(' · '),tone}
+    const text=parts.join(' · ')
+    return {mode:move.mode,theme,sub:g.current===me?text:seatName(g.current)+': '+text,tone}
   }
   function tileInfo(g,tile){
     const stop=stops[tile]
@@ -477,16 +478,17 @@ const TownFx=(()=>{
       return
     }
     if(!before||!g||before.turn!==g.turn||g.phase==='end'||g.hoa){
-      receipt=null;cue=null;cutin=null;cutinQueue.length=0
+      receipt=null;cue=null
+      // Only discard active cut-ins on reset/rollback/end/Chiếu Hoa so quick Done never cuts off watchers.
+      if(!before||!g||g.turn<before.turn||g.phase==='end'||g.hoa){cutin=null;cutinQueue.length=0}
       if(before&&g&&before.turn!==g.turn&&g.phase==='choose'&&!g.hoa){
-        let dealt=false
         if(!room&&PhoGame.round(g)===1&&!dealtSeen[g.current]&&g.hand[g.current]?.length){
           dealtSeen[g.current]=true
-          dealt=triggerOpeningDeal(g,g.current,now)
+          triggerOpeningDeal(g,g.current,now)
         }else if(g.count===2&&g.hand[g.current].length>before.hand[g.current].length){
-          dealt=triggerCardDraw(g,g.current,now,'Thưởng vòng '+PhoGame.round(g))
+          triggerCardDraw(g,g.current,now,'Thưởng vòng '+PhoGame.round(g))
         }
-        if(dealt&&roundNote&&cutin)roundNote.start=now+Math.max(0,cutinRemaining(now)-140)
+        if(roundNote&&cutin)roundNote.start=now+Math.max(0,cutinRemaining(now)-140)
       }
       return
     }
@@ -590,7 +592,7 @@ const TownFx=(()=>{
           actor,-1,now,{state:g,cardSprites:['cardshield'],cardCount:0,queue:launchedCutin})||launchedCutin
       }
     }
-    if(actor===me&&!late){
+    if(!late){
       const rem=cutinRemaining(now)
       const delay=rem>0?Math.max(0,rem-160):0
       rollNote={...rollSummary(g,m),seat:actor,start:now+delay,dur:reduced.matches?2300:2800}

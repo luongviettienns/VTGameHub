@@ -246,27 +246,20 @@ const Show=(()=>{
     }
   }
   let began=0,previousStage,coinsAt=0,coins=[]
-  let hoaGuide=false,hoaGuideManual=false,hoaSeen=false
-  function resetGuide(){hoaSeen=hoaGuide=hoaGuideManual=false}
+  let hoaGuide=false
+  function resetGuide(){hoaGuide=false}
   function hoaInput(action){
     if(!game?.hoa)return false
     if(action==='hoaHelp'||action==='help'){
-      hoaGuide=!hoaGuide;hoaGuideManual=hoaGuide;return true
+      hoaGuide=!hoaGuide;return true
     }
     if(!hoaGuide)return false
-    if(['hoaGo','close','roll',''].includes(action)){hoaGuide=hoaGuideManual=false;return true}
+    if(['hoaGo','close','roll',''].includes(action)){hoaGuide=false;return true}
     return true
   }
   function enter(old,current,now){
-    if(!current||(old&&current.turn<old.turn))resetGuide()
     const h=current?.hoa,last=old?.hoa
-    if(h&&!last){
-      if(!hoaSeen){hoaSeen=true;hoaGuide=true;hoaGuideManual=false}
-    }else if(!h){
-      hoaGuide=hoaGuideManual=false
-    }else if(h.stage!==last?.stage&&(h.stage==='peek'||h.stage==='result')&&!hoaGuideManual){
-      hoaGuide=false
-    }
+    if(!h)hoaGuide=false
     if(h?.stage!==last?.stage||!old||old.turn!==current?.turn||old.phase!==current?.phase){
       previousStage=last?.stage
       began=now
@@ -504,7 +497,7 @@ const Show=(()=>{
     ctx.lineWidth=2.4*s;ctx.strokeStyle='#48284a';ctx.stroke()
     ctx.beginPath();ctx.roundRect(cx-dw/2+2*s,by-dh/2+2*s,dw-4*s,dh-4*s,dh/2-2*s)
     ctx.lineWidth=1.4*s;ctx.strokeStyle='#fff6d6';ctx.stroke()
-    Book.label(hoaGuideManual?'Đóng hướng dẫn':'Đã hiểu · Chơi luôn!',cx,by+.5*s,16*s,dw-20*s,'white')
+    Book.label('Đóng hướng dẫn',cx,by+.5*s,16*s,dw-20*s,'white')
     ctx.restore()
     regions.push({action:'hoaGo',x:cx,y:by,w:Math.max(dw,44),h:Math.max(dh,38)})
   }
