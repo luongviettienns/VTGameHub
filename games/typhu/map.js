@@ -24,7 +24,7 @@ try {
 } catch {}
 let renderer, ready=false, W,H,safe,scale,base,zoom=1,panX=0,panY=0,portrait
 let focus, travel, rolling, selected=null, hover='', downAction='', player=0, messageUntil=0, messageAt=0
-let game=null, seats=1, first=0, picking=false, building=false
+let game=null, seats=1, first=0, matchRounds=PhoRules.defaultRounds, picking=false, building=false
 let wasActive=false,lastBoard=0
 const worldUniforms={uTime:{value:0},uQuality:{value:quality}}
 let regions=[], frames=0, previous=0, idleTime=0, dirty=true
@@ -77,7 +77,7 @@ function setCamera() {
   const a=Math.abs(Math.cos(angle)),b=Math.abs(Math.sin(angle))
   const width=26.98*a+17.68*b, depth=17.68*a+26.98*b
   const spaceW=W-safe[1]-safe[3],spaceH=H-safe[0]-safe[2]
-  const lower=scale*(picking?(!game&&seats>1?187:149):game?114:travel||rolling?80:portrait?154:22)
+  const lower=scale*(picking?(!game&&seats>1?224:149):game?114:travel||rolling?80:portrait?154:22)
   const upper=game?walletLayout().bottom:portrait?90*scale:31*scale
   const side=portrait?14:Math.max(94,114*scale)
   base=Math.min((spaceW-side)/width,(spaceH-upper-lower)/(depth*slope+.85))
@@ -517,10 +517,12 @@ function tableHud(left,right,top,bottom,s,now){
   if(picking){
     const dx=Math.min(144*s,width/3)
     if(!game){
-      if(seats>1)put('your'+first,mid,bottom-160*s,100*s)
+      const seatY=seats>1?bottom-150*s:bottom-112*s
+      if(seats>1)put('your'+first,mid,bottom-196*s,100*s)
       const slot=Math.min(111*s,width/4)
       for(let n=1;n<=4;n++)
-        button('seat'+n,(seats===n?'seat':'idle')+n,mid+(n-2.5)*slot,bottom-112*s,slot)
+        button('seat'+n,(seats===n?'seat':'idle')+n,mid+(n-2.5)*slot,seatY,slot)
+      if(seats>1)paintRoundPicker(mid,bottom-98*s,Math.min(s,(width-8)/348),matchRounds,true)
     }else{
       const step=Math.min(126*s,width/3),btnW=Math.min(114*s,step),y=bottom-104*s
       if(room?.names)Book.turnTag(game.current,mid-step,y,16.5*s,step*.96)
@@ -551,7 +553,7 @@ function tableHud(left,right,top,bottom,s,now){
       }
       if(game.plain[me]){button('plain','plain',mid,bottom-40*s,207*s);return}
     }
-    if(!game&&seats>1){button('draft','draft',mid,bottom-46*s,220*s);return}
+    if(!game&&seats>1){button('draft','draft',mid,bottom-44*s,220*s);return}
     for(let i=0;i<3;i++)button('go'+i,'pick'+i,mid+(i-1)*dx,bottom-43*s,dx)
     return
   }
@@ -717,7 +719,14 @@ function tableAction(action){
   if(game||room)return playAction(action)
   if(!picking)return
   if(action==='draft'&&seats>1){
-    localGame=PhoGame.start(seats,Date.now(),first);localView()
+    localGame=PhoGame.start(seats,Date.now(),first,Math.random,matchRounds);localView()
+  }else if(action==='roundsDec'){
+    matchRounds=Math.max(PhoRules.roundRange[0],matchRounds-1)
+  }else if(action==='roundsInc'){
+    matchRounds=Math.min(PhoRules.roundRange[1],matchRounds+1)
+  }else if(/^rounds(\d+)$/.test(action)){
+    const n=Number(action.slice(6))
+    if(PhoRules.validRounds(n))matchRounds=n
   }else if(/^go[0-2]$/.test(action)&&seats===1)chooseDice(Number(action.slice(2)))
   else if(/^seat[1-4]$/.test(action)){
     seats=Number(action.slice(4))

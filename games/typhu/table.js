@@ -235,6 +235,15 @@ function playAction(key){
   if(room&&!game){
     if(key==='invite')VT.copyInvite(room.code,guide)
     if(key==='startGame')sendRoom('start')
+    if(room.host===me){
+      const cur=room.rounds??PhoRules.defaultRounds
+      const [minR,maxR]=PhoRules.roundRange
+      let next=cur
+      if(key==='roundsDec')next=Math.max(minR,cur-1)
+      else if(key==='roundsInc')next=Math.min(maxR,cur+1)
+      else if(/^rounds(\d+)$/.test(key))next=Number(key.slice(6))
+      if(PhoRules.validRounds(next)&&next!==cur)sendRoom('rounds',{rounds:next})
+    }
     return
   }
   if(!game)return
@@ -302,10 +311,53 @@ function dimTable(){
   ctx.fillStyle='rgba(8,22,46,.56)'
   ctx.fillRect(0,0,W,H);ctx.restore()
 }
+function paintRoundPicker(cx,y,s,currentRounds,interactive){
+  const h=Math.max(24,28*s),r=h/2,fs=clamp(h*.48,10.5,13.5)
+  if(!interactive){
+    const w=Math.max(132,154*s)
+    ctx.save()
+    Book.glass(cx-w/2,y-h/2,w,h,r,{shadow:'rgba(6,16,32,.28)',dy:2,top:'rgba(16,58,96,.84)',bot:'rgba(9,32,58,.92)',sheen:.16,lw:1.3,rim:'rgba(12,24,42,.54)',inRim:'rgba(218,244,255,.45)',inLw:1,inPad:1.1})
+    Book.label('Số vòng: '+currentRounds+' vòng',cx,y+.5,fs,w-16,'#fffbe6')
+    ctx.restore()
+    return
+  }
+  const presets=PhoRules.roundPresets,[minR,maxR]=PhoRules.roundRange
+  const pw=40*s,g=5*s,gg=10*s,bw=28*s,vw=74*s,sg=4*s
+  const totalW=presets.length*pw+(presets.length-1)*g+gg+bw*2+vw+sg*2
+  const hitH=Math.max(34,h+6)
+  let xCur=cx-totalW/2
+  const drawPill=(w,text,active,action,disabled=false)=>{
+    const px=xCur+w/2
+    const pressed=!!(action&&!disabled&&typeof downAction!=='undefined'&&downAction===action)
+    const hot=!!(action&&!disabled&&hover===action&&!pressed)
+    const py=y+(pressed?1.2:0)
+    ctx.save()
+    if(disabled)ctx.globalAlpha=.45
+    if(pressed){ctx.translate(px,py);ctx.scale(.96,.96);ctx.translate(-px,-py)}
+    const top=active?'#f59e0b':hot?'rgba(28,92,146,.92)':'rgba(16,58,96,.86)'
+    const bot=active?'#c9620a':hot?'rgba(14,50,86,.96)':'rgba(9,32,58,.93)'
+    const inRim=active?'#fff2a8':hot?'rgba(255,244,200,.72)':'rgba(218,244,255,.45)'
+    Book.glass(px-w/2,py-h/2,w,h,r,{shadow:'rgba(6,16,32,.28)',dy:2,top,bot,sheen:active?.26:.16,lw:1.3,rim:'rgba(12,24,42,.56)',inRim,inLw:active?1.4:1,inPad:1.1})
+    Book.label(text,px,py+.5,fs,w-8,active?'#fffdf0':'#f2f7ff')
+    ctx.restore()
+    if(action&&!disabled)regions.push({action,x:px,y,w:Math.max(w,28),h:hitH})
+    xCur+=w
+  }
+  presets.forEach((n,idx)=>{
+    if(idx)xCur+=g
+    drawPill(pw,String(n),currentRounds===n,'rounds'+n)
+  })
+  xCur+=gg
+  drawPill(bw,'−',false,'roundsDec',currentRounds<=minR)
+  xCur+=sg
+  drawPill(vw,currentRounds+' vòng',!presets.includes(currentRounds),'')
+  xCur+=sg
+  drawPill(bw,'+',false,'roundsInc',currentRounds>=maxR)
+}
 function roomHud(now=performance.now()){
   dimTable()
-  const s=Math.min((W-20)/460,(H-20)/416,1.22),cx=W/2,cy=H/2
-  Entry.paintGlassCard(cx,cy+14*s,446*s,392*s,26*s,now)
+  const s=Math.min((W-20)/460,(H-20)/426,1.22),cx=W/2,cy=H/2
+  Entry.paintGlassCard(cx,cy+16*s,446*s,404*s,26*s,now)
   put('logo',cx,cy-128*s,256*s)
   if(!room.names){put('join',cx,cy,199*s);return}
   put('yourRoom',cx-69*s,cy-60*s,118*s)
@@ -317,12 +369,13 @@ function roomHud(now=performance.now()){
     Book.nick(i,x,cy+22*s,17*s,99*s)
     put(!room.connected[i]?'offline':!room.ready[i]?'waiting':me===i?'me':'readySeat',x,cy+47*s,99*s)
   }
+  paintRoundPicker(cx,cy+80*s,s,room.rounds??PhoRules.defaultRounds,room.host===me)
   button('book','manual',safe[3]+29,safe[0]+29,46)
-  button('invite','invite',cx-119*s,cy+114*s,125*s)
-  button('room','room',cx,cy+114*s,105*s)
-  button('home','home',cx+106*s,cy+111*s,54*s)
-  if(room.host===me&&Live.canStart(room))button('startGame','startGame',cx,cy+171*s,158*s)
-  else put('waiting',cx,cy+169*s,201*s)
+  button('invite','invite',cx-119*s,cy+122*s,125*s)
+  button('room','room',cx,cy+122*s,105*s)
+  button('home','home',cx+106*s,cy+119*s,54*s)
+  if(room.host===me&&Live.canStart(room))button('startGame','startGame',cx,cy+176*s,158*s)
+  else put('waiting',cx,cy+174*s,201*s)
 }
 function draftHud(){
   dimTable()

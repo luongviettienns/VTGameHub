@@ -461,7 +461,7 @@ const TownFx=(()=>{
     if(!before||!g||before.turn!==g.turn||before.phase!==g.phase||g.phase==='end'||g.hoa)tileCard=null
     if(!before||!g||g.phase==='end'||g.hoa){roundNote=null}
     else if(before.turn!==g.turn&&PhoGame.round(g)>PhoGame.round(before)){
-      const r=PhoGame.round(g),maxR=PhoRules.rounds(g.count),opener=seatName(g.current),dbl=before.current===g.current
+      const r=PhoGame.round(g),maxR=PhoRules.rounds(g),opener=seatName(g.current),dbl=before.current===g.current
       const sub=dbl?'Đổi người mở vòng (đi 2 lượt liền)':
         r===maxR?'Vòng cuối cùng · Nước rút về đích!':
         (r===2||r===7)?'Mở khóa lượt kỹ năng nhân vật!':'Luân phiên đổi người mở vòng'

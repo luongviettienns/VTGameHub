@@ -15,9 +15,9 @@ const PhoGame=(()=>{
     g.hand[i].push(pool[Math.floor(rng()*pool.length)])
     return true
   }
-  function start(n,now=Date.now(),first=Math.floor(Math.random()*n),rng=Math.random){
+  function start(n,now=Date.now(),first=Math.floor(Math.random()*n),rng=Math.random,totalRounds=R.defaultRounds){
     const arr=v=>Array(n).fill(v)
-    const g={...R.create(n,first),phase:'pick',rev:0,until:now+25000,
+    const g={...R.create(n,first,totalRounds),phase:'pick',rev:0,until:now+25000,
       hero:arr(-1),out:arr(false),hand:Array.from({length:n},()=>[]),guard:arr(false),
       uses:arr(0),usedAt:arr(-1),robbed:arr(-1),trap:arr(-1),hits:arr(0),
       safe:arr(false),plain:arr(false),lapReady:arr(false),spent:false,reverse:false,deal:-1,

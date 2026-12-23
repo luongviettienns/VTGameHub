@@ -146,7 +146,8 @@ def run(browser,url,full=False):
     tap(players[j],'done')
     for p in players:p.wait_for_function('game?.turn===1')
     if full:
-        for turn in range(1,48):
+        total_turns=host.evaluate('game.rounds*game.count')
+        for turn in range(1,total_turns):
             host.wait_for_function("i=>game.turn===i&&game.phase==='choose'",arg=turn)
             actor=players[host.evaluate('game.current')]
             tap(actor,'go2')
@@ -181,7 +182,7 @@ def run(browser,url,full=False):
             tap(actor,'done')
         for p in players:p.wait_for_function("game.phase==='end'")
         assert all(p.evaluate("game.bank")==host.evaluate("game.bank") for p in players)
-        print('OK: 48 turns / 4 seats, final wallets agree')
+        print(f'OK: {total_turns} turns / 4 seats, final wallets agree')
     tap(host,'room')
     host.once('dialog',lambda d:d.accept())
     host.get_by_role('button',name='Đổi sang XẠO!').click()

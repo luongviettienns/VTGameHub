@@ -4,10 +4,13 @@ const PhoRules = (() => {
   const special=new Set([1,7,8,10,14,16,17,20,22,25,27,31,33,37,40,43,45,47,49,54,55,58,63,64])
   const plots=stops.map((_,i)=>!special.has(i+1))
   const modes=['R','B','Y']
-  const rounds=count=>count===2?14:12
-  function create(count,first=0){
+  const roundRange=[6,50],roundPresets=[12,16,20,24],defaultRounds=20
+  const validRounds=n=>Number.isInteger(n)&&n>=roundRange[0]&&n<=roundRange[1]
+  const rounds=g=>typeof g==='object'&&g&&validRounds(g.rounds)?g.rounds:defaultRounds
+  function create(count,first=0,totalRounds=defaultRounds){
     if(![2,3,4].includes(count)||!Number.isInteger(first)||first<0||first>=count)throw Error('Invalid seats')
-    return {count,first,turn:0,current:first,phase:'choose',last:null,built:false,
+    if(!validRounds(totalRounds))throw Error('Invalid rounds')
+    return {count,first,rounds:totalRounds,turn:0,current:first,phase:'choose',last:null,built:false,
       pos:Array(count).fill(0),bank:Array(count).fill(10),
       owner:Array(stops.length).fill(-1),house:Array(stops.length).fill(false)}
   }
@@ -103,7 +106,7 @@ const PhoRules = (() => {
   function finish(g){
     if(g.phase!=='manage')return false
     g.turn++
-    if(g.turn===rounds(g.count)*g.count)g.phase='over'
+    if(g.turn===rounds(g)*g.count)g.phase='over'
     else {
       g.current=(g.first+Math.floor(g.turn/g.count)+g.turn%g.count)%g.count
       g.phase='choose'
@@ -125,6 +128,6 @@ const PhoRules = (() => {
     for(const row of list)row.winner=!g.out?.[row.i]&&compare(row,list[0])===0
     return list
   }
-  return {plots,modes,rounds,create,preview,around,resolve,roll,pay,arrive,canBuy,buy,canBuild,build,finish,ranking}
+  return {plots,modes,rounds,roundPresets,roundRange,defaultRounds,validRounds,create,preview,around,resolve,roll,pay,arrive,canBuy,buy,canBuild,build,finish,ranking}
 })()
 if(typeof module!=='undefined')module.exports=PhoRules

@@ -1,6 +1,7 @@
 const { randomBytes } = require('node:crypto')
 const X = require('../games/xao/rules.js')
 const P = require('../games/typhu/game.js')
+const PR = require('../games/typhu/rules.js')
 const modes = ['ember','guess','xao','typhu']
 const E = require('../games/ember/rules.js')
 const R = require('../games/guess/rules.js')
@@ -39,12 +40,12 @@ function checkClock(room, now = Date.now()) {
   else if (now - room.seen[i] >= 60000) applyMove(room, i, E.bot(g), now)
 }
 function processRequest(
-  { op, code, key, name, action, rev, match, character, pace, deck, target, confirmEnd, locked, ready, actionId, entryId, seat },
+  { op, code, key, name, action, rev, match, character, pace, deck, rounds, target, confirmEnd, locked, ready, actionId, entryId, seat },
   page,
 ) {
   check(typeof name === 'string' || name == null, 'Tên không hợp lệ.')
   check(modes.includes(page), 'Game không hợp lệ.')
-  check(['create','join','sync','beat','emote','leave','switch','lobby','kick','lock','deck','chair','character','pace','start','act'].includes(op), 'Thao tác không hợp lệ.')
+  check(['create','join','sync','beat','emote','leave','switch','lobby','kick','lock','deck','chair','character','pace','rounds','start','act'].includes(op), 'Thao tác không hợp lệ.')
   if ((op === 'create' || op === 'join') && !api.storageReady)
     throw Object.assign(Error('Đang khôi phục lưu trữ. Hãy thử lại sau.'), {status:503})
   if ((op === 'create' || op === 'join') && entryId != null) {
@@ -68,6 +69,7 @@ function processRequest(
   if (op === 'create') {
     check(rooms.size < 2000, 'Máy chủ đã đầy.')
     check(page !== 'ember' || pace === undefined || Object.hasOwn(E.speeds, pace), 'Tốc độ không hợp lệ.')
+    check(page !== 'typhu' || rounds === undefined || PR.validRounds(rounds), 'Số vòng không hợp lệ.')
     const d = decks.find(d => d.id === (page === 'guess' ? deck : 'night'))
     check(d, 'Chọn một bộ đề.')
     do code = randomBytes(3).toString('hex').toUpperCase()
@@ -84,6 +86,7 @@ function processRequest(
       names: [],
       cast: [],
       pace: 'normal',
+      rounds: page === 'typhu' && PR.validRounds(rounds) ? rounds : PR.defaultRounds,
       match: 0,
       time: Date.now(),
     })
@@ -212,6 +215,13 @@ function processRequest(
     )
     room.pace = pace
   }
+  if (op === 'rounds') {
+    check(
+      city && i === 0 && !room.game && match === room.match && PR.validRounds(rounds),
+      'Chỉ chủ phòng được chỉnh số vòng ở sảnh.',
+    )
+    room.rounds = rounds
+  }
   if (op === 'start') {
     check(
       i === 0 &&
@@ -224,7 +234,7 @@ function processRequest(
     lobby.prepareStart(room, now)
     check(room.ready.every(Boolean), 'Chờ tất cả người chơi tải xong.')
     room.match++
-    if (city) room.game = {...P.start(room.names.length,now),online:true}
+    if (city) room.game = {...P.start(room.names.length,now,undefined,undefined,room.rounds ?? PR.defaultRounds),online:true}
     else if (xao) {
       const chairs = lobby.chairs(room)
       const order = chairs.map((_,j)=>j).sort((a,b)=>chairs[a]-chairs[b])
@@ -275,6 +285,7 @@ function processRequest(
     names: room.names,
     cast: room.cast,
     pace: room.pace,
+    rounds: room.rounds ?? PR.defaultRounds,
     match: room.match,
     clockMs: Math.max(0, (room.deadline || 0) - Date.now()),
     remaining: Math.max(0, (room.unlockAt || 0) - Date.now()),
@@ -347,7 +358,7 @@ function publish(code) {
   const now = Date.now()
   const mask = connectedMask(r, now)
   presence.set(code, mask)
-  const version = JSON.stringify([r.match, r.roster, r.game?.rev, r.cast, r.pace,
+  const version = JSON.stringify([r.match, r.roster, r.game?.rev, r.cast, r.pace, r.rounds,
     r.d.id, r.ready, r.locked, mask])
   const changed = versions.get(code) !== version
   if (changed) {

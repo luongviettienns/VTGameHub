@@ -86,7 +86,8 @@ test('liquidate houses before land and pay no more than available',()=>{
 test('round rotation, terminal state and ties',()=>{
   for(const count of [2,3,4]){
     const g=rules.create(count,1)
-    for(let i=0;i<count*(count===2?14:12);i++){
+    assert.equal(rules.rounds(g),rules.defaultRounds)
+    for(let i=0;i<count*rules.rounds(g);i++){
       assert.equal(g.current,(1+Math.floor(i/count)+i%count)%count)
       assert.equal(rules.finish(g),false)
       play(g,'B',1,1)
@@ -97,5 +98,19 @@ test('round rotation, terminal state and ties',()=>{
     assert.ok(rules.ranking(g).every(p=>p.winner))
     g.owner[1]=0;g.bank[0]-=2
     assert.deepEqual(rules.ranking(g).filter(p=>p.winner).map(p=>p.i),[0])
+  }
+})
+test('custom round counts and validation bounds',()=>{
+  for(const [count,total] of [[2,12],[3,25],[4,16]]){
+    const g=rules.create(count,0,total)
+    assert.equal(rules.rounds(g),total)
+    for(let i=0;i<count*total;i++){
+      play(g,'B',1,1)
+      assert.ok(rules.finish(g))
+    }
+    assert.equal(g.phase,'over')
+  }
+  for(const bad of [0,5,51,12.5,NaN,'20']){
+    assert.throws(()=>rules.create(2,0,bad))
   }
 })

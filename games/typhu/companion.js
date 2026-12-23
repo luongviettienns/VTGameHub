@@ -128,7 +128,7 @@ const Book=(()=>{
   }
   const rules=(count=game?.count??Math.max(2,room?.names?.length??2))=>[
     ['Vòng đua phố Việt',
-      ['Giàu nhất khi hết vòng là thắng','2 người chơi 14 vòng · 3–4 người chơi 12 vòng'],
+      ['Giàu nhất khi hết vòng là thắng','Mặc định 20 vòng · Chủ phòng chọn số vòng ở sảnh'],
       ['Chọn màu trước khi tung','Đỏ hoặc xanh đi 1–6 ô · Cộng cả hai đi 2–12 ô'],
       ['Mua đất 2 vàng · Xây nhà 2 vàng','Mỗi lượt xây 1 nhà · Thuê đất 1, thuê nhà 3'],
       ['Điểm = vàng + 2 mỗi đất + 2 mỗi nhà','Hòa điểm xét số đất rồi số nhà · Bấm › để đọc tiếp']],
@@ -192,7 +192,7 @@ const Book=(()=>{
         'Hướng dẫn · Cách chơi',
         [
           {title:'Mục tiêu · Giàu nhất là thắng',
-            body:(duel?'14 vòng':'12 vòng')+' · Điểm = Vàng + 2×Đất + 2×Nhà · Thiếu vàng tự bán, không loại',dot:'#168851'},
+            body:(game?PhoRules.rounds(game):room?.rounds??PhoRules.defaultRounds)+' vòng (tùy chọn) · Điểm = Vàng + 2×Đất + 2×Nhà · Thiếu vàng tự bán, không loại',dot:'#168851'},
           {title:'Đỏ · Gây sự (1–6 ô)',
             body:(duel?'Qua đối thủ cướp 1v · Cách ≥8 ô, ra 4–6 +1v':'Qua cướp 1v, trúng ô cướp 2v · Không gặp ai, ra 4–6 +1v'),dot:'#dd394c'},
           {title:'Xanh · Làm ăn (1–6 ô)',
@@ -392,7 +392,7 @@ const MatchHud=(()=>{
   function paintPill(left,top,pill,now=performance.now()){
     if(!visible()||!pill)return
     const board=travel?.before||game
-    const curRound=PhoGame.round(board),maxRounds=PhoRules.rounds(board.count)
+    const curRound=PhoGame.round(board),maxRounds=PhoRules.rounds(board)
     const urgent=maxRounds-curRound<=1
     const ranks=PhoRules.ranking(board),topRow=ranks[0]
     const tied=ranks.length>1&&ranks[1].winner
@@ -478,7 +478,7 @@ const MatchHud=(()=>{
   function paintCard(now=performance.now()){
     if(!open||!visible()||rolling||travel){if(!visible())open=false;return}
     const board=game
-    const curRound=PhoGame.round(board),maxRounds=PhoRules.rounds(board.count)
+    const curRound=PhoGame.round(board),maxRounds=PhoRules.rounds(board)
     const turnsLeft=Math.max(0,maxRounds*board.count-board.turn)
     const hoaReady=curRound>board.lastHoa+1
     const traps=board.trap.filter(t=>t>=0).length
