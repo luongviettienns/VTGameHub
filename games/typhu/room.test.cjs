@@ -179,3 +179,56 @@ test('Kéo Búa Bao survives SQLite reload with sealed picks and single payout',
   assert.deepEqual(s.bank,balance)
   assert.throws(()=>play(1,'resume'))
 })
+
+test('host configures typhu match variant (classic/gold/fast/combo/random), resolves on start, persists across SQLite',t=>{
+  const fs=require('node:fs'),os=require('node:os'),path=require('node:path')
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'pho-v-'))
+  const file=path.join(dir,'game.sqlite')
+  t.after(()=>{api.close();fs.unlinkSync(file);fs.rmdirSync(dir)})
+  t.mock.method(Math,'random',()=>0.1)
+  api.open(file)
+  const host=api({op:'create',match:0,ready:true},'typhu')
+  assert.equal(host.variant,'classic')
+  const guest=api({op:'join',code:host.code,match:0,ready:true},'typhu')
+  assert.equal(guest.variant,'classic')
+  assert.throws(()=>api({op:'variant',code:host.code,key:guest.key,match:0,variant:'gold'},'typhu'))
+  assert.throws(()=>api({op:'variant',code:host.code,key:host.key,match:0,variant:'mega'},'typhu'))
+  assert.equal(api({op:'variant',code:host.code,key:host.key,match:0,variant:'random'},'typhu').variant,'random')
+  assert.equal(api({op:'sync',code:host.code,key:guest.key,match:0,ready:true},'typhu').variant,'random')
+  api.close();api.open(file)
+  assert.equal(api({op:'sync',code:host.code,key:host.key,match:0,ready:true},'typhu').variant,'random')
+  api({op:'sync',code:host.code,key:guest.key,match:0,ready:true},'typhu')
+  const started=api({op:'start',code:host.code,key:host.key,match:0,ready:true},'typhu')
+  assert.ok(['gold','fast','combo'].includes(started.state.variant))
+  assert.throws(()=>api({op:'variant',code:host.code,key:host.key,match:started.match,variant:'classic'},'typhu'))
+})
+
+test('typhu online emotes validate kinds, active seats, match end, and cooldown without breaking Xao',t=>{
+  let now=10000
+  t.mock.method(Date,'now',()=>now)
+  const sent=[]
+  const prevEmote=api.emote
+  api.emote=(code,pkt)=>sent.push({code,...pkt})
+  t.after(()=>{api.emote=prevEmote})
+  const host=api({op:'create',match:0,ready:true},'typhu')
+  const guest=api({op:'join',code:host.code,match:0,ready:true},'typhu')
+  const code=host.code,call=(key,op,extra={})=>api({op,code,key,match:1,ready:true,...extra},'typhu')
+  // Rejected in lobby before start and unknown/xao emote kinds rejected
+  assert.throws(()=>api({op:'emote',code,key:host.key,match:0,action:'haha'},'typhu'))
+  api({op:'start',code,key:host.key,match:0,ready:true},'typhu')
+  assert.throws(()=>call(host.key,'emote',{action:'taunt'}))
+  for(const k of ['haha','salty','mercy','gg']){
+    assert.deepEqual(call(host.key,'emote',{action:k}),{ok:true})
+    now+=3000
+  }
+  assert.equal(sent.length,4)
+  // Rate limit rejects < 2800ms cooldown on same seat
+  assert.deepEqual(call(guest.key,'emote',{action:'salty'}),{ok:true})
+  now+=1000
+  assert.deepEqual(call(guest.key,'emote',{action:'gg'}),{ok:false})
+  // Forfeited seat cannot emote; switching to end also blocks emote
+  call(guest.key,'leave')
+  assert.throws(()=>call(guest.key,'emote',{action:'haha'}))
+  now+=3000
+  assert.throws(()=>call(host.key,'emote',{action:'haha'}))
+})
