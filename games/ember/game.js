@@ -1806,9 +1806,10 @@ function drawBoard(presentation) {
     }
     if (v.move?.kind === 'release') showEffect('shield', 'Chọn nơi đặt lại bom', 'good')
     if (v.move?.out != null) {
-      const defeated = v.move.out
+      const outs = v.move.outs || [v.move.out]
       const label =
-        (defeated === v.me ? 'Bạn' : v.players[defeated].name) + ' đã bị loại'
+        outs.map((i) => (i === v.me ? 'Bạn' : v.players[i].name)).join(', ') +
+        ' đã bị loại'
       $('.table > .sr').textContent = label
       $('#impact').replaceChildren()
     }
@@ -1906,14 +1907,12 @@ document.addEventListener('click', (e) => {
     )
   if (a === 'fan') {
     const open = document.body.dataset.hand !== 'fan'
+    const label = open ? 'Thu gọn bài' : 'Xòe rộng bài'
+    const btn = e.target.closest('button')
     document.body.dataset.hand = open ? 'fan' : ''
     requestAnimationFrame(handRange)
-    e.target.closest('button').outerHTML = tool(
-      'fan',
-      'fan',
-      open ? 'Thu gọn bài' : 'Xòe rộng bài',
-      'fan-btn',
-    )
+    btn.title = label
+    btn.setAttribute('aria-label', label)
     return
   }
   if (a.startsWith('swap:') && v.phase === 'sort') {

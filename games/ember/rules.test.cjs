@@ -105,7 +105,7 @@ test('1500 simulated games conserve bombs and end with one survivor', () => {
         if (action.startsWith('place:')) extras += 3
         assert.ok(extras <= 3)
         assert.equal(E.act(g, E.actor(g), action), true)
-        if (g.move.out != null) eliminated++
+        if (g.move.out != null) eliminated += g.move.outs ? g.move.outs.length : 1
         const held = g.players.filter((p) => p.hand.includes('coal'))
         assert.ok(held.every(p => p.hand.filter(k => k === 'coal').length === 1))
         if (held.length) assert.ok(g.deck.includes('coal'))
@@ -113,6 +113,24 @@ test('1500 simulated games conserve bombs and end with one survivor', () => {
       }
       assert.equal(g.players.filter((p) => p.alive).length, 1)
     }
+})
+
+test('Simultaneous double elimination via blocked trade conserves bombs and records both seats in move.outs', () => {
+  const g = E.start(['A', 'B', 'C'])
+  g.turn = 0
+  g.phase = 'play'
+  g.players[0].hand = ['coal', 'trade']
+  g.players[1].hand = ['wall', 'coal']
+  g.players[2].hand = ['look', 'skip']
+  const startCoals = g.deck.filter((k) => k === 'coal').length + 2
+  assert.equal(E.act(g, 0, 'trade:1'), true)
+  assert.equal(g.phase, 'block')
+  assert.equal(E.act(g, 1, 'block'), true)
+  assert.deepEqual(g.players.map((p) => p.alive), [false, false, true])
+  assert.deepEqual(g.move.outs, [0, 1])
+  assert.equal(g.move.out, 1)
+  assert.equal(g.phase, 'end')
+  assert.equal(g.deck.filter((k) => k === 'coal').length, startCoals - 2)
 })
 
 test('Every playable face has a two-line caption, including the bomb', () => {

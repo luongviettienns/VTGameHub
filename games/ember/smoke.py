@@ -45,6 +45,7 @@ try:
         }''')
         choose(p,'close')
         choose(p,'solo')
+        p.evaluate('clearTimeout(turnTimer)')
         assert p.locator('.seat').count()==4
         p.locator('.strip .card').first.hover()
         assert p.locator('.hint').count()==0

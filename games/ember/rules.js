@@ -413,6 +413,7 @@ const Ember = (() => {
     while (p.hand.includes('coal')) recall(g, p)
     p.alive = false
     p.hand = []
+    if (g.move.out != null) (g.move.outs ??= [g.move.out]).push(i)
     g.move.out = i
     if (live(g).length === 1) {
       g.turn = g.players.findIndex((x) => x.alive)
@@ -886,7 +887,7 @@ const Ember = (() => {
   function view(g, i) {
     const { turn, dir, due, bonus, heat, phase, rev, event, eventRev } = g
     const mine = g.players[i]
-    let move = g.move && { ...g.move }
+    let move = g.move && { ...g.move, ...(g.move.outs && { outs: [...g.move.outs] }) }
     const secret = i !== turn && (phase === 'defuse' || (phase === 'hide' && g.releasing))
     if (move && move.actor !== i) {
       if (move.out == null) delete move.bomb
