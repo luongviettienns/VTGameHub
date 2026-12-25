@@ -102,7 +102,7 @@ test('secret bets, stable revision, alternating raises, refund and fold',()=>{
   assert.equal(h.stage,'raise');assert.ok(!add(0));assert.ok(add(1));assert.ok(!add(1))
   assert.ok(add(0));assert.ok(add(3));assert.equal(h.pending,3)
   G.tick(g,g.until,()=>0)
-  assert.deepEqual(g.bank,[6*U,4*U,7*U,7*U]);assert.deepEqual(G.view(g,2).hoa.dice,[1])
+  assert.deepEqual(g.bank,[6500,4*U,7*U,7*U]);assert.deepEqual(G.view(g,2).hoa.dice,[1])
   assert.ok(G.act(g,0,{op:'fold'},25000));assert.ok(!G.act(g,0,{op:'keep'},25000))
   assert.equal(G.view(g,2).hoa.fold,undefined)
   G.tick(g,g.until);assert.equal(h.stage,'result');assert.equal(h.delta[0],-3*U)
@@ -132,7 +132,7 @@ test('all 4 Chiếu Hoa tiles trigger from round 1 with 1-round cooldown',()=>{
 test('all skip, one side, cooldown, last matched +3, cap at wallet',()=>{
   const g=hoa(2);G.tick(g,g.until);assert.equal(g.phase,'manage')
   g.phase='choose';g.turn+=2;g.pos[0]=7;play(g,'roll');assert.equal(g.phase,'manage')
-  const h=hoa(2);bet(h,0,0);bet(h,1,0);assert.deepEqual(h.bank,[13*U,11*U])
+  const h=hoa(2);bet(h,0,0);bet(h,1,0);assert.deepEqual(h.bank,[13500,11*U])
   const j=hoa(2);j.bank=[6*U,6*U];bet(j,0,0);bet(j,1,1)
   for(let i=0;i<2;i++)assert.ok(G.act(j,i,{op:'add'},400,()=>0))
   assert.deepEqual(j.hoa.paid,[6*U,6*U]);assert.deepEqual(j.bank,[0,0])
@@ -285,19 +285,23 @@ test('new 4 heroes (scare, cap5, hustle, feast) draft and resolve cleanly',()=>{
   assert.equal(j.bank[1],12*U);assert.equal(j.cap[1],true)
   assert.ok(play(j,'roll',null,null,'Y',()=>0)) // 1+1+4=6 -> lands on Lv2 villa (rent 5tr -> capped to 1tr)
   assert.equal(j.last.rent,U);assert.equal(j.last.capped,true);assert.equal(j.cap[1],false)
-  assert.equal(j.bank[1],13*U) // 12tr + 2tr(double bonus) - 1tr(capped rent)
+  assert.equal(j.bank[1],13500) // 12tr + 2,5tr(double bonus) - 1tr(capped rent)
 
-  // hero6 Huấn Hoa Hồng (hustle): -2tr build discount + collects 1tr from lazy rival on odd uses
+  // hero6 Huấn Hoa Hồng (hustle): always +1tr + -2tr build discount + collects 1tr from lazy rival on odd uses
   const h=G.start(4,0,0,()=>0)
   for(let i=0;i<4;i++)G.act(h,i,{op:'pick',target:4+i},0)
   h.turn=4;h.current=2;h.owner[1]=2;h.owner[2]=2 // seat 2 has 2 lots, others have 0
   assert.ok(G.targets(h,'hustle').includes(0))
   assert.ok(play(h,'skill',0))
-  assert.equal(h.bank[2],11*U);assert.equal(h.bank[0],9*U);assert.equal(h.discount[2],true)
+  assert.equal(h.bank[2],12*U);assert.equal(h.bank[0],9*U);assert.equal(h.discount[2],true)
   assert.ok(play(h,'roll',null,null,'Y',()=>0))
   const beforeBuild=h.bank[2]
   assert.ok(play(h,'build',1)) // Lv1 build costs 2tr - 2tr = 0đ!
   assert.equal(h.house[1],1);assert.equal(h.bank[2],beforeBuild);assert.equal(h.discount[2],false)
+  // Even use with lots & no weaker rival still awards +1tr cash + discount
+  h.turn=28;h.current=2;h.phase='choose';h.spent=false
+  assert.ok(play(h,'skill'))
+  assert.equal(h.bank[2],beforeBuild+U);assert.equal(h.discount[2],true)
 
   // hero7 Bà Tân Vlog (feast): places feast on own lot (+1tr) and collects 2tr when rival passes (1 round)
   const b=G.start(4,0,0,()=>0)
@@ -585,4 +589,38 @@ test('7 VND event tiles and 5 evenly-spaced draw tiles resolve accurately across
   assert.equal(g.last.ev.id,'piggy');assert.equal(g.last.event,S);assert.equal(g.bank[0],5500)
   g=landOn(63,.5,s=>{s.bank[0]=4*U})
   assert.equal(g.last.ev.id,'piggyBoost');assert.equal(g.last.event,3*S);assert.equal(g.bank[0],5500)
+})
+
+test('match variants: random resolution, gold district fly rent, and fast 4-round cooldown incl. COD/Mask',()=>{
+  const S=require('./rules.js').step
+  const seq=(...vals)=>{let k=0;return ()=>vals[Math.min(k++,vals.length-1)]}
+  // Random resolves to gold (rng=0.1 -> index 0) and rolls hot=3 (0.4*8=3)
+  const rg=G.start(4,0,0,seq(0.1,0.4,0),36,'random')
+  assert.equal(rg.variant,'gold');assert.equal(rg.hot,3)
+  for(let i=0;i<4;i++)assert.ok(G.act(rg,i,{op:'pick',target:i},0))
+  // Fly landing onto gold district tile (tile 25 in district 3) charges +1tr gold rent
+  rg.turn=4;rg.pos=[28,0,0,0];rg.owner[25]=1;rg.house[25]=1
+  assert.ok(play(rg,'roll',null,null,'B',()=>0)) // steps=4 -> tile 32 (Nội Bài)
+  assert.equal(rg.phase,'fly')
+  assert.ok(play(rg,'fly',25))
+  assert.equal(rg.last.gold,true);assert.equal(rg.last.rent,2*U) // Blue Lv1 (1tr) + gold (1tr)
+
+  // Fast variant: unlocks at round 1, cooldown 4 rounds, and COD (Ô 45) checks 4-round CD window
+  const fg=G.start(4,0,0,()=>0,36,'fast')
+  assert.deepEqual(G.cooldown(fg),{start:1,rounds:4})
+  for(let i=0;i<4;i++)assert.ok(G.act(fg,i,{op:'pick',target:i},0))
+  assert.equal(G.round(fg),1)
+  assert.ok(G.unlocked(fg,0))
+  assert.ok(play(fg,'skill')) // usedAt[0] = 1 -> next unlock round 5
+  assert.ok(!G.unlocked(fg,0))
+  fg.turn=12;assert.equal(G.round(fg),4);assert.ok(!G.unlocked(fg,0))
+  fg.turn=16;assert.equal(G.round(fg),5);assert.ok(G.unlocked(fg,0))
+  // COD at round 3 when usedAt=1 (unlocks round 5 -> usedAt+4-1=4 > 3 -> pays -500k and drops usedAt to 0)
+  fg.turn=8;fg.current=0;fg.phase='choose';fg.reverse=false;fg.spent=false;fg.usedAt[0]=1;fg.pos[0]=40;fg.bank[0]=10*U
+  assert.ok(play(fg,'roll',null,null,'B',seq(0,0,0.8))) // lands on 44 (COD)
+  assert.equal(fg.last.ev.id,'postCod');assert.equal(fg.usedAt[0],0);assert.equal(fg.bank[0],9500)
+  // At round 4 with usedAt=1 (unlocks next round 5 anyway), COD refunds 0đ
+  fg.turn=12;fg.current=0;fg.phase='choose';fg.spent=false;fg.usedAt[0]=1;fg.pos[0]=40;fg.bank[0]=10*U
+  assert.ok(play(fg,'roll',null,null,'B',seq(0,0,0.8)))
+  assert.equal(fg.last.ev.id,'postCodFree');assert.equal(fg.usedAt[0],1);assert.equal(fg.bank[0],10*U)
 })

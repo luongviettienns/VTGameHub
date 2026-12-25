@@ -9,6 +9,7 @@ const PhoGame=(()=>{
   const policeOf=(g,skip)=>seats(g).find(k=>k!==skip&&isPolice(g,k))??-1
   const bailCost=(g,i)=>isPolice(g,i)?0:2*U
   const round=g=>1+Math.floor(g.turn/g.count)
+  const cooldown=g=>R.variantOf(g)==='fast'?{start:1,rounds:4}:{start:2,rounds:6}
   const distance=(x,y)=>Math.min((x-y+64)%64,(y-x+64)%64)
   const seats=g=>g.bank.map((_,i)=>i).filter(i=>!g.out[i])
   const shield=(g,i)=>g.guard[i]||g.hand[i].includes('shield')
@@ -19,9 +20,12 @@ const PhoGame=(()=>{
     g.hand[i].push(pool[Math.floor(rng()*pool.length)])
     return true
   }
-  function start(n,now=Date.now(),first=Math.floor(Math.random()*n),rng=Math.random,totalRounds=R.defaultRounds){
+  function start(n,now=Date.now(),first=Math.floor(Math.random()*n),rng=Math.random,totalRounds=R.defaultRounds,variant=R.defaultVariant){
     const arr=v=>Array(n).fill(v)
-    const g={...R.create(n,first,totalRounds),phase:'pick',rev:0,until:now+25000,
+    let v=R.validVariant(variant,true)?variant:R.defaultVariant
+    if(v==='random'){const pool=['gold','fast','combo'];v=pool[Math.floor(rng()*pool.length)]}
+    const hot=v==='gold'?Math.floor(rng()*8):-1
+    const g={...R.create(n,first,totalRounds,v,hot),phase:'pick',rev:0,until:now+25000,
       hero:arr(-1),out:arr(false),hand:Array.from({length:n},()=>[]),guard:arr(false),
       uses:arr(0),usedAt:arr(-1),robbed:arr(-1),trap:arr(-1),feast:arr(-1),hits:arr(0),jail:arr(0),
       safe:arr(false),plain:arr(false),cap:arr(false),discount:arr(false),lapReady:arr(false),spent:false,reverse:false,deal:-1,
@@ -88,7 +92,8 @@ const PhoGame=(()=>{
   }
   const powers=['reverse','donate','rob','deal','scare','cap5','hustle','feast','police']
   function unlocked(g,i){
-    return round(g)>=2&&(g.usedAt[i]<0||round(g)-g.usedAt[i]>=6)
+    const cd=cooldown(g)
+    return round(g)>=cd.start&&(g.usedAt[i]<0||round(g)-g.usedAt[i]>=cd.rounds)
   }
   function use(g,a){
     const i=g.current,t=a.target,skill=a.op==='skill'
@@ -130,12 +135,9 @@ const PhoGame=(()=>{
     }
     if(kind==='cap5'){g.bank[i]+=2*U;g.cap[i]=true}
     if(kind==='hustle'){
+      g.bank[i]+=U
       g.discount[i]=true
-      if(!selfOk){
-        if(hit(g,t)){const amount=Math.min(U,g.bank[t]);g.bank[t]-=amount;g.bank[i]+=amount}
-      }else if(!g.owner.some((o,x)=>o===i&&Number(g.house[x])<2)){
-        g.bank[i]+=U
-      }
+      if(!selfOk&&hit(g,t)){const amount=Math.min(U,g.bank[t]);g.bank[t]-=amount;g.bank[i]+=amount}
     }
     if(kind==='feast'){
       if(!selfOk){g.feast[i]=t;g.bank[i]+=U}
@@ -160,7 +162,7 @@ const PhoGame=(()=>{
   }
 
   function resolveEvent(g,m,i,rng){
-    const end=m.end,onCd=g.usedAt[i]>=0&&g.usedAt[i]+5>round(g)
+    const end=m.end,onCd=g.usedAt[i]>=0&&g.usedAt[i]+cooldown(g).rounds-1>round(g)
     if(end===9){
       const good=rng()>=.5
       m.event=good?3*S:-3*S;m.ev={id:good?'samsonGood':'samsonBad'}
@@ -463,15 +465,7 @@ const PhoGame=(()=>{
             if(hit(g,t))[g.pos[i],g.pos[t]]=[g.pos[t],g.pos[i]]
           }else{
             g.pos[i]=t
-            const other=g.owner[t]
-            if(other>=0&&other!==i){
-              const lv=Number(g.house[t])
-              let fee=lv===2?g.last.villaRent:lv?g.last.houseRent:g.last.landRent
-              if(fee>0&&R.hasCombo(g,t)){fee+=U;g.last.combo=true}
-              if(g.cap[i]&&fee>U){g.cap[i]=false;fee=U;g.last.capped=true}
-              g.last.rent=R.pay(g,i,fee)
-              g.bank[other]+=g.last.rent
-            }
+            R.chargeRent(g,i,t,g.last)
           }
         }
         g.phase='manage';g.until=now+12000
@@ -527,6 +521,6 @@ const PhoGame=(()=>{
     return {...g,elapsed:g.online&&g.last?.at?Math.max(0,now-g.last.at):0,hand:g.hand.map((a,k)=>i===k?a.slice():Array(a.length).fill(null)),
       hoa:g.hoa?H.view(g,i):null,rps:g.rps?Rps.view(g,i):null,ms:Math.max(0,g.until-now)}
   }
-  return {start,act,view,tick,forfeit,round,powers,targets,unlocked,immune,draws,events,hoaTiles,jailTile,bailCost}
+  return {start,act,view,tick,forfeit,round,cooldown,powers,targets,unlocked,immune,draws,events,hoaTiles,jailTile,bailCost}
 })()
 if(typeof module!=='undefined')module.exports=PhoGame
