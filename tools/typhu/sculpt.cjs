@@ -8,10 +8,31 @@ const pi = Math.PI, sin = Math.sin, cos = Math.cos
 let seed = 317
 const rand = () => (seed = 16807 * seed % 2147483647) / 2147483647
 const pick = a => a[Math.floor(rand()*a.length)]
-const assets = {}
-let part, matrix = new T.Matrix4()
+const assets = {}, lights = []
+let part, matrix = new T.Matrix4(), currentEm = 0
 function start(name) {
-  part = assets[name] = {v:[], n:[], rgb:[], i:[]}
+  part = assets[name] = {v:[], n:[], rgb:[], em:[], i:[]}
+}
+function glow(level, fn) {
+  const prev = currentEm
+  currentEm = level
+  fn()
+  currentEm = prev
+}
+function emit(x, y, z, r, g, b, rad, str) {
+  if (part !== assets.city) return
+  const p = new T.Vector3(x, y, z).applyMatrix4(matrix)
+  lights.push([+p.x.toFixed(3), +p.y.toFixed(3), +p.z.toFixed(3), r, g, b, rad, str])
+}
+function emitSpot(x, y, z, dx, dy, dz, cosOut, cosIn, r, g, b, rad, str) {
+  if (part !== assets.city) return
+  const p = new T.Vector3(x, y, z).applyMatrix4(matrix)
+  const d = new T.Vector3(dx, dy, dz).applyMatrix3(new T.Matrix3().getNormalMatrix(matrix)).normalize()
+  lights.push([
+    +p.x.toFixed(3), +p.y.toFixed(3), +p.z.toFixed(3),
+    r, g, b, rad, str,
+    +d.x.toFixed(4), +d.y.toFixed(4), +d.z.toFixed(4), cosOut, cosIn
+  ])
 }
 function at(x,y,z,angle,fn,scale=1) {
   const old=matrix
@@ -37,6 +58,7 @@ function add(g,color,x,y,z,w,h,d,rot) {
     a.fromBufferAttribute(g.attributes.normal,i).applyNormalMatrix(norm)
     part.n.push(a.x,a.y,a.z)
     part.rgb.push(color>>16,color>>8&255,color&255)
+    part.em.push(currentEm)
   }
   for(let i=0;i<(g.index?.count??g.attributes.position.count);i++) part.i.push(offset+(g.index?g.index.getX(i):i))
 }
@@ -129,8 +151,9 @@ function grassTuft(x,z,sz=.08){
 function lamp(x,z,h=.6){
   trunk(0x1a654f,x,h/2,z,.028,h)
   trunk(0x1a654f,x,.09,z,.055,.18,.04)
-  ball(0xfff6c2,x,h+.06,z,.09,.105,.09)
+  glow(250,()=>ball(0xfff6c2,x,h+.06,z,.09,.105,.09))
   trunk(0x24694b,x,h+.163,z,.102,.085,.01)
+  emit(x,h+.01,z,1.0,.78,.40,2.35,1.05)
 }
 function tile(p,i) {
   const [x,z]=p.pos, c=p.color
@@ -170,7 +193,9 @@ at(-7.75,0,-4.65,0,()=>{
   for(let i=0;i<3;i++) box(i%2?cap:stone,0,.079+i*.105,0,2.69-i*.2,.113,1.78-i*.16,null,.11)
   box(0x80484a,0,.79,-.08,1.87,.96,1,null,.095)
   box(0x482e36,0,.61,.43,.515,.57,.047)
-  for(const x of [-.35,.35]) box(gold,x,.81,.47,.11,.17,.038)
+  glow(250,()=>{ for(const x of [-.35,.35]) box(gold,x,.81,.47,.11,.17,.038) })
+  for(const cx of [-.85,0,.85]) emit(cx,.72,.49,1.0,.82,.52,1.95,.78)
+  for(const cx of [-.95,.95]) emit(cx,.26,1.18,1.0,.84,.58,2.2,.68)
   for(let i=0;i<8;i++){
     const x=(i-3.5)*.295
     box(stone,x,.82,.591,.144,1.02,.17)
@@ -193,14 +218,25 @@ at(-7.75,0,-4.65,0,()=>{
 function office(x,z,w,h,d,clad,panes) {
   at(x,0,z,0,()=>{
     slab(clad,0,h/2,0,w,h,d,.083,.018)
-    for(let i=.21;i<h-.12;i+=.215){
-      box(panes,0,i,d/2+.018,w-.078,.139,.028)
-      for(const dir of [-1,1]) box(panes,dir*(w/2+.014),i,0,.04,.14,d-.095)
+    let fl=0
+    for(let i=.21;i<h-.12;i+=.215,fl++){
+      const bw=(w-.10)/3, bd=(d-.11)/3
+      for(let b=0;b<3;b++){
+        const h1=Math.abs(Math.round(x*13+z*7)+fl*5+b*3)%9
+        const em1=h1<4?180:h1<7?205:0
+        glow(em1,()=>box(panes,(b-1)*bw,i,d/2+.018,bw-.022,.139,.028))
+        for(const dir of [-1,1]){
+          const h2=(h1+b+fl+(dir>0?2:5))%9
+          const em2=h2<4?180:h2<7?205:0
+          glow(em2,()=>box(panes,dir*(w/2+.014),i,(b-1)*bd,.04,.14,bd-.022))
+        }
+      }
     }
     for(let i=-1;i<=1;i++) box(clad,i*w*.313,h/2,d/2+.045,.034,h,.032)
     slab(milk,0,h,0,w+.04,.075,d+.04,.079,.014)
     box(0x8bacc1,0,h+.076,0,w*.59,.14,d*.58)
     box(cream,0,h+.145,0,w*.6,.036,d*.59)
+    emit(0,.55,d/2+.35,.95,.86,.66,1.85,.62)
   })
 }
 at(5.147,0,0.658,0,()=>{
@@ -210,8 +246,9 @@ at(5.147,0,0.658,0,()=>{
     office(4.94,-2.16,.88,1.108,.859,0xffc36c,glass)
     office(5.69,-1.72,.62,.837,.81,0xff9c85,0x3572a9)
   })
-  box(0xffed98,4.05,.23,-1.27,2.4,.44,.55)
-  box(0x447b94,4.05,.26,-.982,2.27,.29,.04)
+  box(0xffed98,4.05,.23,-1.27,2.4,.44,.55,null,.18)
+  glow(185,()=>box(0x447b94,4.05,.26,-.982,2.27,.29,.04))
+  emit(4.05,.36,-.74,1.0,.82,.50,2.15,.88)
   box(0xff743e,4.05,.47,-1,2.41,.07,.11)
   for(const x of [2.61,5.61,5.98]) tree(x,-1.13,.81,0)
   for(const x of [3.38,5.23]) lamp(x,-.95)
@@ -221,9 +258,12 @@ function car(x,z,c) {
   slab(c,x-.026,.279,z,.312,.104,.236,.034,.021)
   box(navy,x-.021,.265,z,.255,.089,.285)
   for(const t of [-1,1]){
-    box(milk,x+.273,.166,z+t*.075,.028,.053,.054)
+    glow(250,()=>box(milk,x+.275,.166,z+t*.075,.034,.058,.062))
+    glow(235,()=>box(0xff1818,x-.275,.166,z+t*.078,.030,.050,.058))
     for(const s of [-1,1]) trunk(navy,x+s*.165,.108,z+t*.128,.073,.042,.073,10,[pi/2,0,0])
   }
+  emitSpot(x+.34,.22,z,.95,-.31,0,.72,.91,1.0,.82,.36,2.45,3.6)
+  emit(x-.36,.17,z,1.0,.14,.10,1.00,.95)
 }
 // Traditional houses with awnings, wooden shutters, tiled roofs and silk lanterns
 function house(x,z,w,h,c,r,shop=false){
@@ -232,11 +272,11 @@ function house(x,z,w,h,c,r,shop=false){
     box(c,0,h/2,0,w,h,d,null,.17)
     box(0xa65031,0,.263,.426,w*.78,.53,.047)
     for(const f of [-1,1]) {
-      box(glass,f*w*.185,.24,.464,w*.28,.42,.034)
+      glow(182,()=>box(glass,f*w*.185,.24,.464,w*.28,.42,.034))
       if(h>1){
         box(milk,f*w*.22,.874,.421,w*.33,.43,.045)
         box(jade,f*w*.22,.87,.451,w*.259,.364,.032)
-        box(mint,f*w*.22,.87,.47,.019,.363,.042)
+        glow(168,()=>box(mint,f*w*.22,.87,.47,.019,.363,.042))
       }
     }
     box(milk,0,.61,.49,w+.036,.066,.24)
@@ -256,8 +296,10 @@ function house(x,z,w,h,c,r,shop=false){
       box(col,w/7*(i-3),.518,.665,w/7+.002,.05,.35,[.37,0,0])
       ball(col,w/7*(i-3),.454,.823,w/13,.068,.034)
     }
-    ball(red,w*.42,.956,.556,.067,.10,.067)
+    glow(230,()=>ball(red,w*.42,.956,.556,.067,.10,.067))
     trunk(gold,w*.42,.848,.556,.016,.068)
+    emit(0,.34,.68,1.0,.72,.34,1.65,.68)
+    emit(w*.42,.90,.66,1.0,.48,.20,1.10,.38)
   })
 }
 at(-7.847,0,1.021,0,()=>{
@@ -272,7 +314,8 @@ at(-1.152,0,2.943,0,()=>{
     trunk(wood,x,.166,z,.168,.057)
     trunk(brown,x,.304,z,.015,.544)
     trunk(color,x,.629,z,.294,.15,.045,10)
-    ball(cream,x,.703,z,.038)
+    glow(250,()=>ball(cream,x,.703,z,.038))
+    emit(x,.60,z,1.0,.78,.40,1.45,.82)
     for (const s of [-1,1]) trunk(red,x+s*.255,.095,z,.083,.16,.094)
   }
   cafe(3.11,1.512,0xfb5b42);cafe(5.443,1.508,0xfdb323)
@@ -285,7 +328,8 @@ at(-1.152,0,2.943,0,()=>{
   flag(3.7,1.295,1.48,.34)
   for(let i=0;i<9;i++) {
     const x=2.5+i*.43,y=1.577+.269*((i-4)/4)**2
-    ball(i%2?red:gold,x,y,1.215,.082,.109,.082)
+    glow(230,()=>ball(i%2?red:gold,x,y,1.215,.082,.109,.082))
+    if(i%2===0) emit(x,y-.08,1.215,1.0,.62,.26,1.85,.72)
     if (i<8) rod(brown,[x,y+.1,1.215],[x+.43,1.677+.269*((i-3)/4)**2,1.215],.008)
   }
 },1)
@@ -356,8 +400,10 @@ at(1.55,0,-5.025,0,()=>{
         const n=o%2?(j===2?1:3):(j===2?3:5), span=(o%2?d:w), z=(o%2?w:d)*.5
         for(let i=0;i<n;i++){
           const x=span*.91*((i+.5)/n-.5),r=Math.min(.084,span/n*.31)
-          box(0x473638,x,y+.142,z,r*2,.211,.023)
-          trunk(0x473638,x,y+.241,z,r,.026,r,12,[pi/2,0,0])
+          glow(185,()=>{
+            box(0x473638,x,y+.142,z,r*2,.211,.023)
+            trunk(0x473638,x,y+.241,z,r,.026,r,12,[pi/2,0,0])
+          })
         }
         box(tileRoof,0,y+.317,z,span+.029,.032,.046)
       })
@@ -379,6 +425,8 @@ at(1.55,0,-5.025,0,()=>{
       ball(j%3?pink:gold,.843*cos(a),.233,.856*sin(a),.053)
     }
   })
+  for(const sx of [-.78,.78]) for(const sz of [-.22,.92]) emit(sx,.36,sz,1.0,.76,.36,2.15,.78)
+  emit(1.35,.48,-.78,1.0,.48,.20,1.85,.72)
   // Red lacquer footbridge
   at(1.346,.14,-.782,-.607,()=>{
     for(let i=-7;i<=7;i++){
@@ -403,16 +451,18 @@ at(1.55,0,-5.025,0,()=>{
 },0.917)
 // A boulevard stitched across the five districts, with tree-lined pavements and crossings.
 slab(walk,0,.016,0,22.87,.041,2.11,.29,.009)
+box(walk,0,.0185,0,22.25,.041,2.00,null,.20)
 slab(0x566080,0,.042,.055,22.885,.035,1.245,.21,.012)
+box(0x566080,0,.0445,.055,22.35,.035,1.16,null,.14)
 for(const z of [-.48,.59]) box(milk,0,.065,z,22.51,.012,.03)
 for(let i=-22;i<=22;i++)box(0xffe389,i*.504,.066,.055,.266,.01,.045)
 for(const x of [-9.49,-4.374,.191,4.084,8.1]){
   for(let k=0;k<7;k++)box(milk,x,.079,-.397+k*.152,.448,.021,.075)
   for(const s of [-1,1])lamp(x+s*.361,s*.887)
 }
-for(const [x,z,k] of [[-10.482,.30,gold],[-6.773,-.206,blue],[-5.764,.33,red],[-1.545,-.217,cream],[1.74,.327,0xff6277],
-  [3.032,-.211,0x58d8b4],[6.997,.338,gold],[9.49,-.226,red],[10.86,.354,blue]]) at(x,.044,z,0,()=>car(0,0,k),1.23)
-for(const x of [-10.7,-8.668,-6.16,-4.948,-3.61,-2.276,-.705,.87,2.345,3.405,5.442,7.169,9.51,11.1]) {
+for(const [x,z,k] of [[-10.482,.30,gold],[-6.773,-.206,blue],[-5.764,.33,red],[1.74,.327,0xff6277],
+  [3.032,-.211,0x58d8b4],[6.997,.338,gold],[9.49,-.226,red],[10.86,.354,blue]]) at(x,.044,z,z<0?pi:0,()=>car(0,0,k),1.23)
+for(const x of [-10.7,-8.668,-6.16,-4.948,.87,2.345,3.405,5.442,7.169,9.51,11.1]) {
   for(const s of [1,-1]) {
     if(s>0 && x>8)continue
     hedge(x,s*.912,.45,.22,jade,.148)
@@ -421,16 +471,90 @@ for(const x of [-10.7,-8.668,-6.16,-4.948,-3.61,-2.276,-.705,.87,2.345,3.405,5.4
 }
 for(let j=0;j<26;j++){
   const x=-11.19+j*.89
-  if(x<-9.518 || x>7.77 || (x>-.58&&x<3.57) ||(x>-7.89&&x<-4.11)) continue
+  if(x<-9.518 || x>7.77 || (x>-.58&&x<3.57) ||(x>-7.89&&x<-4.11) || (x>-4.1&&x<-.4)) continue
   tree(x,1.57+rand()*.29,.776+rand()*.563,j%4)
   if(j%2)hedge(x+.425,1.75,.33,.43)
 }
 for(let j=0;j<11;j++) {
   const x=-4.433+j*1.041
-  if(x>-.62&&x<3.66)continue
+  if((x>-.62&&x<3.66) || (x>-4.1&&x<-.4))continue
   tree(x,-1.64,.73+rand()*.62,(j+2)%4)
   hedge(x+.385,-1.833,.347,.73)
 }
+// Nhà tù Hỏa Lò: French-colonial ochre prison landmark in the central plaza with open barred yard for jailed pawns.
+at(-2.30,0,-0.15,0,()=>{
+  const ochre=0xe8b94d,trim=0xf6df9b,stone=0xd5c9b0,curb=0xa99272,tileR=0xc84d31,iron=0x27303d,dark=0x26222d
+  // Stepped courtyard plinth (top surface at y = 0.20)
+  slab(curb,0,.095,.02,2.84,.11,2.50,.11,.02)
+  slab(stone,0,.168,.02,2.66,.068,2.32,.07,.012)
+  box(stone,0,.1705,.02,2.54,.068,2.20,null,.14)
+  for(let k=-1;k<=1;k++)box(0xbca98b,k*.64,.203,.12,.03,.008,1.58)
+  for(const z of [-.22,.36])box(0xbca98b,0,.203,z,2.18,.008,.03)
+  // Rear historic Hỏa Lò cellblock facade with barred arched windows and tiled roof
+  box(0x9a5b3c,0,.27,-.86,2.56,.14,.56)
+  box(ochre,0,.64,-.86,2.52,.64,.52,null,.16)
+  box(trim,0,.97,-.86,2.60,.065,.58)
+  for(const px of [-1.24,-.42,.42,1.24])box(trim,px,.62,-.59,.11,.66,.06)
+  for(const wx of [-.84,0,.84]){
+    glow(162,()=>{
+      box(dark,wx,.66,-.59,.30,.34,.04)
+      trunk(dark,wx,.82,-.59,.15,.04,.15,12,[pi/2,0,0])
+    })
+    emit(wx,.68,-.48,1.0,.64,.24,1.85,.62)
+    for(const bx of [-.08,0,.08])rod(iron,[wx+bx,.50,-.565],[wx+bx,.93,-.565],.014)
+    box(trim,wx,.49,-.57,.34,.04,.07)
+  }
+  for(const f of [-1,1])box(tileR,0,1.12,-.86+f*.16,2.68,.085,.42,[f*.46,0,0])
+  box(0x9b3622,0,1.24,-.86,2.72,.075,.09)
+  // Corner guard watchtower at back-left
+  at(-1.12,0,-.94,0,()=>{
+    box(0x9a5b3c,0,.32,0,.56,.26,.56)
+    box(ochre,0,.90,0,.50,.92,.50,null,.18)
+    box(trim,0,1.34,0,.58,.08,.58)
+    glow(162,()=>{
+      box(dark,0,1.19,.245,.30,.20,.04)
+      box(dark,.245,1.19,0,.04,.20,.30)
+    })
+    emit(0,1.18,.36,1.0,.68,.28,1.95,.65)
+    trunk(tileR,0,1.56,0,.44,.36,.04,4,[0,pi/4,0])
+    ball(gold,0,1.76,0,.055)
+  })
+  // Side ochre perimeter walls with terracotta coping
+  for(const s of [-1,1]){
+    box(0x9a5b3c,s*1.26,.26,.22,.16,.14,1.72)
+    box(ochre,s*1.26,.54,.22,.14,.46,1.68,null,.18)
+    box(tileR,s*1.26,.80,.22,.20,.08,1.74)
+    box(trim,s*1.26,.56,1.06,.22,.72,.22)
+    box(tileR,s*1.26,.95,1.06,.26,.07,.26)
+  }
+  // Front low wall + dark iron vertical prison bars so jailed pawns stand visibly behind bars
+  for(const s of [-1,1]){
+    box(ochre,s*.86,.30,1.06,.72,.22,.14)
+    box(trim,s*.86,.42,1.06,.76,.045,.18)
+    box(iron,s*.86,.86,1.06,.74,.035,.04)
+    box(iron,s*.86,.64,1.06,.74,.025,.03)
+    for(let k=0;k<5;k++)rod(iron,[s*(.54+k*.145),.43,1.06],[s*(.54+k*.145),.88,1.06],.019)
+  }
+  // Iconic central arched Hỏa Lò gatehouse + sign pediment (facing +Z)
+  for(const s of [-1,1]){
+    box(ochre,s*.46,.66,1.06,.20,.92,.22)
+    box(trim,s*.46,1.08,1.06,.25,.07,.27)
+    // French-colonial iron-bracket amber gate lanterns
+    rod(iron,[s*.46,.96,1.16],[s*.46,.96,1.24],.013)
+    box(iron,s*.46,.99,1.24,.105,.03,.105)
+    glow(250,()=>box(0xffe28a,s*.46,.91,1.24,.085,.11,.085))
+    box(iron,s*.46,.845,1.24,.095,.022,.095)
+    emit(s*.46,.89,1.28,1.0,.74,.32,2.35,.98)
+  }
+  emit(0,.82,.88,1.0,.70,.30,2.15,.82)
+  box(ochre,0,1.14,1.06,1.38,.36,.22)
+  box(trim,0,1.34,1.06,1.46,.07,.26)
+  box(tileR,0,1.43,1.06,1.52,.11,.30)
+  // Iron barred gate across entrance
+  box(iron,0,.86,1.06,.76,.035,.04)
+  box(iron,0,.58,1.06,.76,.025,.03)
+  for(let k=-2;k<=2;k++)rod(iron,[k*.145,.22,1.06],[k*.145,.90,1.06],.018)
+})
 for(const x of [-11.22,-10.214,-5.285,6.938,11.157])tree(x,-1.721,.938,1)
 for(const x of [-9.159,-6.33,1.044,2.188])lamp(x,-1.304,.746)
 for(const x of [-4.106,1.772])flag(x,1.974,1.42,.66)
@@ -474,7 +598,9 @@ at(-10.427,0,1.592,0,()=>{
   box(0xffb421,0,.514,0,1.636,.443,.677)
   box(0xe95727,0,.357,0,1.673,.077,.688)
   box(cream,0,.753,0,1.701,.065,.733)
-  box(0x58afc9,0,.978,-.291,1.429,.402,.043)
+  glow(175,()=>box(0x58afc9,0,.978,-.291,1.429,.402,.043))
+  glow(250,()=>ball(0xfff3b0,0,1.16,.16,.052))
+  emit(0,1.10,.28,1.0,.76,.36,2.05,.95)
   box(0xe7c289,0,.924,-.067,1.498,.039,.464)
   for(let i=-2;i<=2;i++){
     ball(0xe98924,.229*i,1.067,-.014,.101,.09,.143,8,[-.41,0,.21])
@@ -501,6 +627,9 @@ for(const x of [-7.062,-5.338])trunk(wood,x,.204,6.186,.041,.458)
 trunk(0x62677b,9.419,.134,1.949,.126,.269,.094,12)
 for(let j=0;j<8;j++)trunk(j%2?red:milk,9.419,.185+j*.164,1.949,.068,.165,.068,12)
 box(0x074092,9.419,1.469,1.949,2.865,.984,.083,[-.26,0,0])
+box(0x27303d,9.419,2.02,2.08,.65,.04,.18)
+glow(250,()=>box(0xfff6d0,9.419,1.99,2.11,.56,.032,.08))
+emit(9.419,1.85,2.28,.95,.92,.78,1.95,.82)
 for(const x of [8.157,10.696]){
   hedge(x,1.854,.679,.57,jade)
   tree(x,1.662,.708,3)
@@ -548,13 +677,13 @@ for(const i of [-1,1]) {
   slab(0xcc3833,x,.258,0,.879,.39,.429,.067,.029)
   box(0xffe5b0,x,.295,0,.889,.162,.473)
   for(const side of [-1,1]) {
-    for(let k=-2;k<=2;k++) box(0x175073,x+.151*k,.328,side*.244,.113,.126,.035)
+    glow(185,()=>{ for(let k=-2;k<=2;k++) box(0x175073,x+.151*k,.328,side*.244,.113,.126,.035) })
     box(0x2271ae,x,.152,side*.224,.902,.076,.044)
     for(const s of [-1,1])trunk(navy,x+.27*s,.048,side*.169,.088,.043,.09,9,[pi/2,0,0])
   }
   slab(milk,x,.487,0,.912,.092,.465,.077,.026)
   box(navy,x+i*.467,.307,0,.033,.167,.333)
-  for(const s of [-1,1])ball(0xffdd61,x+i*.482,.176,.12*s,.037)
+  glow(250,()=>{ for(const s of [-1,1])ball(0xffdd61,x+i*.482,.176,.12*s,.037) })
 }
 start('duck')
 // Paddle boat
@@ -589,12 +718,14 @@ trunk(red,0,1.467,0,.129,.087,.021,20)
 
 require('./heroes.cjs')({loft,start,at,box,ball,trunk,rod,rim})
 const chunks=[], info=[]
-for(const [name,{v,n,rgb,i}] of Object.entries(assets)){
+for(const [name,{v,n,rgb,em,i}] of Object.entries(assets)){
   info.push([name,v.length/3,i.length])
   chunks.push(Buffer.from(Float32Array.from(v).buffer),Buffer.from(Float32Array.from(n).buffer),
-    Buffer.from(Uint8Array.from(rgb).buffer),Buffer.from(Uint32Array.from(i).buffer))
+    Buffer.from(Uint8Array.from(rgb).buffer),Buffer.from(Uint8Array.from(em).buffer),
+    Buffer.from(Uint32Array.from(i).buffer))
 }
 fs.mkdirSync('build/typhu',{recursive:true})
 fs.writeFileSync('build/typhu/meshes.json',JSON.stringify(info))
 fs.writeFileSync('build/typhu/meshes.bin',Buffer.concat(chunks))
-console.log(info)
+fs.writeFileSync('build/typhu/lights.json',JSON.stringify(lights))
+console.log(info, 'lights:', lights.length)

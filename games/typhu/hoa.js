@@ -23,18 +23,18 @@ const PhoHoa=(()=>{
     g.phase='hoa'
     g.hoa={stage:'bet',order,bets:g.bank.map((v,i)=>g.out[i]||!v?{side:-1,n:0}:null),
       paid:g.bank.map(()=>0),pending:-1,actor:-1,dice:[],fold:[],delta:[]}
-    g.until=now+8000
+    g.until=now+15000
     if(g.online){
-      // Everyone gets eight full seconds, including clients watching the longest move.
+      // Everyone gets fifteen full seconds, including clients watching the longest move.
       g.hoa.stage='shake'
-      g.until=now+2200+232*g.last.steps
+      g.until=now+2200+190*g.last.steps
     }
     if(g.hoa.bets.every(Boolean))resume(g,now)
   }
   function resume(g,now){
     g.hoa=null
     g.phase=g.out.filter(v=>!v).length>1?'manage':'end'
-    g.until=g.phase==='end'?0:now+15000
+    g.until=g.phase==='end'?0:now+12000
   }
   function match(g,now,rng){
     const h=g.hoa
@@ -48,7 +48,7 @@ const PhoHoa=(()=>{
     })
     h.queue=[0,1].map(d=>g.bank.map((_,i)=>i).filter(i=>h.bets[i].side===d&&g.bank[i]>=3&&!g.out[i]))
     h.side=totals[0]===totals[1]?Math.floor(rng()*2):Number(totals[1]<totals[0])
-    h.stage='raise';g.until=now+12000
+    h.stage='raise';g.until=now+20000
     advance(g,now,rng)
   }
   function advance(g,now,rng){
@@ -64,12 +64,12 @@ const PhoHoa=(()=>{
     h.pending=h.actor=-1
     h.dice=Array.from({length:3},()=>1+Math.floor(rng()*6))
     h.fold=h.paid.map((n,i)=>n<=1||g.out[i]?false:null)
-    h.stage='peek';g.until=now+5000
+    h.stage='peek';g.until=now+12000
     if(!h.fold.includes(null))settle(g,now)
   }
   function settle(g,now){
     const h=g.hoa
-    h.stage='result';g.until=now+6000
+    h.stage='result';g.until=now+8000
     h.win=Number(sum(h.dice)>10)
     h.fold=h.fold.map(Boolean)
     const winners=h.order.filter(i=>!h.fold[i]&&h.bets[i].side===h.win)
@@ -117,7 +117,7 @@ const PhoHoa=(()=>{
       if(h.stage==='raise'&&g.out[h.actor]){advance(g,now,rng);g.rev++}
       return
     }
-    if(h.stage==='shake'){h.stage='bet';g.until=now+8000}
+    if(h.stage==='shake'){h.stage='bet';g.until=now+15000}
     else if(h.stage==='bet')match(g,now,rng)
     else if(h.stage==='raise')peek(g,now,rng)
     else if(h.stage==='peek')settle(g,now)

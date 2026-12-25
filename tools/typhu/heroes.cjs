@@ -311,4 +311,202 @@ module.exports=({loft,start,at,box,ball,trunk,rod,rim})=>{
   bead(0x379aff,.527,.897,.246,.127,.119,.097)
   bead(0x39b7ff,.467,1.007,.248,.051,.116,.071,.094)
   for(let j=0;j<3;j++)bead(0x57c3ff,.561,.838+j*.055,.31,.082,.031,.043)
+
+  // Trần Tiger. Silver combed-back hair, dark sporty shades, goatee, white shirt, yellow-red striped scarf, pointing finger & orb.
+  start('hero4')
+  const gray=0x9ba3b0,silver=0xdce2ec
+  legs(K);shoes(K,0x5a6270)
+  trunk(W,0,.64,0,.282,.42,.218,20)
+  both(s=>rod(W,[s*.1,.84,.13],[s*.02,.76,.22],.045,.035))
+  for(let j=0;j<3;j++)bead(0xc8d2de,0,.71-.085*j,.22,.014)
+  // Yellow scarf with 3 red vertical stripes draped down both sides + neck collar
+  rim(0xffd026,0,.855,.01,.205,.048,[pi/2-.18,0,0],20)
+  both(s=>{
+    box(0xffd026,s*.145,.595,.236,.122,.43,.042,[.06,0,-s*.04])
+    for(const dx of [-.032,0,.032])box(0xe62925,s*.145+dx,.595,.259,.017,.425,.012,[.06,0,-s*.04])
+    for(let f=-2;f<=2;f++)rod(f%2?0xe62925:0xffd026,[s*.145+f*.022,.378,.246],[s*.145+f*.022,.325,.252],.011,.009)
+  })
+  // Head, combed-back silver hair, angry brows, stern frown, wispy chin goatee
+  head(1.285,S,gray)
+  bead(S,0,1.34,.22,.37,.18,.24) // higher receding forehead
+  bead(gray,0,1.62,-.04,.46,.22,.42)
+  both(s=>{
+    rod(0x4a4f59,[s*.07,1.42,.41],[s*.28,1.46,.35],.024,.018) // furrowed brows
+    // Sporty silver-framed dark black sunglasses
+    at(s*.185,1.31,.425,s*.16,()=>{
+      bead(silver,0,0,0,.175,.102,.038)
+      bead(0x14161e,0,0,.022,.145,.074,.026)
+      bead(0x6c7a8e,-.045,.02,.044,.035,.014,.006,-.3)
+    })
+  })
+  rod(silver,[-.05,1.325,.445],[.05,1.325,.445],.022)
+  line(0x6e2b27,.017,[-.11,1.08,.405],[0,1.115,.42],[.11,1.08,.405]) // stern frown
+  for(let g=-2;g<=2;g++)rod(silver,[g*.022,1.015,.395],[g*.026,.935,.405],.012,.003) // goatee
+  // Right arm pointing forward, left arm holding golden prophecy orb
+  rod(W,[-.24,.77,0],[-.39,.68,.21],.098,.078)
+  hand(-.405,.675,.235,S,-1)
+  rod(S,[-.41,.685,.27],[-.43,.715,.42],.028,.018)
+  rod(W,[.24,.77,0],[.37,.63,.17],.098,.078)
+  hand(.385,.615,.22,S,1)
+  bead(G,.395,.695,.285,.088)
+  bead(Y,.375,.725,.33,.032)
+
+  // Jack J97. Emerald-teal blazer, white tee, 7/3 hair with ash-blonde tips, silver cross earring, mic & fireflies.
+  start('hero5')
+  const teal=0x168d83,brown=0x463129,ash=0xd8cb9e
+  legs(K);shoes(W,teal)
+  trunk(W,0,.64,0,.252,.41,.198,20)
+  both(s=>{
+    box(teal,s*.165,.63,.02,.18,.40,.22,[0,0,0])
+    rod(teal,[s*.09,.83,.16],[s*.08,.56,.195],.042,.028)
+  })
+  box(teal,0,.64,-.11,.36,.40,.14)
+  line(silver,.011,[-.09,.81,.16],[0,.74,.195],[.09,.81,.16])
+  head(1.275,L,brown)
+  both(s=>eye(s*.16,1.255,.405))
+  both(s=>rod(brown,[s*.08,1.38,.39],[s*.26,1.37,.35],.018,.014))
+  line(0x8c4246,.014,[-.07,1.09,.41],[0,1.07,.42],[.07,1.09,.41]) // gentle smile
+  // 7/3 parted wavy hair + ash-blonde highlight bangs
+  bead(brown,-.14,1.67,.06,.27,.19,.34,.26)
+  bead(brown,.18,1.66,.06,.23,.18,.33,-.32)
+  rod(brown,[-.14,1.62,.21],[-.27,1.40,.35],.085,.028)
+  rod(ash,[-.21,1.50,.29],[-.28,1.37,.365],.048,.014)
+  rod(brown,[.16,1.61,.21],[.28,1.40,.35],.075,.025)
+  rod(ash,[.22,1.50,.29],[.29,1.37,.365],.044,.014)
+  // Silver cross earring on left ear
+  rod(silver,[.47,1.12,.04],[.47,.99,.04],.012)
+  rod(silver,[.435,1.04,.04],[.505,1.04,.04],.011)
+  // Right hand holding stage mic, two glowing yellow fireflies
+  rod(teal,[-.22,.77,0],[-.34,.66,.20],.088,.072)
+  hand(-.33,.69,.24,L,-1)
+  rod(silver,[-.31,.65,.25],[-.23,.83,.34],.024,.022)
+  bead(G,-.22,.85,.35,.046)
+  bead(0xb6c2ce,-.21,.89,.37,.058)
+  rod(teal,[.22,.77,0],[.34,.55,.08],.088,.072)
+  hand(.35,.52,.10,L,1)
+  for(const [fx,fy,fz] of [[-.52,1.04,.22],[.52,.98,.18]]){
+    bead(Y,fx,fy,fz,.046,.042,.046)
+    both(s=>bead(W,fx+s*.04,fy+.035,fz-.01,.036,.016,.01,-s*.45))
+  }
+
+  // Huấn Hoa Hồng. Stocky burgundy polo, thick chunky gold chain, gold watch, red book, #1 finger.
+  start('hero6')
+  const burg=0x8c1e32
+  legs(K);shoes(K,G)
+  trunk(burg,0,.64,0,.31,.43,.245,20)
+  bead(burg,0,.81,0,.29,.11,.23)
+  both(s=>{
+    rod(burg,[s*.11,.84,.14],[s*.02,.76,.24],.044,.032)
+    bead(burg,s*.27,.76,0,.115)
+  })
+  // Thick chunky gold chain necklace
+  for(let j=-5;j<=5;j++){
+    const a=j*.22
+    bead(G,.21*Math.sin(a),.82-.07*Math.cos(a),.23*Math.cos(a),.048,.044,.044)
+  }
+  head(1.27,S,K)
+  bead(S,0,1.15,.03,.47,.27,.43) // square broad jaw
+  both(s=>{
+    eye(s*.16,1.255,.41)
+    rod(K,[s*.07,1.38,.395],[s*.27,1.39,.35],.024,.019)
+  })
+  line(0x783430,.016,[-.085,1.08,.41],[.01,1.07,.425],[.095,1.105,.405]) // confident smirk
+  bead(K,0,1.65,-.03,.46,.21,.41) // sharp fade undercut top
+  // Right hand holding red hardcover book, left hand pointing up #1 with gold watch
+  rod(burg,[-.28,.78,0],[-.39,.58,.14],.105,.088)
+  box(R,-.34,.53,.25,.16,.24,.07,[.15,.08,.12])
+  box(W,-.32,.53,.21,.13,.21,.045,[.15,.08,.12])
+  hand(-.40,.54,.27,S,-1)
+  rod(burg,[.28,.78,0],[.42,.68,.16],.105,.088)
+  rim(G,.42,.69,.17,.066,.024,[.4,.2,0]) // gold watch
+  hand(.43,.73,.21,S,1)
+  rod(S,[.45,.81,.22],[.47,.97,.23],.028,.02)
+
+  // Bà Tân Vlog. Royal-blue white-polka-dot shirt, dark headscarf + bun, happy eyes, giant steaming steel pot.
+  start('hero7')
+  const royal=0x1e66c8,scarf=0x2d3556,pot=0xcad4e0
+  legs(K);both(s=>at(s*.16,.09,s*.04,s*.25,()=>{bead(0x40332e,0,0,.02,.135,.045,.19);bead(S,0,.04,.02,.11,.05,.16)}))
+  trunk(royal,0,.63,0,.275,.41,.225,20)
+  bead(royal,0,.81,0,.26,.09,.21)
+  // Crisp white polka dots across shirt & sleeves
+  for(const [dx,dy,dz] of [[-.15,.77,.20],[0,.80,.21],[.15,.77,.20],[-.18,.56,.20],[0,.58,.23],[.18,.56,.20],[-.14,.65,-.20],[.14,.65,-.20],[-.28,.72,.08],[.28,.72,.08]]){
+    bead(W,dx,dy,dz,.032,.032,.024)
+  }
+  head(1.26,S,0x585f6b)
+  bead(0x585f6b,-.24,1.16,-.32,.15,.15,.15) // back bun
+  rim(scarf,0,1.44,-.02,.46,.085,[pi/2-.22,0,0],24) // headscarf
+  rod(scarf,[-.42,1.34,-.08],[-.56,1.24,-.16],.042,.015)
+  both(s=>{
+    eye(s*.165,1.255,.395,true) // happy crinkled smiling eyes
+    bead(0xff8478,s*.28,1.16,.33,.068,.038,.024)
+  })
+  grin(0,1.115,.415,.92)
+  // Arms holding giant oversized stainless-steel pot full of steaming food
+  both(s=>{
+    rod(royal,[s*.24,.74,.02],[s*.33,.60,.26],.095,.075)
+    bead(W,s*.29,.67,.15,.03)
+    hand(s*.32,.59,.30,S,s)
+  })
+  trunk(pot,.04,.60,.45,.29,.22,.29,24)
+  rim(silver,.04,.71,.45,.29,.02,[pi/2,0,0],24)
+  both(s=>rim(silver,.04+s*.32,.66,.45,.05,.014,[0,pi/2,0],12))
+  trunk(0xf7c85c,.04,.69,.45,.26,.04,.26,20) // noodles/broth
+  bead(0xff5e44,-.05,.72,.48,.065,.045,.055) // shrimp
+  bead(0xffe042,.12,.72,.42,.06,.045,.05) // corn
+  bead(0x3ba842,.06,.73,.54,.045,.035,.045) // greens
+  for(let k=0;k<3;k++)bead(W,.01+.05*k,.84+.06*k,.44,.028,.05,.028) // steam puffs
+
+  // Cảnh Sát Giao Thông (CSGT). Vietnamese golden-khaki uniform, peaked kepi cap with red band & star, sunglasses, traffic baton.
+  start('hero8')
+  const khaki=0xe0ae38,khakiDark=0xbe8d24,leather=0x38241d,visor=0x1b2232
+  legs(khakiDark);shoes(K,W)
+  trunk(khaki,0,.64,0,.285,.42,.23,20)
+  bead(khaki,0,.81,0,.265,.09,.215)
+  // Collar, dark necktie, brass buttons & chest pockets
+  both(s=>{
+    rod(khaki,[s*.11,.85,.13],[s*.03,.79,.22],.038,.026)
+    box(khakiDark,s*.115,.71,.205,.11,.10,.035)
+    box(R,s*.215,.85,0,.13,.032,.075,[0,0,-s*.18]) // red epaulettes
+    bead(G,s*.215,.87,0,.022)
+  })
+  box(N,0,.71,.242,.058,.23,.028) // necktie
+  // Leather waist belt + diagonal cross-belt + brass buckle
+  rim(leather,0,.49,0,.282,.042,[pi/2,0,0],20)
+  box(G,0,.49,.315,.095,.075,.035)
+  line(leather,.026,[-.19,.84,.20],[0,.67,.268],[.21,.50,.282])
+  line(leather,.024,[-.19,.84,-.19],[0,.67,-.248],[.21,.50,-.262])
+  // Silver whistle cord & badge on chest
+  bead(0xcbd5e1,.13,.75,.25,.032,.024,.028)
+  head(1.275,S,K)
+  // Sleek dark aviator sunglasses with gold rims & glare
+  both(s=>{
+    at(s*.185,1.265,.395,s*.35,()=>{
+      bead(G,0,0,0,.175,.118,.034)
+      bead(0x1b263b,0,.003,.016,.158,.102,.03)
+      bead(0x7dd3fc,-.04,.028,.042,.022,.052,.008,-.48)
+    })
+  })
+  rod(G,[-.04,1.295,.42],[.04,1.295,.42],.018)
+  grin(0,1.12,.415,.78)
+  // Iconic peaked CSGT kepi cap (golden crown, red band, glossy black visor, gold star)
+  trunk(R,0,1.55,.01,.44,.09,.44,24) // red cap band
+  trunk(khaki,0,1.69,.01,.45,.19,.52,24) // flared ochre crown
+  bead(khaki,0,1.78,.01,.50,.07,.48)
+  bead(visor,0,1.51,.36,.36,.045,.26) // glossy black peak visor
+  disc(R,0,1.65,.47,.082,.03)
+  star(0,1.65,.495,.068,Y)
+  // Right arm raised in STOP gesture
+  rod(khaki,[-.26,.78,0],[-.40,.72,.20],.095,.075)
+  rod(khaki,[-.40,.72,.20],[-.43,.90,.28],.082,.068)
+  hand(-.43,.95,.30,S,-1)
+  // Left arm holding red-and-white striped traffic baton
+  rod(khaki,[.26,.78,0],[.38,.64,.19],.095,.075)
+  hand(.39,.62,.23,S,1)
+  const b0=[.39,.56,.26],b1=[.47,1.08,.36]
+  for(let k=0;k<6;k++){
+    const f0=k/6,f1=(k+1)/6
+    const p0=b0.map((v,j)=>v+(b1[j]-v)*f0),p1=b0.map((v,j)=>v+(b1[j]-v)*f1)
+    rod(k===0?K:k%2?R:W,p0,p1,.034,.034,10)
+  }
+  bead(R,.47,1.09,.36,.036)
 }

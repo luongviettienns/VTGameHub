@@ -4,7 +4,7 @@ const PhoRules = (() => {
   const special=new Set([1,7,8,10,14,16,17,20,22,25,27,31,33,37,40,43,45,47,49,54,55,58,63,64])
   const plots=stops.map((_,i)=>!special.has(i+1))
   const modes=['R','B','Y']
-  const roundRange=[6,50],roundPresets=[12,16,20,24],defaultRounds=20
+  const roundRange=[12,60],roundPresets=[20,36,48,56],defaultRounds=36
   const validRounds=n=>Number.isInteger(n)&&n>=roundRange[0]&&n<=roundRange[1]
   const rounds=g=>typeof g==='object'&&g&&validRounds(g.rounds)?g.rounds:defaultRounds
   function create(count,first=0,totalRounds=defaultRounds){
@@ -12,12 +12,12 @@ const PhoRules = (() => {
     if(!validRounds(totalRounds))throw Error('Invalid rounds')
     return {count,first,rounds:totalRounds,turn:0,current:first,phase:'choose',last:null,built:false,
       pos:Array(count).fill(0),bank:Array(count).fill(10),
-      owner:Array(stops.length).fill(-1),house:Array(stops.length).fill(false)}
+      owner:Array(stops.length).fill(-1),house:Array(stops.length).fill(0)}
   }
 
   // Find the first eligible target ahead and the shortest distance in either direction.
   function around(pos,bank,i){
-    let victim=-1,nearest=7,distance=stops.length
+    let victim=-1,nearest=10,distance=stops.length
     for(let k=0;k<pos.length;k++)if(k!==i){
       const gap=(pos[k]-pos[i]+stops.length)%stops.length
       distance=Math.min(distance,gap,stops.length-gap)
@@ -28,23 +28,24 @@ const PhoRules = (() => {
 
   function resolve(count,mode,a,b,start,near,bank){
     const duel=count===2
-    const steps=mode==='R'?a:mode==='B'?b:a+b
+    const steps=mode==='R'?a+3:mode==='B'?b+3:a+b+4
     const end=(start+steps)%stops.length
     const victim=mode==='R' && near.nearest<=steps ? near.victim : -1
     const stolen=victim<0?0:Math.min(bank[victim],!duel&&near.nearest===steps?2:1)
     let bonus=0
-    if(mode==='R' && victim<0 && (duel?near.distance>=8&&a>=4:a>=4))bonus=1
-    if(mode==='Y' && (a===b||steps>=11))bonus=1
+    if(mode==='R' && victim<0 && (duel?near.distance>=10&&a>=4:a>=4))bonus=1
+    if(mode==='Y' && (a===b||steps>=15))bonus=2
     const lap=end<start?(count===4?2:3):0
     const price=mode==='B'?1:2
     const landRent=mode==='B'?0:1
     const houseRent=mode==='B'?(duel?2:1):3
-    return {mode,a,b,steps,end,victim,stolen,bonus,lap,price,landRent,houseRent}
+    const villaRent=mode==='B'?(duel?4:3):5
+    return {mode,a,b,steps,end,victim,stolen,bonus,lap,price,landRent,houseRent,villaRent}
   }
 
   function preview(start,mode,random=Math.random){
     const a=1+Math.floor(random()*6),b=1+Math.floor(random()*6)
-    const steps=mode==='R'?a:mode==='B'?b:a+b
+    const steps=mode==='R'?a+3:mode==='B'?b+3:a+b+4
     return {mode,a,b,steps,end:(start+steps)%stops.length}
   }
   function roll(g,mode,random=Math.random){
@@ -56,11 +57,12 @@ const PhoRules = (() => {
     return g.last
   }
   function pay(g,i,fee){
-    // Sell buildings before lots, in board order. No debt or negative balances.
-    for(const kind of ['house','owner']){
+    // Sell buildings (tier 2 -> tier 1) before lots, in board order. No debt or negative balances.
+    for(const tier of [2,1,0]){
       for(let k=0;k<stops.length&&g.bank[i]<fee;k++){
-        if(g.owner[k]!==i || (kind==='house'&&!g.house[k]))continue
-        g[kind][k]=kind==='house'?false:-1
+        if(g.owner[k]!==i || (tier&&Number(g.house[k])!==tier))continue
+        if(tier)g.house[k]=tier-1
+        else g.owner[k]=-1
         g.bank[i]+=2
       }
     }
@@ -68,6 +70,15 @@ const PhoRules = (() => {
     g.bank[i]-=paid
     return paid
   }
+  const districtOf=x=>Math.floor(x/8)
+  function districtCount(g,owner,tile){
+    if(owner<0)return 0
+    const start=districtOf(tile)*8
+    let n=0
+    for(let k=start;k<start+8;k++)if(g.owner[k]===owner)n++
+    return n
+  }
+  const hasCombo=(g,tile)=>g.owner[tile]>=0&&districtCount(g,g.owner[tile],tile)>=3
   function arrive(g){
     if(g.phase!=='moving')return false
     const i=g.current,move=g.last,x=move.end
@@ -78,29 +89,40 @@ const PhoRules = (() => {
     if(x===42)g.bank[i]+=3
     const other=g.owner[x]
     if(other>=0&&other!==i){
-      move.rent=pay(g,i,g.house[x]?move.houseRent:move.landRent)
+      const level=Number(g.house[x])
+      let fee=level===2?move.villaRent:level?move.houseRent:move.landRent
+      if(fee>0&&hasCombo(g,x)){fee+=1;move.combo=true}
+      if(g.cap?.[i]&&fee>1){g.cap[i]=false;fee=1;move.capped=true}
+      move.rent=pay(g,i,fee)
       g.bank[other]+=move.rent
     }
     g.phase='manage'
     return true
   }
+  const buyPrice=g=>Math.max(0,(g.last?.price??2)-(g.discount?.[g.current]?1:0))
+  const buildCost=(g,x)=>Math.max(0,(Number(g.house[x])?3:2)-(g.discount?.[g.current]?2:0))
   function canBuy(g){
     const i=g.current,x=g.pos[i]
-    return g.phase==='manage'&&plots[x]&&g.owner[x]===-1&&g.bank[i]>=g.last.price
+    return g.phase==='manage'&&plots[x]&&g.owner[x]===-1&&g.bank[i]>=buyPrice(g)
   }
   function buy(g){
     if(!canBuy(g))return false
-    g.owner[g.pos[g.current]]=g.current
-    g.bank[g.current]-=g.last.price
+    const i=g.current,cost=buyPrice(g)
+    g.owner[g.pos[i]]=i
+    g.bank[i]-=cost
+    if(g.discount?.[i])g.discount[i]=false
     return true
   }
   function canBuild(g,x){
-    return Number.isInteger(x)&&x!==g.deal&&g.phase==='manage'&&!g.built&&g.bank[g.current]>=2&&g.owner[x]===g.current&&!g.house[x]
+    const level=Number(g.house[x])
+    return Number.isInteger(x)&&x!==g.deal&&g.phase==='manage'&&!g.built&&!g.jail?.[g.current]&&!g.last?.jailedTurn&&g.owner[x]===g.current&&level<2&&g.bank[g.current]>=buildCost(g,x)
   }
   function build(g,x){
     if(!canBuild(g,x))return false
-    g.house[x]=g.built=true
-    g.bank[g.current]-=2
+    const i=g.current,level=Number(g.house[x]),cost=buildCost(g,x)
+    g.house[x]=level+1;g.built=true
+    g.bank[i]-=cost
+    if(g.discount?.[i])g.discount[i]=false
     return true
   }
   function finish(g){
@@ -119,15 +141,16 @@ const PhoRules = (() => {
     const list=g.bank.map((cash,i)=>({i,cash,land:0,houses:0,total:cash}))
     g.owner.forEach((i,t)=>{
       if(i<0)return
+      const level=Number(g.house[t])
       list[i].land++
-      if(g.house[t])list[i].houses++
-      list[i].total+=g.house[t]?4:2
+      list[i].houses+=level
+      list[i].total+=2+2*level
     })
     const compare=(a,b)=>b.total-a.total||b.land-a.land||b.houses-a.houses
     list.sort((a,b)=>Number(!!g.out?.[a.i])-Number(!!g.out?.[b.i])||compare(a,b))
     for(const row of list)row.winner=!g.out?.[row.i]&&compare(row,list[0])===0
     return list
   }
-  return {plots,modes,rounds,roundPresets,roundRange,defaultRounds,validRounds,create,preview,around,resolve,roll,pay,arrive,canBuy,buy,canBuild,build,finish,ranking}
+  return {plots,modes,rounds,roundPresets,roundRange,defaultRounds,validRounds,districtOf,districtCount,hasCombo,buyPrice,buildCost,create,preview,around,resolve,roll,pay,arrive,canBuy,buy,canBuild,build,finish,ranking}
 })()
 if(typeof module!=='undefined')module.exports=PhoRules

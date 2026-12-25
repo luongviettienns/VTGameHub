@@ -3,15 +3,19 @@
 - **Goal**: VTGameHub — multiplayer web mini board game hub for 2–4 friends (Node.js + `ws`, SQLite rooms, Render auto-deploy from `main`): Guess Who (`games/guess`), Bom Nổ (`games/ember`), XẠO! (`games/xao`), Tỷ Phú Phố Việt (`games/typhu`).
 - **Decisions**:
   - Flow: Hub (`/`) -> Game page -> Create/Join room (`?room=CODE`), host-controlled game switching, `vt.gfx` quality tiers (`low`/`medium`/`high`).
-  - Tỷ Phú Phố Việt: keep 4 distinct 3D heroes always visible in all POVs with overhead seat-colored nickname pills (replacing `seatPin` numbers) and a dedicated `?` HUD Quick Guide separate from the full `Book` rulebook.
+  - Tỷ Phú Phố Việt: default `36` rounds (`roundRange = [12, 60]`, presets `[20, 36, 48, 56]`), Lv2 houses (`house` `0|1|2`), 6-round skill cooldown, Chiếu Hoa `15s/20s/12s/8s`, 9-hero `3×3` grid `draftHud`.
+  - Hỏa Lò & CSGT: 3D Nhà tù Hỏa Lò landmark at board center (`-2.30, -0.15`), tile #49 (`index 48`) = Chốt CSGT, card #7 = Còng Số 8 (`cuff`, before `shield`), bail `2v` / escape roll `5–6`; Hero #9 Cảnh Sát GT (`hero8`, `police` skill jails ≤12 tiles +1v fine on odd uses / 1st use in 2p, immune to tile #49 +2v duty, 0v free bail, +1v commission on rivals' bail or failed escape).
+  - Same-Tile RPS Duel (`phase: 'rps'`, `Show.rps`): landing on an occupied non-jailed tile opens a 10s sealed 3D chibi Kéo Búa Bao clash with optional extra bet (`+0/+1/+2v`), matched stake `1v + min(extraA, extraB)` (0-cash loser gives winner +1v bank cheer), tie awards `+1v` to both.
+  - District Combo (`PhoRules.hasCombo`): all 8 districts have 5 plots each; owning ≥3 plots in the same district grants `+1v` rent on all owned tiles in that district (whenever base rent > 0), golden glow + `★` pip on board, and unlock cut-in.
+  - Visual & Audio Polish: upgraded `build/typhu/hero8.png` to vinyl-toy 3D portrait; offline Embree raytraced night GI (`97` architectural + two-way car spotlight/taillight emitters in `sculpt.cjs` → `light.py` → `nightColor` in `city.js`) + `uDusk` day-to-night progression + `stageMat` daytime material for isolated 3D stages (RPS, Victory podium, Portrait viewer) + 3D hero proximity bounce (`heroMat`), volumetric car beams, and active-turn overhead spotlight beam (`uTurnPos`/`uTurnOn`, day & night, `9` draw calls); dedicated Web Audio SFX (`whistle`, `rpsBeat0..2`, `combo`); compressed `extras.webp` to `1.85 MiB` (trimmed unused `round*`/`skill*` sprites, added `fee6`).
 - **Done**:
-  - All 4 games live with shared server (`games/ember/server.cjs`, `shared/rooms.cjs`), invite links, `101/101` `npm test` + `check_hud.py` (39 layouts) + Chrome smoke suites passing.
-  - Bom Nổ (`ember`): `assets3d.js` optimization and deferred `E.leave`/`settleDeparted` bomb recall past `room.unlockAt`.
-  - XẠO! (`xao`): 1-eye swollen/dark POV (`#eye`) + 3 procedural 3D cat emotes (`Lêu lêu`, `Sợ quá sợ quá`, `Hehe`) with FK smoothness audit (`< 0.045 rad/frame`), 60 FPS wakeup/idle sleep, and ephemeral WS sync (live players only, no bot/spectator emotes).
-  - Tỷ Phú Phố Việt (`typhu`): Cycles hero vertex-bake, `?` Help Quick Guide & `MatchHud`, cut-in click-through fix, `Book.colors`/`Book.glass` dedup, and bomb-shield ripple tile fix.
-- **Next**: Review working tree changes and push `main` to verify Render auto-deploy; decide on optional XẠO! cinematic polish.
+  - All 4 games live (`games/ember/server.cjs`, `shared/rooms.cjs`) + all 8 `/ponytail-review` findings fixed.
+  - Verified green: `npm test` (`109/109`), `check_table.py`, `check_cinema.py` (incl. `uDusk=1` hero pixel check, RPS Help block, `fee6`), `tools/check_typhu.py` (19 viewports + local 2–4p incl. Hỏa Lò & RPS + online), and `verify_closeup_rigorous.py`.
+- **Next**: Review/commit/push to `main` for Render deploy when user confirms.
 - **Gotchas**:
   - Never call `bpy.ops.wm.read_factory_settings` in `blender-mcp` (unloads addon). Blender 5.3 GPU uses `CUDA` (not `OPTIX`).
+  - Keep `'shield'` as the last item in `PhoGame` `cards` (`draw()` slices `cards.slice(0, -1)`).
+  - Never overwrite `build/typhu/hero0.png..hero7.png` when rendering new hero portraits.
   - Keep `three-bundle.min.js` + base64 `assets3d.js` classic IIFE (`file://` compatible); top-level `const` (`Ember`, `EmberFX`) not on `window`; `HoneyBrass` GLB blades need `doubleSided: true`.
-  - `tools/typhu/online.py` asserts exact Vietnamese strings on `Book` `rules()` page 1 — do not alter `rules()` wording when editing Quick Guide (`helpPage`).
+  - `tools/typhu/online.py` asserts exact Vietnamese strings on `Book` `rules()` page 1 — preserve those phrases when editing `rules()`.
   - Run `tools/typhu/paint.py` / `light.py` with `PYTHONPATH=build/typhu/lib` (`skia`, `embreex` live there).

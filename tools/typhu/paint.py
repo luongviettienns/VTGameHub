@@ -301,6 +301,17 @@ def draw(k):
     if k=='plane':
         path([(11,58),(39,38),(18,18),(28,14),(56,27),(80,9,89,13),(93,23,71,41),(81,73),(71,81),(53,54),(29,68),(26,84),(19,88),(14,72),(6,63)],grad(15,60,white,sky),4)
         line([(67,24),(72,30)],blue,4)
+    if k=='police':
+        # Iconic Vietnamese traffic police kepi cap + red band + gold star + striped baton
+        line([(18,86),(82,66)],ink,13)
+        line([(18,86),(82,66)],white,7)
+        for t0,t1 in [(.15,.35),(.55,.75)]:
+            line([(18+64*t0,86-20*t0),(18+64*t1,86-20*t1)],red,7)
+        path([(18,46),(24,18),(50,11),(76,18),(82,46)],grad(12,34,0xffe46b,0xe0a224),4)
+        box(20,42,60,13,3,red,3.5)
+        path([(22,55),(50,69,78,55),(74,64),(50,74,26,64)],0x243248,3.5)
+        oval(50,35,12,12,red,3)
+        star(50,35,9,0xffec5c,1.5)
 mint=0x7adf9b
 for key in dict.fromkeys(s['icon'] for s in board['stops']):
     sprite(key)
@@ -351,7 +362,7 @@ shine(74,20,9)
 for n in range(1,7):
     for key,hue in [('red',red),('blue',blue)]:
         sprite(key+str(n),72,72);die(36,35,n,55,0,hue)
-for n in range(1,13):
+for n in range(1,17):
     sprite('go'+str(n),104,68)
     button(5,4,94,54,18,0x8de934,0x13ad79)
     text(f'{n} ô',52,30,27,white,81,4,0x186148)
@@ -461,7 +472,7 @@ for i,(label,hi,lo) in enumerate([('Gây sự',0xf45d6d,0xb91b39),('Làm ăn',0x
         miniDie(34,47,6,21,11,0x1577d6)
     edge=mix(lo,0x0d1626,.62)
     text(label,90,27,21.5,white,92,3.2,edge)
-    text('2–12 ô' if i==2 else '1–6 ô',90,54,18,cream,90,2.4,edge)
+    text('6–16 ô' if i==2 else '4–9 ô',90,54,18,cream,90,2.4,edge)
 for i,name in enumerate(['Đi thử','2 người','3 người','4 người'],1):
     tab('seat'+str(i),name,108,54,0xffe05a,0xe58214)
     tab('idle'+str(i),name,108,54,0x2f6387,0x142c49)
@@ -546,14 +557,15 @@ for i,color in enumerate([0xdd394c,0x1778df,0x1c9762,0x8944c6]):
     tag('win'+str(i),'P'+str(i+1)+' thắng!',138)
 for i in range(10):
     sprite('digit'+str(i),18,30);text(str(i),9,15,23,white,15,2.6,0x101c30)
-for i in range(1,15):tag('round'+str(i),'Vòng '+str(i),110)
-for key,name in [('buy1','Mua · 1'),('buy2','Mua · 2'),('build','Xây · 2'),('cancel','Hủy'),('again','Chơi lại')]:
+for key,name in [('buy1','Mua · 1'),('buy2','Mua · 2'),('build','Xây nhà'),('cancel','Hủy'),('again','Chơi lại')]:
     tab(key,name)
 tab('done','Xong',126,58,0x4ee07a,0x12955e)
 for key,name,w in [('site','Chạm đất sáng để xây',270),('draw','Đồng hạng',155),
                    ('total','Điểm',83),('wallet','Vàng',83),('empty','Đất trống',131),
                    ('fee0','Miễn thuê',135),('fee1','Thuê −1',120),('fee2','Thuê −2',120),
-                   ('fee3','Thuê −3',120),('gain1','Thưởng +1',146),('take1','Cướp +1',125),
+                   ('fee3','Thuê −3',120),('fee4','Thuê −4',120),('fee5','Thuê −5',120),
+                   ('fee6','Thuê −6',120),
+                   ('gain1','Thưởng +1',146),('gain2','Thưởng +2',146),('take1','Cướp +1',125),
                    ('take2','Cướp +2',125),('start2','Qua đích +2',148),('start3','Qua đích +3',148),
                    ('loss','Phố đêm −2',145),('luck','Xin lộc +3',145)]:
     tag(key,name,w)
@@ -570,17 +582,20 @@ for ch in '0123456789ABCDEF':tab('key'+ch,ch,47,51)
 sprite('banner',298,50)
 boxA(4,6,290,40,20,rgba(0x071324,.34))
 boxA(4,4,290,40,20,gradA(4,40,rgba(0x143b5e,.90),rgba(0x0c213a,.94)),1.5,rgba(0xd9f2ff,.55))
-def encode():
+def encode(lossless=True,quality=94):
     arr=sheet.makeImageSnapshot().toarray(colorType=sk.ColorType.kRGBA_8888_ColorType,alphaType=sk.AlphaType.kUnpremul_AlphaType)
     dest=io.BytesIO()
-    Image.fromarray(arr[:top+row]).save(dest,format='WEBP',lossless=True,method=4)
+    if lossless:
+        Image.fromarray(arr[:top+row]).save(dest,format='WEBP',lossless=True,method=4)
+    else:
+        Image.fromarray(arr[:top+row]).save(dest,format='WEBP',lossless=False,quality=quality,alpha_quality=98,method=6)
     return dest.getvalue()
 
 (root/'stickers.webp').write_bytes(encode())
 print(len(sprites),'sprites',sheet.width(),top+row)
 # Character cards and turn controls. All art, explanations and counters are prepainted.
 base_keys=set(sprites)
-sheet=sk.Surface(3072,4300)
+sheet=sk.Surface(4096,5400)
 c=sheet.getCanvas()
 c.clear(0)
 left=top=row=0
@@ -590,10 +605,15 @@ box(13,13,382,45,19,0x11617e,3,ink)
 for j in range(4):
     box(17,70+49*j,374,46,12,0xfff8dc if j%2 else 0xffedb7)
 heroes=[
- ('Boy Phố','Bốc đầu','Đi lùi · miễn thuê','Thêm 3–4 vàng',0xff7040,0xc32546),
- ('Streamer Khô Gà','Livestream xin donate','Nhận 2 vàng · lần 1 lấy 1v','Khiên đỡ được · ngân hàng bù',0xf974d4,0x753ac4),
- ('Tên Cướp 36','Việc nhẹ lương cao','Cướp tối đa 2 vàng','Trong phạm vi 10 ô',0xffc22e,0xe35b24),
- ('Shark Water','Chốt deal','Lấy đất trống trong 6 ô tới','Xây từ lượt sau',0x49daff,0x1764c0)]
+ ('Boy Phố','Bốc đầu','Đi lùi · miễn thuê','Thêm 2–3 vàng',0xff7040,0xc32546),
+ ('Streamer Khô Gà','Livestream xin donate','Nhận 2 vàng · lượt lẻ lấy 1v','Khiên đỡ được · ngân hàng bù',0xf974d4,0x753ac4),
+ ('Tên Cướp 36','Việc nhẹ lương cao','Cướp 3v (bàn 2: 2v)','Trong phạm vi 12 ô',0xffc22e,0xe35b24),
+ ('Shark Water','Chốt deal','Lấy đất 9 ô tới · hết đất nâng nhà','Xây từ lượt sau',0x49daff,0x1764c0),
+ ('Trần Tiger','Đứng Lại!','Hù ≤12 ô: lùi 3 ô + rơi 2v (2p: 1v)','Thêm +1v tiên tri · Khiên chặn',0xff982e,0xb9380c),
+ ('Jack J97','Định Mức 5 Củ','Nhận +2 vàng quỹ Đom Đóm','Thuê nhà tới khóa trần tối đa 1v',0x2dd4bf,0x0f766e),
+ ('Huấn Hoa Hồng','Có Làm Mới Có Ăn','Giảm 2v xây nhà / 1v mua đất','Lượt lẻ thu 1v người ít tài sản',0xf43f5e,0x881337),
+ ('Bà Tân Vlog','Mâm Siêu To','Bày mâm 1 vòng trên đất mình (+1v)','Đi ngang nộp 2v (2p: 1v+1v)',0xfb7185,0xc2410c),
+ ('Cảnh Sát GT','Thổi Nồng Độ','Nhốt Hỏa Lò ≤12 ô (+1v lượt lẻ)','Miễn chốt +2v · +1v tiền phạt tù',0xfacc15,0x1d4ed8)]
 for i,(name,power,hint,tip,hi,lo) in enumerate(heroes):
     art=sk.Image.open('build/typhu/hero%d.png'%i)
     sprite('hero'+str(i),220,326)
@@ -612,7 +632,6 @@ for i,(name,power,hint,tip,hi,lo) in enumerate(heroes):
     c.clipRRect(sk.RRect.MakeRectXY(sk.Rect.MakeXYWH(6,6,84,84),42,42),True)
     c.drawImageRect(art,sk.Rect.MakeXYWH(-18,5,132,132),sk.SamplingOptions(sk.FilterMode.kLinear))
     tag('power'+str(i),power,198)
-    tab('skill'+str(i),power,181,58,hi,lo)
 def prop(name):
     if name=='bomb':
         line([(67,36),(76,4),(87,18)],ink,7)
@@ -635,15 +654,26 @@ def prop(name):
         for color,b in [(ink,28),(red,20)]:line([(20,13),(20,65),(22,103,76,93,79,65),(79,13)],color,b)
         for x in [20,79]:box(x-12,8,24,23,4,sky,3)
         star(50,37,13,gold,2)
+    elif name=='cuff':
+        # Glossy steel double handcuffs with chain links
+        line([(36,36),(50,48),(64,36)],ink,10)
+        line([(36,36),(50,48),(64,36)],0xdce6f2,5)
+        for cx,cy in [(27,62),(73,62)]:
+            oval(cx,cy,22,22,None,12,ink)
+            oval(cx,cy,22,22,None,6,0xcbd5e1)
+            oval(cx-6,cy-7,4,3,white)
+            box(cx-7,cy-28,14,12,3,0x94a3b8,3)
+        oval(50,47,6,6,gold,2.5)
     else:
         path([(50,5),(92,22),(83,72,50,96),(17,72,8,22)],blue,5)
         star(50,46,25,gold,3)
 for name,label,line1,line2 in [
-    ('bomb','Bom','Phá nhà đối thủ','Chủ đất vẫn giữ đất'),
+    ('bomb','Bom','Hạ 1 cấp nhà đối thủ','Chủ đất vẫn giữ đất'),
     ('chicken','Hóa gà','Buộc đối thủ đi 1 viên thường','Khóa thẻ và kỹ năng lượt tới'),
     ('banana','Vỏ chuối','Dừng người đi qua đầu tiên','Đặt cách mọi người ít nhất 2 ô'),
     ('swap','Đổi chỗ','Đổi vị trí với một người','Không kích hoạt ô đến'),
     ('magnet','Nam châm','Kéo về đất bạn gần nhất ≤ 6 ô','Thu tối đa 1 vàng'),
+    ('cuff','Còng Số 8','Áp giải 1 đối thủ vào Hỏa Lò','Nộp phạt 2v hoặc tung 5–6 thoát'),
     ('shield','Khiên','Tự chặn một lần bị phá','Không tốn lượt dùng thẻ')]:
     sprite('card'+name,192,222)
     button(5,5,182,209,18,0xffe169,0xfd9243)
@@ -691,20 +721,22 @@ for key,label,w in [
  ('use','Sử dụng',124),('stop','Dừng',105),('add','+3 vàng',131),('keep','Giữ cược',120),('fold','Rút lui',112),
  ('resume','Tiếp tục',143),('invite','Mời bạn',123),('lobby','Về phòng',143),('room','Phòng',98),
  ('xiu','Xỉu · 3–10',148),('tai','Tài · 11–18',148),('locked','Kỹ năng',120),
- ('status','Xem thẻ',122),('retry','Thử lại',121),('useSkill','Kỹ năng',120)]:
-    hi,lo=(0xff9570,0xe83847) if key in ['tai','fold','stop'] else (0x83ee6a,0x169960) if key in ['startGame','show','add','resume','use','useSkill'] else (0x46dfff,0x1f68c4)
+ ('status','Xem thẻ',122),('retry','Thử lại',121),('useSkill','Kỹ năng',120),
+ ('bail','Nộp phạt · 2v',168),('bailFree','Ra miễn phí',160),('escape','Vượt ngục · 5–6',178)]:
+    hi,lo=(0xff9570,0xe83847) if key in ['tai','fold','stop'] else (0xffd54f,0xd97706) if key=='bail' else (0x83ee6a,0x169960) if key in ['startGame','show','add','resume','use','useSkill','bailFree'] else (0x46dfff,0x1f68c4)
     tab(key,label,w,56,hi,lo)
 for key,label,w in [
- ('selectHero','Chọn nhân vật',203),('hintHero','Mở kỹ năng ở vòng 2 và 7 · Nghỉ 1 lượt sau khi dùng',465),
+ ('selectHero','Chọn nhân vật',203),('hintHero','Mở kỹ năng từ vòng 2 · Hồi sau mỗi 6 vòng',465),
  ('occupied','Đã chọn',119),('secret','Đặt cược Xỉu hoặc Tài',244),('waiting','Chờ người chơi khác',227),('plus3','Có muốn thêm +3 vàng không?',296),
  ('peek','Đã hé 1 viên · Giữ hay Rút?',286),('result0','Xỉu thắng!',139),('result1','Tài thắng!',139),('door0','Xỉu',74),('door1','Tài',74),
  ('fee','Rút mất',98),('absent','Không cược',122),('private','Đến lượt bạn chọn',220),('noTarget','Không có mục tiêu hợp lệ',259),
  ('chooseSeat','Chọn đối thủ',160),('choosePlot','Chạm ô sáng trên bản đồ',259),('immune','Được bảo vệ',165),('blocked','Khiên đã chặn',176),
  ('offline','Mất kết nối',144),('yourRoom','Mã phòng',128),('newCard','Bốc thẻ',100),('plusGold','+1 vàng',118),('minusGold','−1 vàng',118),
  ('reverse','Đi lùi · miễn thuê',199),('fly','Sân bay · chọn điểm đến',263),('swap','Cà phê · đổi chỗ',200),
- ('readySeat','Sẵn sàng',117),('pending','Chờ đối thủ',124),('taken','Đã dùng',117),('unlock','Mở ở vòng 2 và 7',194),('join','Đang vào phòng',185),
+ ('readySeat','Sẵn sàng',117),('pending','Chờ đối thủ',124),('taken','Đã dùng',117),('unlock','Mở từ vòng 2',194),('join','Đang vào phòng',185),
  ('error','Lượt đã đổi · đang đồng bộ',294),('passed','Đã rút',95),('cool','Đang hồi',126),('shielded','Có khiên',129),
- ('emptyHand','Chưa có thẻ',164),('won','Lãi',66),('lost','Mất',70),('chose','Đã chọn xong',142),('me','Bạn',79),('suspended','Đã rời',96)]:
+ ('emptyHand','Chưa có thẻ',164),('won','Lãi',66),('lost','Mất',70),('chose','Đã chọn xong',142),('me','Bạn',79),('suspended','Đã rời',96),
+ ('rollE','Vượt ngục · Ra 5–6 thoát',248),('jailed','Đang ở Hỏa Lò',160),('policeDuty','Trực chốt · +2v',168),('escaped','Vượt ngục thành công!',224),('stayJail','Trượt! Ở lại Hỏa Lò',208)]:
     tag(key,label,w)
 for ch in 'ABCDEF+-':
     sprite('digit'+ch,20,30);text(ch,10,15,22,white,17,3,ink)
@@ -748,12 +780,12 @@ for i,color in enumerate([0xdd394c,0x1778df,0x1c9762,0x8944c6]):
         boxA(4,4,104,40,20,None,3.2 if active else 1.5,rgba(0xffdf5e,1.0) if active else rgba(white,.58))
         ovalA(24,24,15.5,15.5,rgba(0xfff9e6,.96),1.6,rgba(0x13223a,.62))
         dollarCoin(52,34,7.4)
-for i in range(4):
+for i in range(len(heroes)):
     art=sk.Image.open('build/typhu/hero%d.png'%i)
     sprite('cut'+str(i),150,150)
     c.drawImageRect(art,sk.Rect.MakeXYWH(2,2,146,146),sk.SamplingOptions(sk.FilterMode.kLinear))
 for key in set(sprites)-base_keys:sprites[key].append(1)
-(root/'extras.webp').write_bytes(encode())
+(root/'extras.webp').write_bytes(encode(lossless=False))
 print('extras',sheet.width(),top+row)
 # Separate atlas for WebGL, so the full HUD never needs to be uploaded to the GPU.
 sheet=sk.Surface(1024,768)
@@ -770,7 +802,7 @@ text('ĐƯỜNG',240,45,34,white,213)
 text('TRẦN DUY HƯNG',240,110,56,white,435)
 for x in [20,460]:
     for y in [20,144]:oval(x,y,2.6,2.6,0xc3dbf3)
-for key,s,bg in [('cafe','CÀ PHÊ ĐƯỜNG TÀU',0x963831),('drinkSign','RAU MÁ XỨ THANH',0x168835),('lake','THÁP RÙA',0x127ba7),('breadSign','BÁNH MÌ',0xc83924)]:
+for key,s,bg in [('cafe','CÀ PHÊ ĐƯỜNG TÀU',0x963831),('drinkSign','RAU MÁ XỨ THANH',0x168835),('lake','THÁP RÙA',0x127ba7),('breadSign','BÁNH MÌ',0xc83924),('prisonSign','NHÀ TÙ HỎA LÒ',0x963228)]:
     sprite(key,220 if key not in ('lake','breadSign') else 142,48)
     width=sprites[key][2]/2
     box(2,2,width-4,44,6,bg,3,cream)

@@ -10,7 +10,7 @@ const TownFx=(()=>{
   let cue=null,receipt=null,rollNote=null,roundNote=null,tileCard=null,cutin=null,joltSeat=-1,joltStart=0
   const walletPops=[],walletBump=[0,0,0,0],dusts=[],cutinQueue=[],cardFlys=[],handNew=[0,0,0,0],dealtSeen=[false,false,false,false]
   let cardSources=[[],[],[],[]]
-  const cardShort={shield:'Khiên',bomb:'Bom',chicken:'Hóa gà',banana:'Vỏ chuối',swap:'Đổi chỗ',magnet:'Nam châm'}
+  const cardShort={shield:'Khiên',bomb:'Bom',chicken:'Hóa gà',banana:'Vỏ chuối',swap:'Đổi chỗ',magnet:'Nam châm',cuff:'Còng Số 8'}
   function cardSource(seat,idx){return cardSources[seat]?.[idx]||''}
   function seenHand(seat){if(handNew[seat]){handNew[seat]=0;dirty=true}}
   function hasNewCard(seat){return !!handNew[seat]}
@@ -104,6 +104,18 @@ const TownFx=(()=>{
     reverse:{top:'#ff5a1f',bot:'#9b1c1c',acc:'#fde047',icon:'propswap',shake:true,jolt:false,hype:true,dur:2550},
     donate:{top:'#ec4899',bot:'#6d28d9',acc:'#fef08a',icon:'chip',shake:false,jolt:false,hype:true,coins:1,dur:2550},
     deal:{top:'#0ea5e9',bot:'#0f4c81',acc:'#7dd3fc',icon:'star',shake:false,jolt:false,hype:true,dur:2500},
+    scare:{top:'#f97316',bot:'#7c2d12',acc:'#fde047',icon:'impact',shake:true,jolt:true,coins:1,dur:2550},
+    cap5:{top:'#14b8a6',bot:'#115e59',acc:'#fef08a',icon:'propshield',shake:false,jolt:false,hype:true,coins:1,dur:2500},
+    hustle:{top:'#e11d48',bot:'#881337',acc:'#fde047',icon:'chip',shake:false,jolt:false,hype:true,coins:1,dur:2500},
+    feast:{top:'#fb7185',bot:'#9a3412',acc:'#fef08a',icon:'star',shake:false,jolt:false,hype:true,coins:1,sfx:'feast',dur:2500},
+    cuff:{top:'#334155',bot:'#0f172a',acc:'#fde047',icon:'propcuff',shake:true,jolt:true,sfx:'clash',dur:2550},
+    police:{top:'#eab308',bot:'#1e3a8a',acc:'#fef08a',icon:'police',shake:true,jolt:true,coins:1,dur:2600},
+    jail:{top:'#b91c1c',bot:'#1e293b',acc:'#fde047',icon:'propcuff',shake:true,jolt:true,slip:true,sfx:'whistle',dur:2550},
+    bail:{top:'#f59e0b',bot:'#1e40af',acc:'#fef08a',icon:'chip',shake:false,jolt:false,hype:true,coins:1,sfx:'coin',dur:2250},
+    escapeOk:{top:'#10b981',bot:'#065f46',acc:'#fef08a',icon:'star',shake:false,jolt:false,hype:true,sfx:'luck',dur:2350},
+    escapeFail:{top:'#64748b',bot:'#0f172a',acc:'#fda4af',icon:'propcuff',shake:true,jolt:true,slip:true,sfx:'slip',dur:2350},
+    policeDuty:{top:'#eab308',bot:'#1d4ed8',acc:'#fef08a',icon:'police',shake:false,jolt:false,hype:true,coins:1,sfx:'whistle',dur:2350},
+    combo:{top:'#f59e0b',bot:'#92400e',acc:'#fef08a',icon:'star',shake:false,jolt:false,hype:true,sfx:'combo',dur:2550},
   }
   const cardMeta={
     shield:{kind:'shieldGain',title:'BỐC THẺ KHIÊN!',sub:'Tự đỡ 1 đòn phá đám · Không tốn lượt dùng',icon:'propshield'},
@@ -112,6 +124,7 @@ const TownFx=(()=>{
     banana:{kind:'cardDraw',title:'BỐC VỎ CHUỐI!',sub:'Đặt bẫy chặn bước người đi qua đầu tiên',icon:'propbanana'},
     swap:{kind:'cardDraw',title:'BỐC THẺ ĐỔI CHỖ!',sub:'Đổi vị trí với 1 đối thủ bất kỳ',icon:'propswap'},
     magnet:{kind:'cardDraw',title:'BỐC NAM CHÂM!',sub:'Kéo đối thủ về đất mình gần nhất · thu 1v',icon:'propmagnet'},
+    cuff:{kind:'cardDraw',title:'BỐC CÒNG SỐ 8!',sub:'Áp giải 1 đối thủ vào Nhà tù Hỏa Lò',icon:'propcuff'},
   }
   // Short, punchy Vietnamese meme stories tied to each real landmark event tile.
   const eventLore={
@@ -141,15 +154,6 @@ const TownFx=(()=>{
       toastGood:'Bắt trúng xe buýt VIP · +1v',toastBad:'Tắc đường gọi xe ôm gấp · -1v',
       badge:'Trạm xe buýt ±1v',
       rule:'Đứng trạm giờ tan tầm: hên bắt xe VIP +1 đồng, xui tắc đường gọi xe ôm -1 đồng!',
-    },
-    48:{
-      goodTitle:'CHECK-IN VIRAL! +1V',
-      good:who=>who+' check-in Cột cờ Hà Nội lên xu hướng, nhận thưởng nóng +1 đồng!',
-      badTitle:'PHÍ GỬI XE CỘT CỜ! -1V',
-      bad:who=>who+' mải tạo dáng Cột cờ Hà Nội, ra lấy xe bị thu phí gửi 1 đồng!',
-      toastGood:'Check-in Cột cờ viral · +1v',toastBad:'Tốn phí gửi xe Cột cờ · -1v',
-      badge:'Cột cờ Hà Nội ±1v',
-      rule:'Sống ảo ở Cột cờ Hà Nội: ảnh lên xu hướng +1 đồng, tốn phí gửi xe -1 đồng!',
     },
   }
   const drawLore={
@@ -253,7 +257,7 @@ const TownFx=(()=>{
   }
   function triggerCutin(kind,title,sub,actor,victim,now,extra={}){
     const st=extra.state||game
-    if(reduced.matches||!st||st.hoa||st.phase==='end')return false
+    if(reduced.matches||!st||st.hoa||st.rps||st.phase==='end')return false
     const theme=cutTheme[kind]||cutTheme.luck
     const sprites=extra.cardSprites||(extra.cardSprite?[extra.cardSprite]:[])
     const entry={kind,theme,title,sub,actor,victim,start:now,dur:extra.dur||theme.dur||2350,
@@ -269,7 +273,7 @@ const TownFx=(()=>{
     startCutinEntry(entry,now)
     return true
   }
-  const cutinHidden=()=>!cutin||!game||Book.open||Entry.visible||menu||gallery>=0||rolling||game.hoa||game.phase==='end'
+  const cutinHidden=()=>!cutin||!game||Book.open||Entry.visible||menu||gallery>=0||rolling||game.hoa||game.rps||game.phase==='end'
   function skipCutin(now){
     if(cutinHidden())return false
     if(now-cutin.start>=cutin.dur){advanceCutin(now);return false}
@@ -306,12 +310,17 @@ const TownFx=(()=>{
     B:{tag:'Xanh',top:'#3aa8f8',bot:'#155ec2',rim:'#fff6d6'},
     Y:{tag:'Vàng',top:'#ffc42e',bot:'#d97706',rim:'#fff6d6'},
     P:{tag:'1 viên',top:'#a75de0',bot:'#672f9c',rim:'#fff6d6'},
+    E:{tag:'Vượt ngục',top:'#38bdf8',bot:'#0369a1',rim:'#ffde59'},
   }
   const seatName=k=>room?.names?.[k]||'P'+(k+1)
   function rollSummary(g,move){
     const theme=modeTheme[move.mode]||modeTheme.Y
     const parts=[]
     if(move.stopped)parts.push('Dính vỏ chuối')
+    if(move.jailedTurn)parts.push('Vượt ngục trượt (ra '+move.a+') · Ở lại Hỏa Lò')
+    if(move.escaped)parts.push('Vượt ngục thành công (+'+move.steps+' ô)')
+    if(move.policeDuty)parts.push('CSGT trực chốt · +'+move.policeDuty+'v')
+    if(move.jailed)parts.push('Dính Chốt CSGT · Vào Hỏa Lò!')
     if(move.stolen>0)parts.push('Cướp +'+move.stolen+'v'+(move.victim>=0?' '+seatName(move.victim):''))
     if(move.bonus>0)parts.push('Thưởng +'+move.bonus+'v')
     if(move.lap>0)parts.push('Lĩnh lương qua Xuất phát +'+move.lap+'v')
@@ -321,12 +330,13 @@ const TownFx=(()=>{
       const ev=eventLore[move.end]
       parts.push(ev?(move.event>0?ev.toastGood:ev.toastBad):(move.event>0?'Sự kiện +1v':'Sự kiện -1v'))
     }
+    if(move.feast)parts.push('Mâm Siêu To -'+move.feast.paid+'v'+(move.feast.owner>=0?' ('+seatName(move.feast.owner)+')':''))
     if(move.rent!==undefined){
       const o=g.owner[move.end]
-      parts.push(move.rent>0?'Thuê -'+move.rent+'v'+(o>=0?' ('+seatName(o)+')':''):'Miễn thuê')
+      parts.push(move.rent>0?'Thuê -'+move.rent+'v'+(o>=0?' ('+seatName(o)+')':'')+(move.combo?' · Độc quyền +1v':''):'Miễn thuê')
     }
     if(g.notice?.kind==='shield')
-      parts.push(g.notice.k===g.current?'Khiên đỡ chuối':seatName(g.notice.k)+' đỡ Khiên')
+      parts.push(g.notice.k===g.current?'Khiên đỡ bẫy':seatName(g.notice.k)+' đỡ Khiên')
     if(move.end===7)parts.push('Buff rau má · +1 Khiên')
     if(move.end===54)parts.push('Vào Lăng Bác · Miễn phá 1 vòng')
     if(move.drew){
@@ -339,15 +349,16 @@ const TownFx=(()=>{
     if(g.phase==='fly')parts.push('Chọn ô bay')
     if(PhoGame.hoaTiles.includes(move.end)&&!g.hoa)parts.push('Chiếu Hoa đang nghỉ 1 vòng')
     if(!parts.length){
-      if(PhoRules.canBuy(g))parts.push('Đất trống · Mua '+move.price+'v')
+      const bp=PhoRules.buyPrice(g)
+      if(PhoRules.canBuy(g))parts.push('Đất trống · Mua '+bp+'v')
       else if(g.owner[move.end]===g.current)parts.push(g.current===me?'Đất của bạn':'Đất của '+seatName(g.current))
-      else if(PhoRules.plots[move.end]&&g.owner[move.end]===-1)parts.push('Đất trống (cần '+move.price+'v)')
+      else if(PhoRules.plots[move.end]&&g.owner[move.end]===-1)parts.push('Đất trống (cần '+bp+'v)')
       else parts.push('An toàn · Còn '+g.bank[g.current]+'v')
     }
     const lastLog=g.history?.at(-1)
     const net=lastLog?.kind==='roll'&&lastLog.turn===g.turn?lastLog.delta[g.current]:
-      (move.stolen||0)+(move.bonus||0)+(move.lap||0)+(move.end===42?3:0)+(move.event||0)-(move.end===30?2:0)-(move.rent||0)
-    const tone=move.stopped||net<0?'bad':net>0||move.drew||move.end===7||move.end===54||g.phase==='swap'||g.phase==='fly'?'good':'neutral'
+      (move.stolen||0)+(move.bonus||0)+(move.lap||0)+(move.end===42?3:0)+(move.event||0)-(move.end===30?2:0)-(move.rent||0)-(move.feast?.paid||0)
+    const tone=move.stopped||move.jailed||move.jailedTurn||move.feast?.paid>0||net<0?'bad':net>0||move.drew||move.policeDuty||move.escaped||move.end===7||move.end===54||g.phase==='swap'||g.phase==='fly'?'good':'neutral'
     const text=parts.join(' · ')
     return {mode:move.mode,theme,sub:g.current===me?text:seatName(g.current)+': '+text,tone}
   }
@@ -358,15 +369,18 @@ const TownFx=(()=>{
     if(PhoRules.plots[tile]){
       const o=g.owner[tile]
       if(o>=0){
-        const built=g.house[tile]
-        badge=(built?'Nhà của ':'Đất của ')+seatName(o)
+        const built=Number(g.house[tile])
+        const cnt=PhoRules.districtCount(g,o,tile),combo=cnt>=3
+        badge=(combo?'★ ':'')+(built===2?'Nhà cấp 2 · ':built?'Nhà của ':'Đất của ')+seatName(o)
         badgeCol=Book.colors[o]||'#1b6b94'
-        rule=built?'Thuê 3v (tung Xanh còn '+(duel?2:1)+'v) · Giá trị +4 điểm':
+        const baseRule=built===2?'Thuê 5v (tung Xanh còn '+(duel?4:3)+'v) · Giá trị +6 điểm':
+          built?'Thuê 3v (tung Xanh còn '+(duel?2:1)+'v) · Nâng cấp 2 tốn 3v · +4 điểm':
           'Thuê 1v (tung Xanh miễn thuê) · Xây nhà 2v · +2 điểm'
+        rule=baseRule+' · Khu '+stop.district+' ('+cnt+'/5'+(combo?' · Độc quyền +1v thuê!':', đủ 3 ô +1v thuê')+')'
       }else{
         badge='Đất trống'
         badgeCol='#15803d'
-        rule='Mua 2v (tung Xanh chỉ 1v) · Xây nhà 2v · Thuê 1v / 3v'
+        rule='Mua 2v (tung Xanh chỉ 1v) · Xây 2v / Cấp 2: 3v · Đủ 3 ô khu '+stop.district+' +1v thuê'
       }
     }else if(PhoGame.hoaTiles.includes(tile)){
       const ready=PhoGame.round(g)>g.lastHoa+1
@@ -398,6 +412,9 @@ const TownFx=(()=>{
     }else if(tile===62||PhoGame.draws.includes(tile)){
       badge='Bốc thẻ';badgeCol='#7e22ce'
       rule=drawLore[tile]?.rule||'Rút ngẫu nhiên 1 thẻ phá đám (giữ tối đa 2 thẻ trên tay)'
+    }else if(tile===PhoGame.jailTile){
+      badge='Chốt CSGT · Hỏa Lò';badgeCol='#b91c1c'
+      rule='Dừng đây bị áp giải vào Hỏa Lò (Khiên đỡ được) · Ra tù: nộp 2v hoặc tung 5–6 · CSGT trực chốt nhận +2v!'
     }else if(PhoGame.events.includes(tile)){
       badge=eventLore[tile]?.badge||'Sự kiện ±1v';badgeCol='#d97706'
       rule=eventLore[tile]?.rule||'Ngẫu nhiên nhận +1 đồng hoặc mất 1 đồng khi dừng chân'
@@ -440,7 +457,7 @@ const TownFx=(()=>{
     if(!receipt||!game||menu||aim||building||gallery>=0||rolling||travel)return
     const {tile,kind}=receipt,i=game.owner[tile]
     if(i<0)return
-    const built=game.house[tile],label=kind==='build'?'xây nhà':kind==='deal'?'chốt đất':kind==='buy'?'mua đất':built?'có nhà':'sở hữu'
+    const built=Number(game.house[tile]),label=kind==='build'?(built===2?'nâng cấp 2':'xây nhà'):kind==='deal'?(built?'chốt nâng nhà':'chốt đất'):kind==='buy'?'mua đất':built===2?'có nhà cấp 2':built?'có nhà':'sở hữu'
     const w=Math.min(288,W-safe[1]-safe[3]-12,260*scale)
     put('banner',px,py,w)
     put((built?'house':'plot')+i,px-w*.399,py,w*.125)
@@ -458,14 +475,14 @@ const TownFx=(()=>{
   }
   function change(before,g,now){
     syncCardSources(before,g)
-    if(!before||!g||before.turn!==g.turn||g.phase==='end'||g.hoa||(['fly','swap'].includes(before.phase)&&g.phase==='manage'))rollNote=null
-    if(!before||!g||before.turn!==g.turn||before.phase!==g.phase||g.phase==='end'||g.hoa)tileCard=null
-    if(!before||!g||g.phase==='end'||g.hoa){roundNote=null}
+    if(!before||!g||before.turn!==g.turn||g.phase==='end'||g.hoa||g.rps||(['fly','swap'].includes(before.phase)&&g.phase==='manage'))rollNote=null
+    if(!before||!g||before.turn!==g.turn||before.phase!==g.phase||g.phase==='end'||g.hoa||g.rps)tileCard=null
+    if(!before||!g||g.phase==='end'||g.hoa||g.rps){roundNote=null}
     else if(before.turn!==g.turn&&PhoGame.round(g)>PhoGame.round(before)){
       const r=PhoGame.round(g),maxR=PhoRules.rounds(g),opener=seatName(g.current),dbl=before.current===g.current
       const sub=dbl?'Đổi người mở vòng (đi 2 lượt liền)':
         r===maxR?'Vòng cuối cùng · Nước rút về đích!':
-        (r===2||r===7)?'Mở khóa lượt kỹ năng nhân vật!':'Luân phiên đổi người mở vòng'
+        r===2?'Mở khóa lượt kỹ năng nhân vật!':'Luân phiên đổi người mở vòng'
       roundNote={head:'Vòng '+r+'/'+maxR+' · '+opener+' mở vòng mới',sub,seat:g.current,dbl,final:r===maxR,start:now,dur:reduced.matches?2200:2900}
     }else if(before.phase==='choose'&&g.phase!=='choose')roundNote=null
     if(before?.phase==='pick'&&g?.phase==='choose'&&!g.hoa){
@@ -477,11 +494,11 @@ const TownFx=(()=>{
       }
       return
     }
-    if(!before||!g||before.turn!==g.turn||g.phase==='end'||g.hoa){
+    if(!before||!g||before.turn!==g.turn||g.phase==='end'||g.hoa||g.rps){
       receipt=null;cue=null
-      // Only discard active cut-ins on reset/rollback/end/Chiếu Hoa so quick Done never cuts off watchers.
-      if(!before||!g||g.turn<before.turn||g.phase==='end'||g.hoa){cutin=null;cutinQueue.length=0}
-      if(before&&g&&before.turn!==g.turn&&g.phase==='choose'&&!g.hoa){
+      // Only discard active cut-ins on reset/rollback/end/Chiếu Hoa/RPS so quick Done never cuts off watchers.
+      if(!before||!g||g.turn<before.turn||g.phase==='end'||g.hoa||g.rps){cutin=null;cutinQueue.length=0}
+      if(before&&g&&before.turn!==g.turn&&g.phase==='choose'&&!g.hoa&&!g.rps){
         if(!room&&PhoGame.round(g)===1&&!dealtSeen[g.current]&&g.hand[g.current]?.length){
           dealtSeen[g.current]=true
           triggerOpeningDeal(g,g.current,now)
@@ -496,19 +513,27 @@ const TownFx=(()=>{
     const i=g.current
     let kind,tile,victim,from=before.pos[i]
     if(g.phase==='manage'&&before.phase==='manage'){
-      tile=g.house.findIndex((built,x)=>built&&!before.house[x])
+      tile=g.house.findIndex((built,x)=>Number(built)>Number(before.house[x]))
       kind='build'
       if(tile<0){
         tile=g.owner.findIndex((owner,x)=>owner===i&&before.owner[x]===-1)
         kind='buy'
       }
+    }else if(before.phase==='choose'&&g.phase==='choose'&&before.jail?.[i]>0&&!g.jail[i]){
+      const n=g.notice||{}
+      const sub=n.cost===0?seatName(i)+' trình thẻ ngành, tự mở cổng Hỏa Lò miễn phí!':
+        n.cop>=0?seatName(i)+' nộp phạt 2v ra khỏi Hỏa Lò · '+seatName(n.cop)+' hưởng +1v!':
+        seatName(i)+' nộp phạt 2v ra khỏi Hỏa Lò và đi tiếp bình thường'
+      triggerCutin('bail',n.cost===0?'THẺ NGÀNH! RA MIỄN PHÍ!':'NỘP PHẠT RA TÙ! -2V',sub,i,n.cop>=0?n.cop:-1,now,{state:g,amount:n.cost||0})
+      walletDelta(before,g,now)
+      return
     }else if(before.phase==='choose'&&g.phase==='choose'&&!before.spent&&g.spent){
       const note=g.notice
       kind=note.kind
       victim=kind==='shield'?note.k:note.target
-      tile=kind==='shield'&&note.tile!=null?note.tile:['bomb','banana','deal'].includes(kind)?victim:before.pos[victim]
+      tile=kind==='shield'&&note.tile!=null?note.tile:['bomb','banana','deal','feast'].includes(kind)?(victim??from):victim!=null?before.pos[victim]:from
       if(kind==='magnet'){tile=g.pos[victim];from=before.pos[victim]}
-      if(kind==='reverse'||kind==='donate')tile=from
+      if(['reverse','donate','cap5'].includes(kind)||((kind==='hustle'||kind==='feast')&&victim==null))tile=from
       const gain=g.bank[i]-before.bank[i]
       if(kind==='shield')triggerCutin('shieldBlock','KHIÊN ĐỠ ĐÒN!',seatName(victim)+' bật Khiên chặn đòn của '+seatName(i)+'!',i,victim,now,{state:g})
       else if(kind==='reverse')triggerCutin('reverse','BỐC ĐẦU! +'+gain+'V',seatName(i)+' đi lùi miễn thuê · nhận +'+gain+' vàng',i,-1,now,{state:g,silent:true})
@@ -518,10 +543,31 @@ const TownFx=(()=>{
           drained>=0?seatName(i)+' nhận +2v · lấy 1v từ '+seatName(drained):seatName(i)+' livestream nhận +2 vàng từ fan!',
           i,drained,now,{state:g,amount:drained>=0?1:2,silent:true})
       }else if(kind==='rob')triggerCutin('rob','CƯỚP NÓNG! +'+gain+'V',seatName(i)+' cướp '+gain+' vàng của '+seatName(victim),i,victim,now,{state:g,amount:gain,silent:true})
-      else if(kind==='deal')triggerCutin('deal','CHỐT DEAL! +1 ĐẤT',seatName(i)+' chốt miễn phí Ô '+(tile+1)+' '+stops[tile].name,i,-1,now,{state:g,silent:true})
-      else if(kind==='bomb'){
-        const owner=before.owner[tile]
-        triggerCutin('bomb','NỔ TUNG NHÀ!',seatName(i)+' đánh bom sập nhà '+seatName(owner)+' tại Ô '+(tile+1),i,owner,now,{state:g,silent:true})
+      else if(kind==='deal'){
+        const lv=Number(g.house[tile])
+        triggerCutin('deal',lv?'CHỐT DEAL! NÂNG NHÀ':'CHỐT DEAL! +1 ĐẤT',
+          lv?seatName(i)+' nâng miễn phí nhà cấp '+lv+' tại Ô '+(tile+1):seatName(i)+' chốt miễn phí Ô '+(tile+1)+' '+stops[tile].name,i,-1,now,{state:g,silent:true})
+      }else if(kind==='scare'){
+        triggerCutin('scare','ĐỨNG LẠI! LÙI 3 Ô!',
+          seatName(i)+' hù '+seatName(victim)+' giật lùi 3 ô'+(gain>0?' · thu +'+gain+' vàng':''),i,victim,now,{state:g,amount:gain,silent:true})
+      }else if(kind==='cap5'){
+        triggerCutin('cap5','ĐỊNH MỨC 5 CỦ! +2V',
+          seatName(i)+' nhận +2v · lần trả thuê nhà tới khóa trần tối đa 1v',i,-1,now,{state:g,amount:2,silent:true})
+      }else if(kind==='hustle'){
+        const sub=victim!=null?seatName(i)+' thu 1v từ '+seatName(victim)+' · giảm 2v xây / 1v mua đất':seatName(i)+' giảm 2v xây/nâng nhà hoặc 1v mua đất lượt này'+(gain>0?' · +1v khởi nghiệp':'')
+        triggerCutin('hustle','CÓ LÀM MỚI CÓ ĂN!',sub,i,victim??-1,now,{state:g,amount:Math.max(1,gain),silent:true})
+      }else if(kind==='feast'){
+        const sub=victim!=null?seatName(i)+' bày Mâm Siêu To tại Ô '+(victim+1)+' (+1v) · đi ngang nộp vàng!':seatName(i)+' quay clip siêu to tại nhà · nhận +2 vàng!'
+        triggerCutin('feast','MÂM SIÊU TO KHỔNG LỒ!',sub,i,-1,now,{state:g,amount:gain,silent:true})
+      }else if(kind==='police'){
+        const sub=seatName(i)+' thổi nồng độ tống '+seatName(victim)+' vào Nhà tù Hỏa Lò'+(gain>0?' · phạt nóng +'+gain+'v':'')+'!'
+        triggerCutin('police','THỔI NỒNG ĐỘ! VÀO HỎA LÒ!',sub,i,victim,now,{state:g,amount:gain,silent:true})
+      }else if(kind==='cuff'){
+        triggerCutin('cuff','CÒNG SỐ 8! VÀO HỎA LÒ!',seatName(i)+' áp giải '+seatName(victim)+' thẳng vào Nhà tù Hỏa Lò!',i,victim,now,{state:g})
+      }else if(kind==='bomb'){
+        const owner=before.owner[tile],left=Number(g.house[tile])
+        triggerCutin('bomb',left?'HẠ CẤP NHÀ!':'NỔ TUNG NHÀ!',
+          seatName(i)+' đánh bom '+(left?'hạ nhà cấp 2 xuống cấp 1 của ':'sập nhà ')+seatName(owner)+' tại Ô '+(tile+1),i,owner,now,{state:g,silent:true})
       }else if(kind==='chicken')triggerCutin('chicken','DÍNH HÓA GÀ!',seatName(victim)+' bị ép đi 1 viên & khóa chiêu lượt tới',i,victim,now,{state:g})
       else if(kind==='magnet')triggerCutin('magnet','NAM CHÂM KÉO!',seatName(i)+' hút '+seatName(victim)+' về đất mình · thu 1v',i,victim,now,{state:g,amount:1})
       else if(kind==='swap')triggerCutin('swap','ĐỔI CHỖ THẦN TỐC!',seatName(i)+' và '+seatName(victim)+' hoán đổi vị trí!',i,victim,now,{state:g})
@@ -541,12 +587,16 @@ const TownFx=(()=>{
       triggerCutin('fly','CẤT CÁNH NỘI BÀI!',seatName(i)+' chốt vé hạng thương gia · '+note,i,rent>=2?owner:-1,now,{state:g})
     }
     if(tile>=0&&['buy','build','deal'].includes(kind))receipt={tile,kind,until:now+1650}
+    if(tile>=0&&['buy','deal'].includes(kind)&&!PhoRules.hasCombo(before,tile)&&PhoRules.hasCombo(g,tile)){
+      triggerCutin('combo','ĐỘC QUYỀN '+stops[tile].district.toUpperCase()+'!',
+        seatName(i)+' gom đủ 3 ô '+stops[tile].district+' · Tiền thuê toàn khu +1 vàng!',i,-1,now,{state:g,queue:kind==='deal'})
+    }
     if(before.phase!=='choose'||g.phase==='choose')walletDelta(before,g,now)
     cue=tile>=0&&!reduced.matches?{kind,tile,victim,from,i,before,start:now}:null
   }
   function land(g,now,done){
-    if(!g||!g.last||g.hoa)return
-    const late=done?.start&&now-(done.start+done.steps*232+(done.paused||0))>700
+    if(!g||!g.last||g.hoa||g.rps)return
+    const late=done?.start&&now-(done.start+done.steps*190+(done.paused||0))>700
     if(!late&&done?.before)walletDelta(done.before,g,now)
     const m=g.last,actor=g.current
     if(m.drew&&cardSources[actor]){
@@ -556,20 +606,33 @@ const TownFx=(()=>{
     }
     let launchedCutin=false
     if(!late&&!reduced.matches&&(!cutin||now-cutin.start>=cutin.dur)){
-      if(m.stopped){
+      if(m.jailedTurn){
+        const copSub=m.cop>=0?' · '+seatName(m.cop)+' nhận +1v công tác phí':''
+        launchedCutin=triggerCutin('escapeFail','VƯỢT NGỤC TRƯỢT! (RA '+m.a+')',seatName(actor)+' ở lại Hỏa Lò hết lượt này'+copSub,actor,m.cop>=0?m.cop:-1,now,{state:g})
+      }else if(m.escaped){
+        launchedCutin=triggerCutin('escapeOk','VƯỢT NGỤC THÀNH CÔNG! (+'+m.steps+' Ô)',seatName(actor)+' tung ra '+m.a+', thoát Hỏa Lò đến Ô '+(m.end+1)+' '+stops[m.end].name+'!',actor,-1,now,{state:g})
+      }else if(m.policeDuty){
+        launchedCutin=triggerCutin('policeDuty','CSGT TRỰC CHỐT! +2V',seatName(actor)+' người trong ngành ghé Chốt CSGT, lĩnh ngay +2 vàng!',actor,-1,now,{state:g,amount:2})
+      }else if(m.jailed){
+        launchedCutin=triggerCutin('jail','CHỐT CSGT! VÀO HỎA LÒ!',seatName(actor)+' dừng ngay Chốt CSGT, bị áp giải thẳng vào Nhà tù Hỏa Lò!',actor,-1,now,{state:g})
+      }else if(m.stopped){
         launchedCutin=triggerCutin('bananaHit','TRƯỢT VỎ CHUỐI!',seatName(actor)+' dính bẫy, dừng gấp tại Ô '+(m.end+1)+' '+stops[m.end].name,actor,-1,now,{state:g})
       }else if(g.notice?.kind==='shield'){
         const def=g.notice.k
         launchedCutin=triggerCutin('shieldBlock','KHIÊN ĐỠ ĐÒN!',
-          def===actor?seatName(actor)+' bật Khiên né gọn vỏ chuối!':seatName(def)+' bật Khiên chặn pha cướp của '+seatName(actor)+'!',
+          def===actor?(m.end===PhoGame.jailTile?seatName(actor)+' bật Khiên né Chốt CSGT!':seatName(actor)+' bật Khiên né gọn bẫy!'):seatName(def)+' bật Khiên chặn pha cướp của '+seatName(actor)+'!',
           actor,def===actor?-1:def,now,{state:g})
+      }else if(m.feast){
+        launchedCutin=triggerCutin('feast','DÍNH MÂM SIÊU TO! -'+m.feast.paid+'V',
+          seatName(actor)+' đi ngang mâm của '+seatName(m.feast.owner)+', nộp '+m.feast.paid+' vàng!',
+          m.feast.owner,actor,now,{state:g,amount:m.feast.paid})
       }else if(m.stolen>0&&m.victim>=0&&!done?._robFx){
         launchedCutin=triggerCutin('redSteal',(m.stolen>=2?'TÔNG THẲNG! +':'LƯỚT CƯỚP! +')+m.stolen+'V',
           seatName(actor)+' cướp '+m.stolen+' vàng của '+seatName(m.victim),actor,m.victim,now,{state:g,amount:m.stolen})
       }else if(m.rent>=2){
         const owner=g.owner[m.end]
         launchedCutin=triggerCutin('bigRent','THU TÔ NHÀ! -'+m.rent+'V',
-          seatName(actor)+' trả '+m.rent+' vàng cho '+seatName(owner)+' tại Ô '+(m.end+1),owner,actor,now,{state:g,amount:m.rent})
+          seatName(actor)+' trả '+m.rent+' vàng cho '+seatName(owner)+' tại Ô '+(m.end+1)+(m.combo?' (Độc quyền +1v)':''),owner,actor,now,{state:g,amount:m.rent})
       }else if(m.end===42){
         launchedCutin=triggerCutin('luck','CỤ RÙA ĐỘ! +3V',seatName(actor)+' ghé Tháp Rùa xin vía, Cụ Rùa ban ngay +3 đồng!',actor,-1,now,{state:g})
       }else if(m.end===30){
@@ -612,7 +675,7 @@ const TownFx=(()=>{
     return !!cue
   }
   function paintRoll(now){
-    if(!rollNote||!game||game.current!==rollNote.seat||Book.open||MatchHud.open||Entry.visible||menu||gallery>=0||rolling||travel||game.hoa||game.phase==='end'||tileCard||(cutin&&now-cutin.start<cutin.dur))return
+    if(!rollNote||!game||game.current!==rollNote.seat||Book.open||MatchHud.open||Entry.visible||menu||gallery>=0||rolling||travel||game.hoa||game.rps||game.phase==='end'||tileCard||(cutin&&now-cutin.start<cutin.dur))return
     const t=now-rollNote.start
     if(t<0)return
     if(t>=rollNote.dur){rollNote=null;return}
@@ -740,7 +803,7 @@ const TownFx=(()=>{
       ctx.save()
       ctx.rotate(rotAngle)
       if(flipX)ctx.scale(-1,1)
-      put('cut'+heroId,0,0,sz)
+      HeroArt.cut(heroId,0,0,sz)
       ctx.restore()
       if(seat>=0)Book.badge(seat,0,sz*.43,Math.max(11.5,bh*.078),Math.max(76,sz*.78),seat===actor)
       ctx.restore()
@@ -920,6 +983,7 @@ const TownFx=(()=>{
         const f=norm((t-145)/300)
         const lift=.20*(1-f*f)+.045*pulse((t-445)/125)
         put('roof'+i,cx,cy-w*lift,w*(.52+.48*f),-.12*(1-f))
+        if(Number(game.house[cue.tile])===2&&f>.6)drawLv2Badge(cx,cy-w*lift,w)
       }
       spray(cx,cy,(t-445)/420,w/145,true)
     }else{
@@ -934,7 +998,7 @@ const TownFx=(()=>{
     return r?[r.x,r.y]:[W/2,40]
   }
   function paint(now){
-    if(!cue||!game||menu||gallery>=0||rolling||travel||game.hoa)return
+    if(!cue||!game||menu||gallery>=0||rolling||travel||game.hoa||game.rps)return
     const {kind,tile,from,i,victim,before}=cue
     const s=Math.max(.74,scale),t=Math.max(0,now-cue.start)
     const p=norm(t/361),v=norm((t-361)/563)
@@ -945,7 +1009,7 @@ const TownFx=(()=>{
       if(kind==='buy')Show.coinStream(fundPoint(i),b,t,before.bank[i]-game.bank[i],s)
       ctx.globalAlpha=1
       property(cue,x,y,t)
-    }else if(kind==='donate'||kind==='rob'){
+    }else if(kind==='donate'||kind==='rob'||kind==='scare'||kind==='hustle'||kind==='cap5'||kind==='feast'){
       before.bank.forEach((amount,k)=>{
         if(amount>game.bank[k])Show.coinStream(fundPoint(k),fundPoint(i),t,amount-game.bank[k],s)
       })
@@ -1042,7 +1106,7 @@ const TownFx=(()=>{
     }
   }
   function paintCardFx(now){
-    if(!cardFlys.length||!game||!quality||reduced.matches||game.hoa||game.phase==='end'||gallery>=0||Entry.visible)return
+    if(!cardFlys.length||!game||!quality||reduced.matches||game.hoa||game.rps||game.phase==='end'||gallery>=0||Entry.visible)return
     const s=Math.max(.78,Math.min(1.15,scale))
     const handBtn=regions.find(r=>r.action==='hand')
     for(let idx=cardFlys.length-1;idx>=0;idx--){
@@ -1084,7 +1148,7 @@ const TownFx=(()=>{
     }
   }
   function paintWalletFx(now){
-    if(!walletPops.length||!game||!quality||reduced.matches||game.hoa||game.phase==='end'||gallery>=0||Entry.visible)return
+    if(!walletPops.length||!game||!quality||reduced.matches||game.hoa||game.rps||game.phase==='end'||gallery>=0||Entry.visible)return
     const s=Math.max(.8,Math.min(1.15,scale))
     for(let idx=walletPops.length-1;idx>=0;idx--){
       const p=walletPops[idx],u=(now-p.start)/p.dur
@@ -1108,7 +1172,7 @@ const TownFx=(()=>{
     }
   }
   function paintRound(now){
-    if(!roundNote||!game||Book.open||MatchHud.open||Entry.visible||menu||gallery>=0||rolling||travel||game.hoa||game.phase==='end'||(cutin&&now-cutin.start<cutin.dur)||rollNote||tileCard)return
+    if(!roundNote||!game||Book.open||MatchHud.open||Entry.visible||menu||gallery>=0||rolling||travel||game.hoa||game.rps||game.phase==='end'||(cutin&&now-cutin.start<cutin.dur)||rollNote||tileCard)return
     const t=now-roundNote.start
     if(t<0||t>=roundNote.dur){if(t>=roundNote.dur)roundNote=null;return}
     const s=Math.max(.76,Math.min(1.12,scale))
@@ -1145,7 +1209,7 @@ const TownFx=(()=>{
     ctx.restore()
   }
   function paintTileCard(now){
-    if(!tileCard||!game||Book.open||MatchHud.open||Entry.visible||menu||gallery>=0||rolling||travel||game.hoa||game.phase==='end'||(cutin&&now-cutin.start<cutin.dur))return
+    if(!tileCard||!game||Book.open||MatchHud.open||Entry.visible||menu||gallery>=0||rolling||travel||game.hoa||game.rps||game.phase==='end'||(cutin&&now-cutin.start<cutin.dur))return
     const t=now-tileCard.start
     if(now>=tileCard.until){tileCard=null;return}
     const {tile}=tileCard

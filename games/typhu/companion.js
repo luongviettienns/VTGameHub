@@ -128,28 +128,28 @@ const Book=(()=>{
   }
   const rules=(count=game?.count??Math.max(2,room?.names?.length??2))=>[
     ['Vòng đua phố Việt',
-      ['Giàu nhất khi hết vòng là thắng','Mặc định 20 vòng · Chủ phòng chọn số vòng ở sảnh'],
-      ['Chọn màu trước khi tung','Đỏ hoặc xanh đi 1–6 ô · Cộng cả hai đi 2–12 ô'],
-      ['Mua đất 2 vàng · Xây nhà 2 vàng','Mỗi lượt xây 1 nhà · Thuê đất 1, thuê nhà 3'],
-      ['Điểm = vàng + 2 mỗi đất + 2 mỗi nhà','Hòa điểm xét số đất rồi số nhà · Bấm › để đọc tiếp']],
+      ['Giàu nhất khi hết vòng là thắng','Mặc định 36 vòng · Chủ phòng chọn số vòng ở sảnh'],
+      ['Chọn màu trước khi tung','Đỏ hoặc xanh đi 4–9 ô · Vàng cộng hai viên đi 6–16 ô'],
+      ['Mua đất 2v · Xây nhà 2v · Nâng cấp 2 tốn 3v','Thuê đất 1, nhà 3, cấp 2 là 5 · Đủ 3 ô cùng khu +1v thuê'],
+      ['Điểm = vàng + 2 mỗi đất + 2 mỗi cấp nhà','Hòa điểm xét số đất rồi tổng cấp nhà · Bấm › để đọc tiếp']],
     ['Ba cách tung · '+count+' người',
-      ['Đỏ · Vượt mặt để lấy vàng',count===2?'Lấy 1 · Cách ≥8 ô, ra 4–6 được 1':'Trúng lấy 2, qua lấy 1 · Trượt ra 4–6 được 1'],
-      ['Xanh · Mua đất chỉ 1 vàng','Miễn thuê đất · Thuê nhà '+(count===2?2:1)+' vàng'],
-      ['Vàng · Cộng hai viên','Trùng số hoặc tổng từ 11 được 1 vàng'],
+      ['Đỏ · Vượt mặt để lấy vàng',count===2?'Lấy 1 · Cách ≥10 ô, ra 4–6 được 1':'Trúng lấy 2, qua lấy 1 · Trượt ra 4–6 được 1'],
+      ['Xanh · Mua đất chỉ 1 vàng','Miễn thuê đất · Thuê nhà '+(count===2?2:1)+' vàng · Cấp 2: '+(count===2?4:3)+'v'],
+      ['Vàng · Cộng hai viên (+4 ô)','Trùng số hoặc tổng từ 11 được 2 vàng'],
       ['Qua Xuất phát theo chiều thuận','Nhận '+(count===4?2:3)+' vàng · Đi qua ô 33 để mở lại thưởng']],
     ['Phá đám',
-      ['Trước khi tung, chọn thẻ hoặc kỹ năng','Kỹ năng mở ở vòng 2 và 7 · Không dùng liền lượt'],
-      ['Bom phá nhà · Hóa gà ép đi một viên','Vỏ chuối chặn bước người đầu tiên đi qua'],
-      ['Đổi chỗ · Nam châm kéo về đất mình','Khiên tự đỡ một đòn · Giữ tối đa 2 thẻ'],
-      ['Chiếu Hoa · 4 ô hoa đỏ (14, 27, 40, 54)','Mở ngay từ vòng 1 · Cả bàn cùng chơi · Nghỉ 1 vòng sau khi mở']],
+      ['Trước khi tung, chọn thẻ hoặc kỹ năng','Kỹ năng mở từ vòng 2 · Hồi sau mỗi 6 vòng'],
+      ['Bom hạ 1 cấp nhà · Hóa gà ép đi một viên','Vỏ chuối chặn bước người đầu tiên đi qua'],
+      ['Đổi chỗ · Nam châm kéo về đất mình · Còng số 8 vào Hỏa Lò','Khiên tự đỡ một đòn · Giữ tối đa 2 thẻ'],
+      ['Chiếu Hoa (14, 27, 40, 54) · Chốt CSGT (49) · Đụng độ Kéo Búa Bao','Đứng chung ô đấu Kéo Búa Bao (tối thiểu 1v, cược thêm ≤2v, hòa +1v)']],
     ['Chiếu Hoa · 4 bước',
       ['1. Chọn cửa bí mật (1–3 vàng hoặc bỏ qua)','Xỉu 3–10 · Tài 11–18 · Tính cả bộ ba'],
       ['2. Hai cửa luân phiên tăng thêm +3 vàng','Không muốn tăng thì bấm Dừng · Một cửa thì cược 1'],
       ['3. Hé 1 viên xúc xắc — Giữ cược hoặc Rút lui','Rút mất nửa cược làm tròn xuống · Cược 1 tự giữ'],
       ['4. Mở bát 3 viên · Bên thắng chia vàng','Lãi ít nhất 1 và tối đa bằng phần cược đã khớp']]
   ]
-  const verbs={roll:'Đi',card:'Thẻ',skill:'Chiêu',hoa:'Chiếu Hoa',buy:'Mua đất',build:'Xây nhà',fly:'Bay',swap:'Đổi chỗ',leave:'Rời bàn'}
-  const details={R:'đỏ',B:'xanh',Y:'vàng',P:'một viên',reverse:'Bốc đầu',donate:'Donate',rob:'Cướp',deal:'Chốt đất',shield:'Khiên',bomb:'Bom',banana:'Chuối',magnet:'Nam châm',chicken:'Hóa gà',swap:'Đổi chỗ'}
+  const verbs={roll:'Đi',card:'Thẻ',skill:'Chiêu',hoa:'Chiếu Hoa',rps:'Kéo Búa Bao',buy:'Mua đất',build:'Xây nhà',fly:'Bay',swap:'Đổi chỗ',bail:'Nộp phạt',escape:'Vượt ngục',leave:'Rời bàn'}
+  const details={R:'đỏ',B:'xanh',Y:'vàng',P:'một viên',E:'vượt ngục',bail:'ra Hỏa Lò',reverse:'Bốc đầu',donate:'Donate',rob:'Cướp',deal:'Chốt đất',scare:'Đứng Lại!',cap5:'Định mức 5 củ',hustle:'Có làm mới có ăn',feast:'Mâm siêu to',police:'Thổi nồng độ',shield:'Khiên',bomb:'Bom',banana:'Chuối',magnet:'Nam châm',chicken:'Hóa gà',swap:'Đổi chỗ',cuff:'Còng số 8'}
   const signed=n=>n>0?'+'+n:String(n)
   function stats(){
     return ['Tài sản · '+(game.phase==='end'?'Chung cuộc':'Vòng '+(1+Math.floor(game.turn/game.count))),...PhoRules.ranking(game).map(r=>{
@@ -192,26 +192,26 @@ const Book=(()=>{
         'Hướng dẫn · Cách chơi',
         [
           {title:'Mục tiêu · Giàu nhất là thắng',
-            body:(game?PhoRules.rounds(game):room?.rounds??PhoRules.defaultRounds)+' vòng (tùy chọn) · Điểm = Vàng + 2×Đất + 2×Nhà · Thiếu vàng tự bán, không loại',dot:'#168851'},
-          {title:'Đỏ · Gây sự (1–6 ô)',
-            body:(duel?'Qua đối thủ cướp 1v · Cách ≥8 ô, ra 4–6 +1v':'Qua cướp 1v, trúng ô cướp 2v · Không gặp ai, ra 4–6 +1v'),dot:'#dd394c'},
-          {title:'Xanh · Làm ăn (1–6 ô)',
-            body:'Mua đất 1v (thường 2v) · Miễn thuê đất · Thuê nhà '+(duel?'2v':'1v')+' (thường 3v)',dot:'#1778df'},
-          {title:'Vàng · Vít ga (2–12 ô)',
-            body:'Đi tổng 2 viên · Ra đôi hoặc tổng từ 11 trở lên được +1v',dot:'#ef9a15'},
+            body:(game?PhoRules.rounds(game):room?.rounds??PhoRules.defaultRounds)+' vòng · Điểm = Vàng + 2×Đất + 2×Cấp nhà · Đủ 3 ô cùng khu +1v tiền thuê',dot:'#168851'},
+          {title:'Đỏ · Gây sự (4–9 ô)',
+            body:(duel?'Qua đối thủ cướp 1v · Cách ≥10 ô, ra 4–6 +1v':'Qua cướp 1v, trúng ô cướp 2v · Không gặp ai, ra 4–6 +1v'),dot:'#dd394c'},
+          {title:'Xanh · Làm ăn (4–9 ô)',
+            body:'Mua đất 1v (thường 2v) · Miễn thuê đất · Thuê nhà '+(duel?'2v / cấp 2: 4v':'1v / cấp 2: 3v')+' (thường 3v / 5v)',dot:'#1778df'},
+          {title:'Vàng · Vít ga (6–16 ô)',
+            body:'Đi tổng 2 viên + 4 ô · Ra đôi hoặc tổng 2 viên ≥ 11 được +2v',dot:'#ef9a15'},
         ],
       ],
       [
         'Hướng dẫn · Chiêu, Thẻ & Ô mốc',
         [
-          {title:'4 Kỹ năng tướng (mở vòng 2 & 7 · cách 1 vòng)',
-            body:'Boy Phố: lùi +3–4v · Khô Gà: +2v (lần 1 lấy 1v, Khiên đỡ) · Cướp 36: lấy 2v ≤10 ô · Shark: lấy 1 đất ≤6 ô',dot:'#8944c6'},
+          {title:'9 Kỹ năng tướng (mở vòng 2 · hồi sau 6 vòng)',
+            body:'Boy Phố · Khô Gà · Cướp 36 · Shark · Trần Tiger · Jack J97 · Thầy Huấn · Bà Tân · CSGT (Hỏa Lò)',dot:'#8944c6'},
           {title:'Thẻ phá đám (dùng trước khi tung · giữ tối đa 2)',
-            body:'Bom phá nhà · Hóa gà đi 1 viên · Chuối chặn · Đổi chỗ · Nam châm · Khiên tự đỡ',dot:'#e85d35'},
-          {title:'Chiếu Hoa · 4 ô hoa đỏ (Ô 14, 27, 40, 54)',
-            body:'Mở từ vòng 1 (nghỉ 1 vòng) · 4 bước: Cược kín → Tăng +3v → Hé 1 viên → Mở bát',dot:'#d71e44'},
+            body:'Bom · Hóa gà · Chuối · Đổi chỗ · Nam châm · Còng số 8 (vào Hỏa Lò) · Khiên tự đỡ',dot:'#e85d35'},
+          {title:'Chiếu Hoa (14, 27, 40, 54) · Hỏa Lò (49) · Kéo Búa Bao',
+            body:'Hỏa Lò: nộp 2v hoặc tung 5–6 · Chung ô: đấu Kéo Búa Bao (1v + cược khớp, hòa +1v)',dot:'#d71e44'},
           {title:'Ô đặc biệt trên bàn',
-            body:'Qua Xuất phát +'+(count===4?'2v':'3v')+' · Ô 8 Khiên · Ô 20 Đổi chỗ · Ô 31 −2v · Ô 33 Bay · Ô 43 +3v · Ô 55 Bảo vệ',dot:'#147ec9'},
+            body:'Qua Xuất phát +'+(count===4?'2v':'3v')+' · Ô 8 Khiên · Ô 20 Đổi chỗ · Ô 31 −2v · Ô 33 Bay · Ô 43 +3v · Ô 49 Tù · Ô 55 Bảo vệ',dot:'#147ec9'},
         ],
       ],
     ]
@@ -231,7 +231,7 @@ const Book=(()=>{
   function animating(now){return !!((page>=0||helpPage>=0)&&quality&&!reduced.matches&&now-openAt<210)}
   function handle(key){
     if(key==='help'){
-      if(rolling||travel||game?.hoa)return true
+      if(rolling||travel||game?.hoa||game?.rps)return true
       page=-1
       helpPage=helpPage<0?0:-1
       if(helpPage>=0)openAt=performance.now()
@@ -245,7 +245,7 @@ const Book=(()=>{
       return true
     }
     if(key==='book'){
-      if(rolling||travel||game?.hoa)return true
+      if(rolling||travel||game?.hoa||game?.rps)return true
       helpPage=-1
       page=game?.phase==='end'?rules().length:0
       openAt=performance.now()
@@ -355,7 +355,7 @@ const MatchHud=(()=>{
   let open=false,openAt=0
   const name=i=>room?.names?.[i]||'P'+(i+1)
   function visible(){
-    return !!(game&&game.phase!=='pick'&&game.phase!=='end'&&!game.hoa&&gallery<0&&!menu&&!Entry.visible&&!Book.open)
+    return !!(game&&game.phase!=='pick'&&game.phase!=='end'&&!game.hoa&&!game.rps&&gallery<0&&!menu&&!Entry.visible&&!Book.open)
   }
   function animating(now){return !!(open&&quality&&!reduced.matches&&now-openAt<210)}
   function close(){if(open){open=false;dirty=true}}
@@ -602,12 +602,11 @@ const MatchHud=(()=>{
       if(board.guard[i]||(i===me&&board.hand[me].includes('shield')))tags.push({t:'Khiên',bg:'#0284c7'})
       if(board.safe[i])tags.push({t:'Miễn phá',bg:'#ca8a04'})
       if(board.plain[i])tags.push({t:'Hóa gà',bg:'#9333ea'})
-      const usesLeft=Math.max(0,2-board.uses[i])
       if(!board.out[i]){
         if(PhoGame.unlocked(board,i))tags.push({t:'Chiêu sẵn',bg:'#15803d'})
-        else if(usesLeft>0){
-          const nextR=board.uses[i]===0?2:Math.max(7,board.usedAt[i]+2)
-          tags.push({t:'Chiêu V'+nextR,bg:'#64748b'})
+        else{
+          const nextR=board.usedAt[i]<0?2:board.usedAt[i]+6
+          if(nextR<=maxRounds)tags.push({t:'Chiêu V'+nextR,bg:'#64748b'})
         }
       }
       let rx=hdrL+hdrW-7
@@ -703,8 +702,36 @@ const Sound=(()=>{
       note(0,0,.34,.18);note(0,310,.36,.22,820,'sine')
     }else if(kind==='luck'){
       [523,659,784,1047].forEach((f,i)=>note(i*.065,f,.26,.24,f,'triangle'))
+    }else if(kind==='whistle'||kind==='police'){
+      for(const [d,dur] of [[0,.15],[.20,.30]]){
+        if(d<elapsed-.06)continue
+        const t=audio.currentTime+Math.max(0,d-elapsed)
+        const car=audio.createOscillator(),lfo=audio.createOscillator()
+        const lfoG=audio.createGain(),gain=audio.createGain()
+        car.type='sine';car.frequency.setValueAtTime(2920,t)
+        lfo.type='sine';lfo.frequency.setValueAtTime(34,t)
+        lfoG.gain.setValueAtTime(155,t)
+        gain.gain.setValueAtTime(.0001,t)
+        gain.gain.exponentialRampToValueAtTime(.22,t+.012)
+        gain.gain.setValueAtTime(.20,t+dur-.035)
+        gain.gain.exponentialRampToValueAtTime(.0001,t+dur)
+        lfo.connect(lfoG);lfoG.connect(car.frequency)
+        car.connect(gain);gain.connect(master)
+        car.onended=()=>{car.disconnect();lfo.disconnect();lfoG.disconnect();gain.disconnect()}
+        car.start(t);lfo.start(t);car.stop(t+dur+.01);lfo.stop(t+dur+.01)
+        note(d,0,.045,.12)
+      }
+    }else if(kind==='rpsBeat0'||kind==='rpsBeat1'||kind==='rpsBeat2'){
+      const b=Number(kind[7])||0
+      const hi=[135,162,196][b],lo=[56,66,78][b]
+      note(0,hi,.15,.46,lo,'triangle');note(0,0,.028,.24)
+    }else if(kind==='combo'){
+      [1047,1319,1568,1976,2093].forEach((f,i)=>{
+        note(i*.055,f,.42,.21,f*1.005,'sine')
+        note(i*.055,f*2,.28,.075,f*2.01,'sine')
+      })
     }else{
-      const tune={win:[523,659,784,1047,988,1047,1319],coin:[1319,1760],peek:[784,988],reverse:[174,392,523],rob:[620,330,185],donate:[784,1047,1568],deal:[440,554,659]}[kind]||[392]
+      const tune={win:[523,659,784,1047,988,1047,1319],coin:[1319,1760],peek:[784,988],reverse:[174,392,523],rob:[620,330,185],donate:[784,1047,1568],deal:[440,554,659],scare:[494,370,220],cap5:[659,880,1047],hustle:[523,659,784],feast:[587,740,880]}[kind]||[392]
       tune.forEach((f,i)=>note(i*.104,f,.32,.25,f,'triangle'))
     }
   }

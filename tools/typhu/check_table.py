@@ -52,14 +52,14 @@ with sync_playwright() as pw:
         print('level',q,p.evaluate("""()=>({
           fps:Math.round(1000*(frames-frame0)/(performance.now()-t0)),
           calls:renderer.info.render.calls, end:player})"""))
-        assert p.evaluate('player===12')
+        assert p.evaluate('player===16')
     p.evaluate("""()=>{
       newTable()
       PhoGame.act(localGame,0,{op:'roll',mode:'Y'},0,()=>.99)
       const snap=structuredClone(PhoGame.view(localGame,0))
       receive({...snap,elapsed:4700})
       tick(performance.now())
-      if(rolling||travel||player!==12)throw Error('late animation replay')
+      if(rolling||travel||player!==16)throw Error('late animation replay')
       window.cycle=()=>{
         newTable()
         dirty=true;tick(performance.now())

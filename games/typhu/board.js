@@ -74,7 +74,7 @@ const PhoViet = (() => {
     ['Bánh cốm','gift','Gói cả hương thu trong lá xanh.'],
     ['Trà sen','cup','Hương sen thơm bên hồ.'],
 
-    ['Cột cờ Hà Nội','flag','Lá cờ bay trong gió.'],
+    ['Chốt CSGT','police','Thổi nồng độ! Dừng đây là vào Hỏa Lò.'],
     ['Sách lịch sử','book','Lật mở những trang sử xưa.'],
     ['Vườn bách thảo','tree','Nghỉ chân dưới tán cây xanh.'],
     ['Bảo tàng','monument','Chuyến tham quan đầy bất ngờ.'],

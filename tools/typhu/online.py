@@ -111,13 +111,18 @@ def run(browser,url,full=False):
     if full:
         host.wait_for_function('room.names.length===4')
         check_tile_actions(host)
+        host.wait_for_function('W===390&&Live.canStart(room)&&!busy&&!dirty')
+        tap(host,'rounds20')
+        for p in players:p.wait_for_function('room.rounds===20')
     host.wait_for_function('Live.canStart(room)&&!busy&&!dirty')
     host.screenshot(path=out/'online-lobby.jpg',quality=94)
     tap(host,'startGame')
     for p in players:p.wait_for_function("game?.phase==='pick'")
     for i in range(count):
         j=host.evaluate('game.current')
-        tap(players[j],'hero'+str(j))
+        tap(players[j],'hero'+str(j+4))
+        if players[j].evaluate('c=>game.phase==="pick"&&game.current===c',j):
+            tap(players[j],'pickFocus')
         for p in players:p.wait_for_function('i=>game.rev>i',arg=i)
     for p in players:
         assert p.evaluate("game.hand.every((a,i)=>a.every(v=>me===i?!!v:v===null))")
@@ -150,10 +155,27 @@ def run(browser,url,full=False):
         for turn in range(1,total_turns):
             host.wait_for_function("i=>game.turn===i&&game.phase==='choose'",arg=turn)
             actor=players[host.evaluate('game.current')]
-            tap(actor,'go2')
+            actor.wait_for_function("i=>game.turn===i&&game.phase==='choose'&&!busy",arg=turn)
+            if actor.evaluate("game.jail?.[game.current]>0"):
+                if actor.evaluate("game.bank[game.current]>=PhoGame.bailCost(game,game.current)"):
+                    tap(actor,'bail')
+                    actor.wait_for_function("!game.jail[game.current]&&!busy")
+                    tap(actor,'go2')
+                else:
+                    tap(actor,'escape')
+            else:
+                tap(actor,'go2')
             actor.wait_for_function("game.phase!=='choose'&&!travel&&!rolling&&!busy")
             phase=actor.evaluate("game.phase")
             if phase in ('fly','swap'):tap(actor,'skip')
+            if phase=='rps':
+                a_i,b_i=actor.evaluate('[game.rps.a,game.rps.b]')
+                for seat in (a_i,b_i):
+                    players[seat].wait_for_function("game.rps?.stage==='pick'")
+                    tap(players[seat],'rps'+str(seat%3))
+                actor.wait_for_function("game.rps?.stage==='result'")
+                tap(actor,'resume')
+                print('Kéo Búa Bao online, turn',turn+1)
             if phase=='hoa':
                 for p in players:
                     p.wait_for_function("game.hoa?.stage==='bet'")

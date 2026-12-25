@@ -62,7 +62,7 @@ fixture="""()=>{
   }
   window.openBowl=()=>{for(let i=0;i<4;i++)play(i,i===1?'fold':'keep')}
   window.win=()=>{
-    g.phase='manage';g.turn=47;g.current=0;g.bank=[42,26,13,19]
+    g.phase='manage';g.turn=PhoRules.rounds(g)*g.count-1;g.current=0;g.bank=[42,26,13,19]
     g.hoa=null;play(0,'done')
   }
 }"""
@@ -78,7 +78,7 @@ def check(p):
             assert r[0]==[n,7-n] and r[1][0]==4,r
         print('dice',q,r[1])
         assert p.evaluate("rolling={mode:'P',a:5,b:4,steps:5,end:11,start:clock};step(840);faces")==[5]
-        p.evaluate("rolling=null;play(0,'roll',{mode:'Y'},[.34,.51]);step(1141);step(1800)")
+        p.evaluate("rolling=null;play(0,'roll',{mode:'Y'},[0,.2]);step(1141);step(1800)")
         assert p.evaluate("g.hoa.stage==='shake'&&faces.length===0")
         p.evaluate("clock=g.until;toBet();step(7);cast();step(220);pay();pay();step(440);stopRaising()")
         stats=p.evaluate("step(477)")
@@ -91,10 +91,44 @@ def check(p):
         print('reveal',q,stats)
         p.evaluate("win();step(1638)")
         assert p.evaluate("regions.some(r=>r.action==='again')")
+    # Regression checks: late-game night (uDusk=1) 3D stages must not render pitch-black heroes,
+    # RPS must block invisible Help/Book modals, and 6v combo rent must not crash HUD rendering.
+    p.set_viewport_size(dict(width=390,height=844))
+    p.evaluate("""()=>{
+      const blackFrac=(x0,y0,x1,y1)=>{
+        const gl=renderer.getContext(),w=gl.drawingBufferWidth,h=gl.drawingBufferHeight
+        const rx=Math.max(0,Math.floor(x0*w)),rw=Math.max(1,Math.floor((x1-x0)*w))
+        const ry=Math.max(0,Math.floor((1-y1)*h)),rh=Math.max(1,Math.floor((y1-y0)*h))
+        const buf=new Uint8Array(rw*rh*4)
+        gl.readPixels(rx,ry,rw,rh,gl.RGBA,gl.UNSIGNED_BYTE,buf)
+        let dark=0,n=rw*rh
+        for(let i=0;i<buf.length;i+=4)if(buf[i]<10&&buf[i+1]<10&&buf[i+2]<10)dark++
+        return dark/n
+      }
+      setup();resize()
+      // 1. Victory podium at full night (uDusk=1)
+      worldUniforms.uDusk.value=1
+      win();step(1638)
+      const celBlack=blackFrac(.25,.25,.75,.72)
+      if(celBlack>.01)throw Error('Celebrate hero pitch-black at dusk: '+celBlack)
+      // 2. RPS stage at full night + Help/Book hotkey blocked during RPS
+      setup();resize()
+      worldUniforms.uDusk.value=1
+      g.phase='rps';g.rps={stage:'pick',a:0,b:1,tile:4,picks:[null,null],extra:[0,0],matched:0,winner:-1,delta:[0,0,0,0]}
+      g.rev++;sync();step(100)
+      const rpsBlack=blackFrac(.08,.22,.92,.56)
+      if(rpsBlack>.01)throw Error('RPS hero pitch-black at dusk: '+rpsBlack)
+      Book.handle('help');Book.handle('book')
+      if(Book.open)throw Error('Help/Book opened invisibly during RPS')
+      // 3. 6v combo rent (Lv2 5v + Combo +1v) must render cleanly with fee6 sticker
+      setup();resize()
+      if(!stickers.fee6)throw Error('Missing fee6 sticker')
+      g.phase='manage';g.last={end:g.pos[0],rent:6,combo:true,price:2};g.rev++;sync();step()
+    }""")
     for w,h in [(320,568),(640,320),(390,844),(768,1024),(890,685),(1366,768),(812,375),(500,501)]:
         p.set_viewport_size(dict(width=w,height=h))
         p.evaluate("""()=>{
-          setup();resize();play(0,'roll',{mode:'Y'},[.34,.51]);step(1144);step(1760)
+          setup();resize();play(0,'roll',{mode:'Y'},[0,.2]);step(1144);step(1760)
           clock=g.until;toBet();step(2);cast();step(212);pay();pay();stopRaising();step(400)
           openBowl();step(900);win();step(1800)
           const a=regions.find(r=>r.action==='again')
@@ -118,10 +152,10 @@ def check(p):
       setup()
       g.bank[0]=20;sync()
       play(0,'roll',{mode:'Y'},[.99,.99])
-      if(rolling.before.bank[0]!==20||game.bank[0]!==21)throw Error('Wallet changed too early')
+      if(rolling.before.bank[0]!==20||game.bank[0]!==22)throw Error('Wallet changed too early')
       step(1180)
       if(travel.before.bank[0]!==20)throw Error('Travel lost the previous balance')
-      step(2900)
+      step(3200)
     }""")
     # Compare actual HUD pixels with and without a house. No neighbouring cell may change.
     for w,h in [(568,320),(390,844),(1366,768)]:
@@ -152,13 +186,17 @@ def check(p):
             for delta in [80,100,130,135,155,300,110]:
                 p.evaluate("ms=>outsideLot(ms)",delta)
                 assert p.screenshot()==reference,('House overflow',w,h,occupied,delta)
+            p.evaluate("g.built=false;play(0,'build',{target:9})")
+            for delta in [80,130,155,300,110]:
+                p.evaluate("ms=>outsideLot(ms)",delta)
+                assert p.screenshot()==reference,('Lv2 house overflow',w,h,occupied,delta)
     print('House construction and final marker stay inside the tile')
     print('All visible faces, controls, cards and stage transitions OK')
 def video(p):
     p.set_viewport_size(dict(width=540,height=960))
     p.evaluate('setup();resize();window.epoch=clock;window.paint=()=>{dirty=true;tick(clock)}')
     events={
-        10:"play(0,'roll',{mode:'Y'},[.34,.51])",
+        10:"play(0,'roll',{mode:'Y'},[0,.2])",
         126:"toBet()",143:"stake=3",165:"cast()",190:"pay()",214:"pay()",241:"stopRaising()",
         296:"openBowl()",378:"play(0,'resume')",
         390:"setup();g.owner[10]=2;g.house[10]=true;g.hand[0]=['bomb'];sync();play(0,'card',{card:'bomb',target:10})",

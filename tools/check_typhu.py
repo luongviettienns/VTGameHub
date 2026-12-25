@@ -101,7 +101,7 @@ try:
                 p.wait_for_function('!rolling && !travel && !picking')
                 p.evaluate('Math.random=window.savedRand')
                 assert p.evaluate('player===selected')
-                assert p.evaluate('player')==(63+[4,4,8][n])%64
+                assert p.evaluate('player')==(63+[7,7,12][n])%64
                 tap('close')
 
         resize(1366,768)
@@ -134,7 +134,10 @@ try:
                 p.screenshot(path=out/'pick-dice.jpg',quality=96)
             tap('draft')
             if seats==4:p.screenshot(path=out/'draft.jpg',quality=96)
-            for i in range(seats):tap('hero'+str(i))
+            for i in range(seats):
+                cur=p.evaluate('game.current')
+                tap('hero'+str(i))
+                if p.evaluate('c=>game.phase==="pick"&&game.current===c',cur):tap('pickFocus')
             tap('hand')
             tap('cancel')
             tap('inspect1')
@@ -150,25 +153,38 @@ try:
             tap('go0')
             tap('buy')
             tap('build')
-            tap('tile1')
-            assert p.evaluate('game.bank[0]===6 && game.house[1]')
+            tap('tile4')
+            assert p.evaluate('game.bank[0]===6 && game.house[4]')
             tap('done')
             tap('go1')
             assert p.evaluate('game.last.rent')==(2 if seats==2 else 1)
+            assert p.evaluate("game.phase==='rps'")
+            for mv in ['rps0','rps1']:
+                if p.evaluate('cover'):tap('show')
+                tap(mv)
+            tap('resume')
             tap('done')
             if seats==4:
                 p.screenshot(path=out/'local.jpg',quality=96)
             p.evaluate('Math.random=window.savedRand')
-            for turn in range(2,seats*(14 if seats==2 else 12)):
-                tap('go'+str(turn%3))
-                for _ in range(7):
+            total_turns=p.evaluate('game.rounds*game.count')
+            for turn in range(2,total_turns):
+                if p.evaluate('game.jail[game.current]>0'):tap('escape')
+                else:tap('go'+str(turn%3))
+                for _ in range(12):
                     phase=p.evaluate("game.phase")
                     if phase=='manage':break
+                    if phase=='rps':
+                        if p.evaluate("game.rps.stage==='result'"):tap('resume')
+                        else:
+                            if p.evaluate('cover'):tap('show')
+                            tap('rps0')
+                        continue
                     if phase=='hoa' and p.evaluate("regions.some(r=>r.action==='hoaGo')"):tap('hoaGo')
                     if phase=='hoa' and p.evaluate('cover'):tap('show')
                     tap('skip')
                 assert p.evaluate("game.phase==='manage'")
-                if turn < seats*(14 if seats==2 else 12)-1:
+                if turn < total_turns-1:
                     tap('done')
             tap('done')
             assert p.evaluate("game.phase==='end'")
@@ -179,13 +195,18 @@ try:
         p.evaluate('Math.random=()=>0.01')
         tap('seat4')
         tap('draft')
-        for i in range(4):tap('hero'+str(i))
+        for i in range(4):
+            cur=p.evaluate('game.current')
+            tap('hero'+str(i))
+            if p.evaluate('c=>game.phase==="pick"&&game.current===c',cur):tap('pickFocus')
         def setup(js):
             p.evaluate("()=>{"+js+";localView()}")
             p.wait_for_function('!dirty')
-        setup("localGame.turn=4;localGame.pos=[11,13,9,6]")
+        setup("localGame.turn=4;localGame.pos=[7,13,9,6]")
         tap('go2')
-        assert p.evaluate("cover && game.hoa.stage==='bet' && regions.some(r=>r.action==='hoaGo')")
+        assert p.evaluate("cover && game.hoa.stage==='bet' && regions.some(r=>r.action==='hoaHelp')")
+        tap('hoaHelp')
+        assert p.evaluate("regions.some(r=>r.action==='hoaGo')")
         tap('hoaGo')
         for i in range(4):
             tap('show')

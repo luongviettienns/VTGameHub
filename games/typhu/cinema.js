@@ -195,7 +195,7 @@ const Show=(()=>{
   }
   const air=t=>4*unit(t)*(1-unit(t))
   function roll(now){
-    const t=Math.max(0,now-rolling.start),plain=rolling.mode==='P'
+    const t=Math.max(0,now-rolling.start),plain=rolling.mode==='P'||rolling.mode==='E'
     const size=Math.max(18,Math.min((W-12)/6.52,(H-92)/5.9,126))
     const cx=W/2,cy=H*.5+size*.24
     const pitch=.86+.25*ramp(t,80,655)
@@ -235,8 +235,9 @@ const Show=(()=>{
     if(game)Book.badge(game.current,cx,Math.max(safe[0]+18,top-35*mark),14.5*mark,190*mark,true)
     const locked=ramp(t,674,118)
     if(locked>0){
-      const result=rolling.mode==='R'||plain?rolling.a:rolling.mode==='B'?rolling.b:rolling.a+rolling.b
-      put('go'+result,cx,cy+size*2.25,mark*118*locked)
+      const result=rolling.steps??(rolling.mode==='R'||plain?rolling.a:rolling.mode==='B'?rolling.b:rolling.a+rolling.b)
+      if(rolling.mode==='E'&&result===0)put('stayJail',cx,cy+size*2.25,mark*208*locked)
+      else put('go'+result,cx,cy+size*2.25,mark*118*locked)
     }
     if(quality){
       for(let i=0;i<(plain?1:2);i++){
@@ -245,7 +246,7 @@ const Show=(()=>{
       }
     }
   }
-  let began=0,previousStage,coinsAt=0,coins=[]
+  let began=0,previousStage,coinsAt=0,coins=[],rpsBeatPlayed=-1,rpsRevealPlayed=false
   let hoaGuide=false
   function resetGuide(){hoaGuide=false}
   function hoaInput(action){
@@ -258,12 +259,14 @@ const Show=(()=>{
     return true
   }
   function enter(old,current,now){
-    const h=current?.hoa,last=old?.hoa
+    const h=current?.hoa,last=old?.hoa,r=current?.rps,lastR=old?.rps
     if(!h)hoaGuide=false
-    if(h?.stage!==last?.stage||!old||old.turn!==current?.turn||old.phase!==current?.phase){
+    if(h?.stage!==last?.stage||r?.stage!==lastR?.stage||!old||old.turn!==current?.turn||old.phase!==current?.phase){
       previousStage=last?.stage
       began=now
       coins=[]
+      rpsBeatPlayed=-1
+      rpsRevealPlayed=false
     }
     if(h&&last&&h.paid&&h.stage!=='result'){
       const changes=current.bank.map((v,k)=>({k,n:old.bank[k]-v})).filter(p=>p.n)
@@ -273,6 +276,7 @@ const Show=(()=>{
   function live(now){
     if(reduced.matches)return false
     if(game?.phase==='end')return now-began<3250
+    if(game?.rps)return game.rps.stage==='result'?now-began<2800:now-began<900
     if(!game?.hoa)return false
     const stage=game.hoa.stage
     const length=stage==='result'?2050:stage==='shake'||stage==='bet'&&!room?1100:stage==='peek'?520:0
@@ -588,6 +592,213 @@ const Show=(()=>{
       else art('waiting',54,78,211)
     }
   }
+  const rpsMoves=[
+    {icon:'✌️',name:'Kéo',top:'#f43f5e',bot:'#9f1239',rim:'#fecdd3'},
+    {icon:'✊',name:'Búa',top:'#f59e0b',bot:'#b45309',rim:'#fef08a'},
+    {icon:'🖐️',name:'Bao',top:'#3b82f6',bot:'#1d4ed8',rim:'#bfdbfe'},
+  ]
+  function rps(now){
+    const d=game.rps
+    const t=reduced.matches?5000:Math.max(0,now-began)
+    const w=W-safe[1]-safe[3],h=H-safe[0]-safe[2]
+    const wide=w>h*1.25
+    const s=Math.min(1.22,wide?w/680:w/390,h/(wide?420:620))
+    const cx=safe[3]+w/2
+    const stageY=safe[0]+(wide?h*.56:h*.45)
+    const unitSize=Math.min(wide?w*.155:w*.235,wide?h*.25:h*.175,112)
+    const r=setup(cx,stageY,unitSize,.26,[.16,.14,.42],false)
+    if(!r.figures){
+      r.figures=Array.from({length:4},()=>{
+        const clone=models.pawn.clone()
+        clone.material=stageMat
+        r.scene.add(clone)
+        return clone
+      })
+    }
+    for(let k=0;k<r.figures.length;k++)r.figures[k].visible=false
+    r.shadows.forEach(sh=>sh.w=0)
+    const isResult=d.stage==='result'
+    if(!isResult){rpsBeatPlayed=-1;rpsRevealPlayed=false}
+    const revealed=isResult&&(reduced.matches||t>=1050)
+    const shaking=isResult&&!revealed
+    const beat=shaking?Math.min(2,Math.floor(t/350)):0
+    if(shaking&&beat>rpsBeatPlayed){rpsBeatPlayed=beat;Sound.play('rpsBeat'+beat)}
+    if(revealed&&!rpsRevealPlayed){rpsRevealPlayed=true;Sound.play(d.winner<0?'luck':'clash')}
+    const beatPhase=shaking?sin(unit((t%350)/350)*PI):0
+    const span=wide?1.72:1.18
+    const duelists=[d.a,d.b]
+    const figH=wide?1.35:1.18
+    for(let j=0;j<2;j++){
+      const seat=duelists[j],m=r.figures[j],side=j?1:-1
+      let x=side*span,y=.04,rotY=-side*.46,rotZ=0
+      if(shaking){
+        x-=side*.22*beatPhase
+        y+=.22*beatPhase
+        rotZ=side*.16*beatPhase
+      }else if(revealed){
+        const u=Math.max(0,t-1050)
+        if(d.winner<0||d.winner===seat){
+          y+=air((u%700)/700)*.34*(1-ramp(u,1200,800))
+          rotY=-side*.22+sin(u*.012)*.18*(1-ramp(u,1000,700))
+        }else{
+          x+=side*.26*ramp(u,0,260)
+          rotZ=-side*.24*ramp(u,0,260)
+        }
+      }else if(!reduced.matches){
+        y+=.04*sin(t*.0045+j*PI)
+      }
+      m.geometry=(models['hero'+game.hero[seat]]||models.pawn).geometry
+      m.visible=true
+      m.scale.setScalar(figH)
+      m.position.set(x,y,0)
+      m.rotation.set(0,rotY,rotZ)
+      r.shadows[j].set(x,0,.95/figH,.6-.35*y)
+    }
+    renderer.render(r.scene,r.camera)
+    regions=[]
+    const topY=safe[0]+34*s
+    const titleW=Math.min(w-(room?110*s:24),336*s),titleH=38*s
+    Book.glass(cx-titleW/2,topY-titleH/2,titleW,titleH,titleH/2,{
+      top:'#f59e0b',bot:'#b91c1c',sheen:.28,lw:1.8,rim:'rgba(18,12,32,.65)',inRim:'#fef08a'
+    })
+    Book.label('⚔️ ĐỤNG ĐỘ · KÉO BÚA BAO',cx,topY+.5,17*s,titleW-20,'white')
+    if(stops[d.tile]){
+      Book.label('Ô '+(d.tile+1)+' · '+stops[d.tile].name,cx,topY+29*s,12.5*s,titleW,'#ffe8a3')
+    }
+    if(room){
+      Book.seatAvatar(me,Math.max(safe[3]+24,cx-titleW/2-30*s),topY,36*s)
+      stripNumber(Math.max(0,Math.ceil((closeAt-now)/1000)),Math.min(W-safe[1]-26,cx+titleW/2+32*s),topY,22*s)
+    }
+    // Duelist name badges & wallets beneath left/right 3D heroes
+    const lx=cx-span*unitSize,rx=cx+span*unitSize,tagY=stageY+22*s
+    for(let j=0;j<2;j++){
+      const seat=duelists[j],px=j?rx:lx,won=revealed&&d.winner===seat
+      Book.badge(seat,px,tagY,13*s,Math.min(126*s,w*.34),won)
+      const val=revealed?d.delta[seat]:game.bank[seat]
+      const txt=revealed?(val>0?'+'+val+'v':val<0?val+'v':'0v'):val+' vàng'
+      const col=revealed?(val>0?'#86efac':val<0?'#fca5a5':'#fff4bd'):'#ffe9a6'
+      Book.label(txt,px,tagY+21*s,13*s,104*s,col)
+    }
+    // Center VS / 1-2-3 shake callout
+    const midY=stageY-unitSize*.85
+    if(shaking){
+      const words=['KÉO!','BÚA!','BAO!']
+      const pop=1+.28*beatPhase
+      ctx.save();ctx.translate(cx,midY);ctx.scale(pop,pop)
+      Book.label(words[beat],0,0,34*s,180*s,'#ffdf5e')
+      ctx.restore()
+    }else if(!revealed){
+      const vr=22*s
+      Book.glass(cx-vr,midY-vr,vr*2,vr*2,vr,{top:'#ef4444',bot:'#7f1d1d',sheen:.3,lw:1.8,rim:'#22132e',inRim:'#ffdf5e'})
+      Book.label('VS',cx,midY+1,17*s,vr*1.6,'#fff8cc')
+    }
+    // Revealed hand cards + sparks + coins
+    if(revealed){
+      const revU=unit((t-1050)/260),pop=.5+.5*smooth(revU)
+      const cw=Math.min(92*s,w*.26),ch=86*s
+      const cyCard=wide?stageY-unitSize*1.05:stageY+118*s
+      const cardXs=[cx-(wide?72*s:66*s),cx+(wide?72*s:66*s)]
+      for(let j=0;j<2;j++){
+        const seat=duelists[j],mv=rpsMoves[d.picks[j]]||rpsMoves[0],won=d.winner===seat||d.winner<0
+        const bx=cardXs[j]
+        ctx.save()
+        ctx.translate(bx,cyCard);ctx.scale(pop*(won?1.08:.92),pop*(won?1.08:.92))
+        Book.glass(-cw/2,-ch/2,cw,ch,16*s,{
+          top:mv.top,bot:mv.bot,sheen:.28,lw:won?2.6:1.4,
+          rim:won?'#ffdf5e':'rgba(15,23,42,.65)',inRim:won?'#fffbeb':mv.rim
+        })
+        Book.label(mv.icon,0,-ch*.12,30*s,cw*.8,'white')
+        Book.label(mv.name,0,ch*.27,14.5*s,cw-10,'white')
+        ctx.restore()
+        if(quality&&won&&t<2200){
+          for(let k=0;k<quality*3;k++){
+            const f=unit((t-1050-(k*47)%320)/780),a=k*2.1+j
+            if(f>0&&f<1)put('spark',bx+cw*(.55+f*.45)*cos(a),cyCard+ch*(.5+f*.45)*sin(a),24*s*sin(f*PI),a+f)
+          }
+        }
+      }
+      if(d.winner>=0&&t<2300){
+        const wIdx=d.winner===d.a?0:1,lIdx=1-wIdx
+        const amt=Math.max(1,d.delta[d.winner])
+        coinStream([lIdx?rx:lx,tagY],[wIdx?rx:lx,tagY],t-1120,amt,s)
+      }
+    }
+    const panelY=safe[0]+h-(wide?82:108)*s
+    if(d.stage==='wait'){
+      const bw=Math.min(w-24,270*s),bh=42*s
+      Book.glass(cx-bw/2,panelY-bh/2,bw,bh,bh/2,{top:'rgba(16,52,88,.92)',bot:'rgba(9,28,52,.96)',sheen:.2,lw:1.5,rim:'rgba(255,223,94,.65)'})
+      Book.label('Đang chuẩn bị đụng độ…',cx,panelY+.5,15*s,bw-20,'white')
+      return
+    }
+    if(d.stage==='pick'&&cover){
+      const bw=Math.min(w-24,332*s),bh=118*s,by=panelY-14*s
+      Book.glass(cx-bw/2,by-bh/2,bw,bh,20*s,{top:'rgba(14,44,78,.94)',bot:'rgba(8,22,44,.97)',sheen:.16,lw:1.8,rim:'#ffdf5e'})
+      Book.badge(me,cx,by-32*s,15*s,180*s,true)
+      Book.label('Chọn kín Kéo / Búa / Bao & cược thêm',cx,by-2*s,13*s,bw-24,'#ffe9b8')
+      button('show','show',cx,by+34*s,156*s)
+      return
+    }
+    if(d.stage==='pick'){
+      const active=me===d.a||me===d.b
+      if(!active||d.submitted){
+        const bw=Math.min(w-24,300*s),bh=44*s
+        Book.glass(cx-bw/2,panelY-bh/2,bw,bh,bh/2,{top:'rgba(16,52,88,.92)',bot:'rgba(9,28,52,.96)',sheen:.2,lw:1.5,rim:'rgba(218,244,255,.55)'})
+        const msg=active?'Đã khóa tay · Chờ đối thủ chọn…':'Đang xem kèo đấu giữa hai đối thủ…'
+        Book.label(msg,cx,panelY+.5,14.5*s,bw-20,'#fff6d6')
+        return
+      }
+      // Extra bet selector pills (+0v / +1v / +2v)
+      const maxExtra=Math.min(2,Math.max(0,game.bank[me]-1))
+      const extraY=panelY-50*s,pillW=56*s,pillH=28*s,gap=8*s
+      Book.label('Cược thêm (tối thiểu 1v):',cx-108*s,extraY+.5,12.5*s,156*s,'#ffe9b8')
+      for(let ex=0;ex<=2;ex++){
+        const px=cx+(ex-1)*(pillW+gap)+76*s,ok=ex<=maxExtra,sel=rpsExtra===ex
+        const act='rpsExtra'+ex,hot=ok&&hover===act
+        ctx.save()
+        if(!ok)ctx.globalAlpha=.4
+        Book.glass(px-pillW/2,extraY-pillH/2,pillW,pillH,pillH/2,{
+          top:sel?'#f59e0b':hot?'rgba(30,96,154,.94)':'rgba(16,52,88,.9)',
+          bot:sel?'#b45309':hot?'rgba(14,52,92,.96)':'rgba(9,28,52,.95)',
+          sheen:sel?.28:.16,lw:sel?1.8:1.2,rim:sel?'#ffdf5e':'rgba(218,244,255,.5)'
+        })
+        Book.label('+'+ex+'v',px,extraY+.5,13*s,pillW-8,'white')
+        ctx.restore()
+        if(ok)regions.push({action:act,x:px,y:extraY,w:Math.max(pillW,40),h:Math.max(pillH,36)})
+      }
+      // 3 tactile Kéo / Búa / Bao buttons
+      const bw=Math.min(116*s,(w-34)/3),bh=66*s,bgap=10*s,btnY=panelY+14*s
+      for(let m=0;m<3;m++){
+        const mv=rpsMoves[m],bx=cx+(m-1)*(bw+bgap),act='rps'+m
+        const pressed=downAction===act,hot=hover===act&&!pressed,sc=pressed?.95:hot?1.05:1
+        ctx.save()
+        ctx.translate(bx,btnY+(pressed?2:0));ctx.scale(sc,sc)
+        Book.glass(-bw/2,-bh/2,bw,bh,16*s,{
+          top:mv.top,bot:mv.bot,sheen:.28,lw:hot?2.2:1.6,
+          rim:hot?'#ffdf5e':'rgba(18,12,32,.62)',inRim:mv.rim
+        })
+        Book.label(mv.icon,0,-bh*.14,25*s,bw*.8,'white')
+        Book.label(mv.name,0,bh*.25,14.5*s,bw-12,'white')
+        ctx.restore()
+        regions.push({action:act,x:bx,y:btnY,w:Math.max(bw,48),h:Math.max(bh,48)})
+      }
+      return
+    }
+    if(revealed){
+      const bw=Math.min(w-24,360*s),bh=52*s,by=panelY-28*s
+      const tie=d.winner<0
+      Book.glass(cx-bw/2,by-bh/2,bw,bh,18*s,{
+        top:tie?'#059669':'#d97706',bot:tie?'#065f46':'#991b1b',
+        sheen:.24,lw:1.8,rim:'#ffdf5e',inRim:'rgba(255,255,255,.5)'
+      })
+      const wName=tie?'':(room?.names?.[d.winner]||'P'+(d.winner+1))
+      const head=tie?'HÒA VUI VẺ! CẢ HAI +1V':wName+' THẮNG! +'+d.delta[d.winner]+'V'
+      const sub=tie?'Hòa tay ngoài phố · Ngân hàng thưởng mỗi bên +1 vàng':
+        d.matched>0?'Cược khớp: 1v cơ bản + '+d.matched+'v thêm = '+(1+d.matched)+'v':'Mức cược cơ bản 1 vàng'
+      Book.label(head,cx,by-9*s,16*s,bw-20,'white')
+      Book.label(sub,cx,by+12*s,11.5*s,bw-20,'#fff6d6')
+      if(me===game.current)button('resume','resume',cx,panelY+28*s,146*s)
+    }
+  }
   function celebrate(now){
     const t=reduced.matches?5000:Math.max(0,now-began)
     const w=W-safe[1]-safe[3],h=H-safe[0]-safe[2]
@@ -602,6 +813,7 @@ const Show=(()=>{
     if(!r.figures){
       r.figures=Array.from({length:4},()=>{
         const clone=models.pawn.clone()
+        clone.material=stageMat
         r.scene.add(clone)
         return clone
       })
@@ -683,5 +895,5 @@ const Show=(()=>{
     renderer.initTexture(r.shared.art.value)
     renderer.compile(r.scene,r.camera)
   }
-  return {prime,roll,hoa,celebrate,enter,live,coinStream,hoaInput,resetGuide,arrive(now){began=now}}
+  return {prime,roll,hoa,rps,celebrate,enter,live,coinStream,hoaInput,resetGuide,arrive(now){began=now}}
 })()

@@ -11,6 +11,7 @@ const scene = new T.Scene(), camera = new T.OrthographicCamera(-1,1,1,-1,.1,120)
 const clamp=(x,min,max)=>Math.max(min,Math.min(max,x))
 const reduced = matchMedia('(prefers-reduced-motion:reduce)')
 const models = {}
+let stageMat = null
 const levels = ['low','medium','high']
 const detail = [
   {dpr:1, pixels:1050000, fps:30, idle:0},
@@ -26,7 +27,17 @@ let renderer, ready=false, W,H,safe,scale,base,zoom=1,panX=0,panY=0,portrait
 let focus, travel, rolling, selected=null, hover='', downAction='', player=0, messageUntil=0, messageAt=0
 let game=null, seats=1, first=0, matchRounds=PhoRules.defaultRounds, picking=false, building=false
 let wasActive=false,lastBoard=0
-const worldUniforms={uTime:{value:0},uQuality:{value:quality}}
+const worldUniforms={
+  uTime:{value:0},uQuality:{value:quality},uDusk:{value:0},uTrainX:{value:3.084},
+  uTurnPos:{value:new T.Vector3(0,-99,0)},uTurnCol:{value:new T.Vector3(1,.92,.62)},uTurnOn:{value:0},
+}
+const seatGlow=[[1,.78,.68],[.72,.90,1],[.74,1,.80],[.92,.78,1]]
+function targetDusk(){
+  if(!game||game.phase==='pick')return 0
+  const p=clamp((PhoGame.round(game)-1)/Math.max(1,PhoRules.rounds(game)-1),0,1)
+  const u=clamp((p-.25)/.75,0,1)
+  return u*u*(3-2*u)
+}
 let regions=[], frames=0, previous=0, idleTime=0, dirty=true
 const angle=.057, slope=Math.sin(.835), rise=Math.cos(.835)
 const touchScreen=matchMedia('(pointer:coarse)')
@@ -105,6 +116,7 @@ function tilePoint(i) {
   return project(x,.29,z)
 }
 // Tiles and physical nameplates open the same place card.
+let signMat=null
 const signs=[
   [30,'street',9.419,1.481,1.994,2.865,.26],
   [54,'flagSign',-7.75,1.668,-3.776,2.514,0],
@@ -112,6 +124,7 @@ const signs=[
   [7,'drinkSign',-6.2,.384,6.277,2.491,.36],
   [42,'lake',1.55,.427,-2.494,1.55,.42],
   [62,'breadSign',-10.427,.55,1.962,1.183,.1],
+  [48,'prisonSign',-2.30,.44,1.16,1.62,.35],
 ]
 // Pack only the signs into a small texture. The rest of the HUD stays out of WebGL.
 async function mountSigns() {
@@ -138,6 +151,7 @@ async function mountSigns() {
   map.colorSpace=T.SRGBColorSpace
   map.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy())
   const material=new T.MeshBasicMaterial({map,alphaTest:.37})
+  signMat=material
   scene.add(new T.Mesh(geometry,material))
 }
 async function loadTown(){
@@ -154,28 +168,53 @@ async function loadTown(){
   const townMat=new T.ShaderMaterial({
     vertexColors:true,side:T.DoubleSide,
     uniforms:worldUniforms,
-    vertexShader:`varying vec3 vCol,vW;
+    vertexShader:`attribute vec3 nightColor;
+      varying vec3 vCol,vNight,vW;
       void main(){
         vCol=color;
+        vNight=nightColor;
         vec4 wp=modelMatrix*vec4(position,1.);
         vW=wp.xyz;
         gl_Position=projectionMatrix*viewMatrix*wp;
       }`,
-    fragmentShader:`varying vec3 vCol,vW;
-      uniform float uTime,uQuality;
+    fragmentShader:`varying vec3 vCol,vNight,vW;
+      uniform float uTime,uQuality,uDusk,uTrainX,uTurnOn;
+      uniform vec3 uTurnPos,uTurnCol;
       ${srgbFn}
       void main(){
-        vec3 c=vCol;
+        vec3 dayC=vCol;
         if(uQuality>.5){
-          c*=1.022;
+          dayC*=1.022;
         }
         if(uQuality>1.5){
           // Gentle drifting cloud shadow bands + warm top-left sunlight gradient
           float cw=sin(vW.x*.22+vW.z*.16-uTime*.22)*cos(vW.x*.11-vW.z*.24+uTime*.15);
           float cloud=smoothstep(.24,.88,cw);
-          c*=mix(1.,0.915,cloud);
+          dayC*=mix(1.,0.915,cloud);
           float sunGrad=clamp(.52-vW.x*.018-vW.z*.014,0.,1.);
-          c*=mix(vec3(.97,.98,1.02),vec3(1.06,1.03,.97),sunGrad);
+          dayC*=mix(vec3(.97,.98,1.02),vec3(1.06,1.03,.97),sunGrad);
+        }
+        vec3 c=dayC;
+        if(uDusk>.002){
+          vec3 nC=vNight;
+          float warm=max(0.,nC.r-nC.b*1.12);
+          nC*=1.+.045*sin(uTime*3.4+vW.x*2.7+vW.z*3.1)*smoothstep(.14,.55,warm);
+          vec2 dLk=vW.xz-vec2(1.55,-4.67);
+          if(vW.y>.08&&vW.y<.145&&dot(dLk,dLk)<3.8){
+            float rip=.5+.5*sin(vW.z*28.-uTime*3.3+sin(vW.x*9.+uTime)*1.2);
+            nC+=vec3(.28,.17,.04)*exp(-abs(length(dLk)-.92)*2.2)*(.5+.5*rip);
+          }
+          if(vW.y<.36){
+            vec2 dTr=(vW.xz-vec2(uTrainX,5.283))*vec2(.65,1.45);
+            nC+=vec3(.24,.14,.04)*exp(-dot(dTr,dTr)*1.5);
+          }
+          c=mix(dayC,nC,uDusk);
+        }
+        if(uTurnOn>.01){
+          vec2 dTurn=vW.xz-uTurnPos.xz;
+          float pool=exp(-dot(dTurn,dTurn)*1.55)*smoothstep(.95,.05,abs(vW.y-uTurnPos.y));
+          float pulse=.92+.08*sin(uTime*3.8);
+          c+=uTurnCol*pool*mix(.14,.46,uDusk)*uTurnOn*pulse;
         }
         gl_FragColor=vec4(toSrgb(c),1.);
       }`
@@ -183,36 +222,84 @@ async function loadTown(){
   const heroMat=new T.ShaderMaterial({
     vertexColors:true,side:T.DoubleSide,
     uniforms:worldUniforms,
-    vertexShader:`varying vec3 vCol,vN;
+    vertexShader:`varying vec3 vCol,vN,vW,vWN;
       void main(){
         vCol=color;
+        vec4 wp=modelMatrix*vec4(position,1.);
+        vW=wp.xyz;
+        vec3 wn=mat3(modelMatrix)*normal;
+        vWN=dot(wn,wn)>1e-8?normalize(wn):vec3(0.,1.,0.);
         vec3 n=normalMatrix*normal;
         vN=dot(n,n)>1e-8?normalize(n):vec3(0.,0.,1.);
-        gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+        gl_Position=projectionMatrix*viewMatrix*wp;
       }`,
-    fragmentShader:`varying vec3 vCol,vN;
-      uniform float uQuality;
+    fragmentShader:`varying vec3 vCol,vN,vW,vWN;
+      uniform float uQuality,uDusk,uTurnOn;
+      uniform vec3 uTurnPos,uTurnCol;
       ${srgbFn}
+      vec3 nearBld(vec3 lp,float rad,vec3 lc,vec3 p,vec3 wn){
+        vec3 d=lp-p;
+        float dist=length(d);
+        if(dist>=rad)return vec3(0.);
+        float ndl=max(0.,dot(wn,d/max(dist,.001))*.62+.38);
+        float u=dist/rad;
+        float att=(1.-u*u)*(1.-u*u)/(1.+.11*dist*dist);
+        return lc*(att*ndl);
+      }
       void main(){
-        vec3 c=vCol;
+        vec3 dayH=vCol;
+        float nz=dot(vN,vN)>1e-8?abs(normalize(vN).z):1.;
+        float rim=pow(max(0.,1.-nz),2.35);
         if(uQuality>1.5){
           // Crisp golden-warm Fresnel rim-light so 3D Blender heroes pop off the board
-          float nz=dot(vN,vN)>1e-8?abs(normalize(vN).z):1.;
-          float rim=pow(max(0.,1.-nz),2.35);
-          c+=vec3(.34,.28,.16)*rim;
+          dayH+=vec3(.34,.28,.16)*rim;
+        }
+        vec3 c=dayH;
+        vec3 wn=normalize(vWN);
+        if(uDusk>.002){
+          vec3 nLight=vec3(.38,.44,.68)+.13*max(0.,wn.y)*vec3(.34,.44,.74);
+          nLight+=nearBld(vec3(-2.30,1.00,-.15),4.8,vec3(1.15,.68,.22),vW,wn);
+          nLight+=nearBld(vec3(3.10,1.30,4.35),4.6,vec3(1.10,.62,.20),vW,wn);
+          nLight+=nearBld(vec3(1.55,1.05,-4.65),4.6,vec3(1.05,.68,.24),vW,wn);
+          nLight+=nearBld(vec3(-7.75,1.20,-4.05),4.6,vec3(1.00,.76,.40),vW,wn);
+          nLight+=nearBld(vec3(-10.43,1.15,1.65),4.7,vec3(1.18,.70,.24),vW,wn);
+          nLight+=nearBld(vec3(9.15,1.15,-.35),4.7,vec3(.96,.78,.46),vW,wn);
+          nLight+=nearBld(vec3(-6.80,.95,3.80),4.5,vec3(.92,.60,.22),vW,wn);
+          vec3 nightH=vCol*nLight;
+          if(uQuality>.5){
+            float warmGain=clamp((nLight.r-.40)*1.8,0.,1.);
+            nightH+=mix(vec3(.14,.20,.38),vec3(.68,.42,.16),warmGain)*rim*(uQuality>1.5?1.:.65);
+          }
+          c=mix(dayH,nightH,uDusk);
+        }
+        if(uTurnOn>.01){
+          float nearMe=1.-smoothstep(.32,.78,length(vW.xz-uTurnPos.xz));
+          if(nearMe>.01){
+            float topKey=max(0.,wn.y*.78+.22);
+            float crownRim=rim*max(0.,wn.y+.38);
+            c+=(vCol*uTurnCol*(.18+.36*uDusk)*topKey+uTurnCol*(.12+.24*uDusk)*crownRim)*nearMe*uTurnOn;
+          }
         }
         gl_FragColor=vec4(toSrgb(c),1.);
       }`
   })
+  // Daytime-only hero material for isolated 3D stages (RPS, Victory podium, 3D portrait viewer)
+  stageMat=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide})
   const linear=Float32Array.from({length:256},(_,i)=>new T.Color().setRGB(i/255,0,0,T.SRGBColorSpace).r)
   let offset=0
   for(const [name,count,len] of townMeshes){
     const g=new T.BufferGeometry()
+    const isHero=name.startsWith('hero')
     const pos=new Float32Array(count*3), cols=new Float32Array(count*3)
     for(let j=0;j<3;j++)for(let i=0;i<count;i++) {
       pos[i*3+j]=data.getInt16(offset,true)/1000;offset+=2
     }
     for(let j=0;j<3;j++)for(let i=0;i<count;i++)cols[i*3+j]=linear[data.getUint8(offset++)]
+    if(!isHero){
+      const nightCols=new Float32Array(count*3)
+      for(let j=0;j<3;j++)for(let i=0;i<count;i++)nightCols[i*3+j]=linear[data.getUint8(offset++)]
+      g.setAttribute('nightColor',new T.BufferAttribute(nightCols,3))
+    }
     let index=0
     const elements=count>65535 ? new Uint32Array(len) : new Uint16Array(len)
     for(let i=0;i<len;i++) {
@@ -222,18 +309,23 @@ async function loadTown(){
     g.setAttribute('position',new T.BufferAttribute(pos,3))
     g.setAttribute('color',new T.BufferAttribute(cols,3))
     g.setIndex(new T.BufferAttribute(elements,1))
-    const isHero=name.startsWith('hero')
     if(isHero)g.computeVertexNormals()
     models[name]=new T.Mesh(g,isHero?heroMat:townMat)
     models[name].visible=!isHero
     scene.add(models[name])
+  }
+  for(let id=0;id<PhoGame.powers.length;id++){
+    if(models['hero'+id]||!models.pawn)continue
+    models['hero'+id]=new T.Mesh(models.pawn.geometry.clone(),heroMat)
+    models['hero'+id].visible=false
+    scene.add(models['hero'+id])
   }
   const water=new T.Mesh(new T.PlaneGeometry(180,180),new T.ShaderMaterial({
     uniforms:worldUniforms,
     vertexShader:`varying vec2 p;
       void main(){p=position.xy;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
     fragmentShader:`varying vec2 p;
-    uniform float uTime,uQuality;
+    uniform float uTime,uQuality,uDusk;
     float bank(vec2 q,vec2 extent){
       q=abs(q)-extent+.78;
       return length(max(q,0.))+min(max(q.x,q.y),0.)-.78;
@@ -247,12 +339,18 @@ async function loadTown(){
       d=min(d,bank(s-vec2( 3.10, 5.425),vec2(4.19,3.415)));
       float t=uQuality>.5?uTime:0.;
       float wave=d+0.048*sin(p.y*7.+p.x*3.+t*2.0)+0.032*cos(p.x*6.-p.y*4.-t*1.65);
-      vec3 deep=vec3(.065,.525,.824),shoal=vec3(.29,.866,.866);
+      vec3 deep=mix(vec3(.065,.525,.824),vec3(.016,.075,.21),uDusk);
+      vec3 shoal=mix(vec3(.29,.866,.866),vec3(.048,.19,.33),uDusk);
       vec3 col=mix(shoal,deep,smoothstep(.18,6.,wave));
       col+=.032*sin(wave*8.-t*2.5)*(1.-smoothstep(.1,2.2,d));
       float foamShift=uQuality>.5?.025*sin(t*2.1+p.x*.9):.0;
-      col+=.34*(1.-smoothstep(.02,.064,abs(wave-.2+foamShift)));
-      col+=.13*(1.-smoothstep(.04,.105,abs(wave-.45-foamShift*.7)));
+      float foamScale=mix(1.,.55,uDusk);
+      col+=.34*foamScale*(1.-smoothstep(.02,.064,abs(wave-.2+foamShift)));
+      col+=.13*foamScale*(1.-smoothstep(.04,.105,abs(wave-.45-foamShift*.7)));
+      if(uDusk>.002){
+        float shoreGlow=(1.-smoothstep(.1,2.8,d))*(.92+.08*sin(t*1.8+p.x*1.2));
+        col+=vec3(.22,.13,.03)*shoreGlow*uDusk;
+      }
       if(uQuality>1.5){
         // High tier: coastal caustic web + delicate horizontal sunlit wave-crest shimmers
         float c1=sin(p.x*2.4+t*1.3)*cos(p.y*2.6-t*1.1);
@@ -263,7 +361,7 @@ async function loadTown(){
         float w2=cos(p.x*.95+p.y*3.8+t*1.7);
         float patchMask=smoothstep(.12,.82,sin(p.x*.31-p.y*.24+t*.35)*cos(p.x*.19+p.y*.28-t*.25));
         float glint=pow(max(0.,w1*w2),11.)*patchMask*smoothstep(.5,1.8,d);
-        col+=vec3(.96,.99,1.)*glint*1.35;
+        col+=mix(vec3(.96,.99,1.),vec3(1.,.78,.38),uDusk)*glint*1.35;
       }
       col*=.68+.32*smoothstep(.0,.15,d);
       gl_FragColor=vec4(col,1.);
@@ -311,14 +409,38 @@ function hit(x,y){
   }
   return nearest
 }
+function drawLv2Badge(cx,cy,w){
+  const r=Math.max(5.5,w*.21),bx=cx+w*.24,by=cy-w*.22
+  ctx.save()
+  ctx.fillStyle='#ffdf4a'
+  ctx.beginPath();ctx.arc(bx,by,r,0,Math.PI*2);ctx.fill()
+  ctx.lineWidth=Math.max(1.2,r*.18);ctx.strokeStyle='#48284a';ctx.stroke()
+  Book.label('2',bx,by+.4,r*1.25,r*1.8,'#48284a')
+  ctx.restore()
+}
 function lotMarker(x,y,size,occupied,built){
   // The camera foreshortens the tile vertically. Fit even the occupied corner at overview zoom.
   const height=1.28*size*slope
   if(occupied)return [x+size*.35,y-height*.16,height*.58]
   return built?[x,y,height*.94]:[x+size*.26,y,height*.78]
 }
-function paintMap(now=performance.now()) {
-  const size=base*zoom
+const nightBulbs=[
+  [-2.76,.91,1.09,.28,255,214,96,.30,1],
+  [-1.84,.91,1.09,.28,255,214,96,.30,1],
+  [-10.427,1.16,1.752,.28,255,220,112,.26,1],
+  [9.419,1.99,2.11,.24,255,240,185,.22,0],
+  ...[0,2,4,6,8].map(i=>[-1.152+2.5+i*.43,1.577+.269*((i-4)/4)**2,2.943+1.215,.24,255,i%4?196:132,i%4?76:52,.24,1]),
+]
+const roadCars=[
+  [-10.482,.30,1],[-6.773,-.206,-1],[-5.764,.33,1],[1.74,.327,1],
+  [3.032,-.211,-1],[6.997,.338,1],[9.49,-.226,-1],[10.86,.354,1],
+]
+const nightMotes=[
+  [1.55,-4.65],[2.6,-3.8],[-2.3,-.15],[-1.1,.4],
+  [3.1,4.65],[-6.2,4.65],[-7.75,-4.65],[8.5,.2],
+]
+function paintMap(now=idleTime*1000) {
+  const size=base*zoom,dusk=worldUniforms.uDusk.value
   const destination=travel?.end
   const targets=game&&tileAim()?PhoGame.targets(game,aim?.kind||game.phase):null
   const pickPulse=reduced.matches?.5:.5-.5*Math.cos(now*.0075)
@@ -329,19 +451,71 @@ function paintMap(now=performance.now()) {
     const active=pickable || (!targets&&!building&&(destination===i || selected===i || TownFx.inspectedTile()===i || hover==='tile'+i || game?.phase==='manage'&&i===player))
     if(active&&!pickable)put('focus',x,y,size*1.21)
     const [u,v]=stops[i].pos
-    const current=travel ? Math.hypot(token().position.x-u,token().position.z-v)<.83 : i===player
-    const occupied=current||game?.pos.some((p,k)=>p===i&&k!==game.current&&!game.out[k])
+    const current=travel ? Math.hypot(token().position.x-u,token().position.z-v)<.83 : (!game||!game.jail?.[game.current])&&i===player
+    const occupied=current||game?.pos.some((p,k)=>p===i&&k!==game.current&&!game.out[k]&&!game.jail?.[k])
     const board=travel?.before||game
     const owner=board?.owner[i]??-1
     if(owner>=0){
-      const built=board.house[i]
+      const built=Number(board.house[i])
+      const combo=PhoRules.hasCombo(board,i)
+      if(combo){
+        const pulse=reduced.matches?.8:.58+.42*Math.sin(now*.0045+i*.5)
+        const cw=size*1.12,ch=cw*slope
+        ctx.save()
+        ctx.beginPath();ctx.roundRect(x-cw/2,y-ch/2,cw,ch,Math.max(4,size*.18))
+        if(dusk>.05||quality>=1){
+          ctx.lineWidth=Math.max(5.5,size*.16)
+          ctx.strokeStyle='rgba(255,210,64,'+((.22+.42*dusk)*pulse).toFixed(3)+')';ctx.stroke()
+        }
+        ctx.lineWidth=Math.max(3,size*.085);ctx.strokeStyle='rgba(72,40,74,.58)';ctx.stroke()
+        ctx.lineWidth=Math.max(1.8,size*.05);ctx.strokeStyle='rgba(255,224,86,'+pulse.toFixed(3)+')';ctx.stroke()
+        ctx.restore()
+      }
       if(!occupied)put((built?'estate':'claim')+owner,x,y,size*1.28,.045)
       const [px,py,w]=lotMarker(x,y,size,occupied,built)
       if(!built&&!occupied)put(stops[i].icon,x-size*.24,y,size*.68)
       if(!TownFx.hides(i)){
         const lift=pickable&&building?-size*.09*pickPulse:0
         const grow=pickable&&building?1+.16*pickPulse:1
-        put((built?'house':'plot')+owner,px,py+lift,w*grow)
+        const hw=w*grow,hy=py+lift
+        if(built&&dusk>.08&&quality>=1){
+          ctx.save()
+          ctx.globalCompositeOperation='lighter'
+          const sr=hw*(built===2?.72:.56)
+          const sg=ctx.createRadialGradient(px,hy+hw*.22,0,px,hy+hw*.22,sr)
+          sg.addColorStop(0,'rgba(255,196,86,'+((built===2?.30:.24)*dusk).toFixed(3)+')')
+          sg.addColorStop(.55,'rgba(255,164,52,'+((built===2?.14:.10)*dusk).toFixed(3)+')')
+          sg.addColorStop(1,'rgba(255,140,32,0)')
+          ctx.fillStyle=sg
+          ctx.beginPath();ctx.ellipse(px,hy+hw*.22,sr,sr*.58,0,0,Math.PI*2);ctx.fill()
+          ctx.restore()
+        }
+        put((built?'house':'plot')+owner,px,hy,hw)
+        if(built===2)drawLv2Badge(px,hy,hw)
+        if(built&&dusk>.08&&quality>=1){
+          ctx.save()
+          ctx.globalCompositeOperation='lighter'
+          const pin=(gx,gy,rad,a)=>{
+            const g=ctx.createRadialGradient(gx,gy,0,gx,gy,rad)
+            g.addColorStop(0,'rgba(255,238,150,'+(a*dusk).toFixed(3)+')')
+            g.addColorStop(.5,'rgba(255,186,66,'+(a*.42*dusk).toFixed(3)+')')
+            g.addColorStop(1,'rgba(255,150,32,0)')
+            ctx.fillStyle=g
+            ctx.beginPath();ctx.arc(gx,gy,rad,0,Math.PI*2);ctx.fill()
+          }
+          pin(px+hw*.11,hy+hw*.15,hw*.13,.44)
+          pin(px+hw*.25,hy+hw*.09,hw*.13,.44)
+          pin(px-hw*.16,hy+hw*.20,hw*.13,.30)
+          ctx.restore()
+        }
+      }
+      if(combo&&!occupied){
+        const sx=x+size*.42,sy=y-size*.31,sr=Math.max(5.5,size*.14)
+        ctx.save()
+        ctx.fillStyle='#f59e0b';ctx.beginPath();ctx.arc(sx,sy,sr,0,Math.PI*2);ctx.fill()
+        ctx.lineWidth=Math.max(1.2,sr*.22);ctx.strokeStyle='#48284a';ctx.stroke()
+        Book.label('★',sx,sy+.5,sr*1.35,sr*1.8,'#fffdf0')
+        ctx.restore()
       }
     }else if(!occupied)put(PhoGame.hoaTiles.includes(i)?'flower':stops[i].icon,x,y,size*(active?.975:.852))
     if(pickable){
@@ -361,8 +535,144 @@ function paintMap(now=performance.now()) {
     }
     if(current&&!travel&&!active)put('here',x,y-size*.206,size*1.46)
     if(board?.trap.includes(i))put('tagbanana',x,y+size*.23,Math.max(24,size*.83))
+    if(board?.feast?.includes(i)){
+      const fw=Math.max(36,size*.92),fh=Math.max(16,size*.34),fy=y+size*.24
+      Book.glass(x-fw/2,fy-fh/2,fw,fh,fh/2,{top:'#fb7185',bot:'#c2410c',sheen:.22,lw:1.1,rim:'rgba(24,12,24,.6)',inRim:'#fff5cc'})
+      Book.label('🍜 Mâm',x,fy+.4,Math.max(9,size*.22),fw-6,'white')
+    }
     if(size>36 && !occupied) put('no'+i,x-size*.439,y-size*.332,Math.max(14,size*.32))
     regions.push({action:'tile'+i,x,y,w:size*1.54,h:size*1.54*slope})
+  }
+  if(dusk>.04){
+    ctx.save()
+    const vg=ctx.createRadialGradient(W*.5,H*.48,Math.min(W,H)*.24,W*.5,H*.48,Math.hypot(W,H)*.58)
+    vg.addColorStop(0,'rgba(12,18,46,'+(.035*dusk).toFixed(3)+')')
+    vg.addColorStop(1,'rgba(3,8,24,'+(.44*dusk).toFixed(3)+')')
+    ctx.fillStyle=vg
+    ctx.fillRect(0,0,W,H)
+    if(dusk>.10&&quality>=1){
+      ctx.globalCompositeOperation='lighter'
+      const flick=reduced.matches?1:.93+.07*Math.sin(now*.0042)
+      const halo=size*Math.pow(zoom,-.28)
+      const glow=(gx,gy,rad,r,g,b,a)=>{
+        if(gx<-rad||gy<-rad||gx>W+rad||gy>H+rad)return
+        const gr=ctx.createRadialGradient(gx,gy,0,gx,gy,rad)
+        gr.addColorStop(0,`rgba(${r},${g},${b},${a.toFixed(3)})`)
+        gr.addColorStop(.45,`rgba(${r},${Math.round(g*.78)},${Math.round(b*.45)},${(a*.38).toFixed(3)})`)
+        gr.addColorStop(1,`rgba(${r},${Math.round(g*.55)},0,0)`)
+        ctx.fillStyle=gr
+        ctx.beginPath();ctx.arc(gx,gy,rad,0,Math.PI*2);ctx.fill()
+      }
+      // Tight optical filament micro-halos strictly on exposed hanging bulbs & lanterns (never washing out roofs)
+      for(const [lx,ly,lz,rad,r,g,b,a,fl] of nightBulbs){
+        const [gx,gy]=project(lx,ly,lz)
+        glow(gx,gy,halo*rad,r,g,b,a*(fl?flick:1)*dusk)
+      }
+      // Two-way boulevard car headlight cones & ruby-red taillight glints
+      for(const [cx,cz,dir] of roadCars){
+        const [hx1,hy1]=project(cx+dir*.34,.22,cz-.09)
+        const [hx2,hy2]=project(cx+dir*.34,.22,cz+.09)
+        const [tx1,ty1]=project(cx+dir*2.15,.07,cz-.46)
+        const [tx2,ty2]=project(cx+dir*2.15,.07,cz+.46)
+        const mx=(hx1+hx2)*.5,my=(hy1+hy2)*.5,ex=(tx1+tx2)*.5,ey=(ty1+ty2)*.5
+        const bg=ctx.createLinearGradient(mx,my,ex,ey)
+        bg.addColorStop(0,'rgba(255,232,138,'+(.38*dusk).toFixed(3)+')')
+        bg.addColorStop(.45,'rgba(255,204,82,'+(.20*dusk).toFixed(3)+')')
+        bg.addColorStop(1,'rgba(255,176,48,0)')
+        ctx.fillStyle=bg
+        ctx.beginPath()
+        ctx.moveTo(hx1,hy1);ctx.lineTo(tx1,ty1);ctx.lineTo(tx2,ty2);ctx.lineTo(hx2,hy2)
+        ctx.closePath();ctx.fill()
+        glow(hx1,hy1,halo*.13,255,236,154,.46*dusk)
+        glow(hx2,hy2,halo*.13,255,236,154,.46*dusk)
+        const [rx1,ry1]=project(cx-dir*.34,.22,cz-.095)
+        const [rx2,ry2]=project(cx-dir*.34,.22,cz+.095)
+        glow(rx1,ry1,halo*.13,255,42,36,.44*dusk)
+        glow(rx2,ry2,halo*.13,255,42,36,.44*dusk)
+      }
+      if(dusk>.35&&!reduced.matches){
+        for(let k=0;k<nightMotes.length;k++){
+          const ph=now*.0012+k*1.73
+          const mx=nightMotes[k][0]+Math.sin(ph*.85)*.85,mz=nightMotes[k][1]+Math.cos(ph*.7)*.65
+          const my=.65+.38*(.5+.5*Math.sin(ph*1.3))
+          const [gx,gy]=project(mx,my,mz)
+          const tw=.35+.65*(.5+.5*Math.sin(ph*2.6+k))
+          glow(gx,gy,Math.max(4,halo*.13),255,234,136,.52*dusk*tw)
+        }
+      }
+    }
+    ctx.restore()
+  }
+  // Overhead spotlight beam shining down from above the active turn player's head
+  if(game&&game.phase!=='pick'&&game.phase!=='end'&&!game.hoa&&!game.rps&&!game.out[game.current]){
+    const fig=models['hero'+game.hero[game.current]]
+    if(fig?.visible){
+      const [fx,fy]=project(fig.position.x,fig.position.y,fig.position.z)
+      const [hx,hy]=project(fig.position.x,fig.position.y+fig.scale.y*1.85,fig.position.z)
+      const topY=Math.min(hy-size*.65,Math.max(walletLayout().bottom+2,hy-size*2.35))
+      const botY=fy+size*.14
+      const pulse=reduced.matches?1:.90+.10*Math.sin(now*.0045)
+      const a=(.16+.18*dusk)*pulse
+      const sg=seatGlow[game.current%4]||[1,.92,.64]
+      const cr=Math.round((255*.72+sg[0]*255*.28)),cg=Math.round((238*.72+sg[1]*255*.28)),cb=Math.round((168*.72+sg[2]*255*.28))
+      ctx.save()
+      ctx.globalCompositeOperation='lighter'
+      // Ground spotlight ellipse + luminous ring at feet
+      const rx=size*.64,ry=size*.34,gy=fy+size*.10
+      const fp=ctx.createRadialGradient(fx,gy,0,fx,gy,rx)
+      fp.addColorStop(0,`rgba(${cr},${cg},${cb},${(.28+.24*dusk)*pulse})`)
+      fp.addColorStop(.62,`rgba(${cr},${cg},${cb},${(.12+.14*dusk)*pulse})`)
+      fp.addColorStop(1,`rgba(${cr},${cg},${cb},0)`)
+      ctx.fillStyle=fp
+      ctx.beginPath();ctx.ellipse(fx,gy,rx,ry,0,0,Math.PI*2);ctx.fill()
+      ctx.strokeStyle=`rgba(255,244,186,${((.36+.34*dusk)*pulse).toFixed(3)})`
+      ctx.lineWidth=Math.max(1.5,size*.038)
+      ctx.beginPath();ctx.ellipse(fx,gy,rx*.82,ry*.82,0,0,Math.PI*2);ctx.stroke()
+      // Outer volumetric spotlight cone descending from above head
+      const topW=size*.19,botW=size*.62
+      const cone=ctx.createLinearGradient(0,topY,0,botY)
+      cone.addColorStop(0,`rgba(${cr},${cg},${cb},0)`)
+      cone.addColorStop(.24,`rgba(${cr},${cg},${cb},${(a*.74).toFixed(3)})`)
+      cone.addColorStop(.78,`rgba(${cr},${cg},${cb},${(a*.96).toFixed(3)})`)
+      cone.addColorStop(1,`rgba(${cr},${cg},${cb},0)`)
+      ctx.fillStyle=cone
+      ctx.beginPath()
+      ctx.moveTo(hx-topW,topY);ctx.lineTo(hx+topW,topY)
+      ctx.lineTo(fx+botW,botY);ctx.lineTo(fx-botW,botY)
+      ctx.closePath();ctx.fill()
+      // Inner crisp core shaft
+      const core=ctx.createLinearGradient(0,topY,0,botY)
+      core.addColorStop(0,'rgba(255,250,218,0)')
+      core.addColorStop(.30,`rgba(255,250,218,${(a*.62).toFixed(3)})`)
+      core.addColorStop(.78,`rgba(255,246,196,${(a*.82).toFixed(3)})`)
+      core.addColorStop(1,'rgba(255,246,196,0)')
+      ctx.fillStyle=core
+      ctx.beginPath()
+      ctx.moveTo(hx-topW*.44,topY);ctx.lineTo(hx+topW*.44,topY)
+      ctx.lineTo(fx+botW*.48,botY);ctx.lineTo(fx-botW*.48,botY)
+      ctx.closePath();ctx.fill()
+      // Subtle top-of-head crown sheen
+      const hr=size*.30
+      const hg=ctx.createRadialGradient(hx,hy+size*.04,0,hx,hy+size*.04,hr)
+      hg.addColorStop(0,`rgba(255,250,218,${(.22+.18*dusk)*pulse})`)
+      hg.addColorStop(1,'rgba(255,240,160,0)')
+      ctx.fillStyle=hg
+      ctx.beginPath();ctx.arc(hx,hy+size*.04,hr,0,Math.PI*2);ctx.fill()
+      // 4 delicate rising dust motes inside the spotlight beam
+      if(quality>=1&&!reduced.matches){
+        for(let k=0;k<4;k++){
+          const u=((now*.00028+k*.25)%1)
+          const my=botY-(botY-topY)*(.12+.76*u)
+          const halfW=topW+(botW-topW)*(1-u)
+          const mx=hx+Math.sin(now*.0024+k*2.1)*halfW*.42
+          const ma=Math.sin(u*Math.PI)*(.42+.28*dusk)
+          const mr=Math.max(1.8,size*.042)
+          ctx.fillStyle=`rgba(255,248,200,${ma.toFixed(3)})`
+          ctx.beginPath();ctx.arc(mx,my,mr,0,Math.PI*2);ctx.fill()
+        }
+      }
+      ctx.restore()
+    }
   }
   if(game){
     const tags=[]
@@ -373,12 +683,12 @@ function paintMap(now=performance.now()) {
       const {x,z}=figure.position
       const [px,py]=project(x,.30,z)
       const width=size*figure.scale.x
-      put('base'+i,px,py+width*.16,width*.86)
+      if(!game.jail?.[i])put('base'+i,px,py+width*.16,width*.86)
       const [,top]=project(x,figure.position.y+figure.scale.y*1.95,z)
       const fontSize=clamp(size*.26,10.5,14)
       const maxW=clamp(size*2.15,66,118)
       const active=i===game.current
-      const {w,h,text}=Book.measureTag(i,fontSize,maxW,active)
+      const {w,h,text}=Book.measureTag(i,fontSize,maxW,active,game.jail?.[i]>0?'🔒 ':'')
       const tx=clamp(px,safe[3]+w/2+4,W-safe[1]-w/2-4)
       const ty=clamp(top-h*.68-4,minY+h/2,H-safe[2]-h/2-4)
       tags.push({i,px,py,x:tx,y:ty,w,h,fontSize,text,active})
@@ -455,7 +765,7 @@ function drawFund(i,cx,y,step,scores,now=performance.now()){
   }else{
     put((active?'turn':'funds')+i,cx,y,step)
     if(game.hero[i]>=0){
-      put('face'+game.hero[i],cx-46*k,y-14*k,29*k)
+      HeroArt.face(game.hero[i],cx-46*k,y-14*k,29*k)
       regions.push({action:'inspect'+i,x:cx,y,w:step,h:wh})
     }
     if(game.out[i]||room&&!room.connected[i])put(game.out[i]?'suspended':'offline',cx,y+21*k,82*k)
@@ -488,7 +798,7 @@ function tableHud(left,right,top,bottom,s,now){
   if(travel){
     const locked=travel,{a,b}=locked
     const y=bottom-38*s
-    if(locked.mode==='P')put('die'+a,mid-36*s,y,65*s)
+    if(locked.mode==='P'||locked.mode==='E')put('die'+a,mid-36*s,y,65*s)
     else{
       ctx.globalAlpha=locked.mode==='B'?.4:1
       put('red'+a,mid-60*s,y,66*s)
@@ -496,19 +806,19 @@ function tableHud(left,right,top,bottom,s,now){
       put('blue'+b,mid+3*s,y,66*s)
       ctx.globalAlpha=1
     }
-    put('go'+locked.steps,mid+83*s,y,86*s)
+    if(locked.steps>0)put('go'+locked.steps,mid+83*s,y,86*s)
     return
   }
   if(game){
-    if(game.phase==='hoa'||game.phase==='pick')return
+    if(game.phase==='hoa'||game.phase==='rps'||game.phase==='pick')return
     if(me!==game.current){
       if(TownFx.caption(mid,bottom-35*s))return
       if(room?.names)Book.turnTag(game.current,mid,bottom-35*s,16*s,Math.min(width-16,210*s))
       else put('your'+game.current,mid,bottom-35*s,114*s)
       if(game.notice){
         const kind=game.notice.kind,id=PhoGame.powers.indexOf(kind)
-        const label=kind==='shield'?'blocked':id>=0?'power'+id:'tag'+kind
-        put(label,mid,bottom-79*s,stickers[label][2]*s/2)
+        if(id>=0)HeroArt.powerTag(id,mid,bottom-79*s,s)
+        else if(kind!=='bail'){const label=kind==='shield'?'blocked':'tag'+kind;put(label,mid,bottom-79*s,stickers[label][2]*s/2)}
       }
       return
     }
@@ -524,6 +834,17 @@ function tableHud(left,right,top,bottom,s,now){
         button('seat'+n,(seats===n?'seat':'idle')+n,mid+(n-2.5)*slot,seatY,slot)
       if(seats>1)paintRoundPicker(mid,bottom-98*s,Math.min(s,(width-8)/348),matchRounds,true)
     }else{
+      if(game.jail?.[me]>0){
+        const cost=PhoGame.bailCost(game,me),canBail=game.bank[me]>=cost
+        const jy=bottom-100*s,by=bottom-42*s,bw=Math.min(168*s,width*.46),ew=Math.min(176*s,width*.46),sep=Math.min(96*s,width*.25)
+        if(room?.names)Book.turnTag(game.current,mid-sep,jy,15.5*s,bw)
+        else put('your'+game.current,mid-sep,jy,Math.min(104*s,bw))
+        put('jailed',mid+sep*.32,jy,Math.min(width*.54,156*s))
+        if(canBail)button('bail',cost===0?'bailFree':'bail',mid-sep,by,bw)
+        else{ctx.save();ctx.globalAlpha=.45;put('bail',mid-sep,by,bw);ctx.restore()}
+        button('escape','escape',mid+sep,by,ew)
+        return
+      }
       const step=Math.min(126*s,width/3),btnW=Math.min(114*s,step),y=bottom-104*s
       if(room?.names)Book.turnTag(game.current,mid-step,y,16.5*s,step*.96)
       else put('your'+game.current,mid-step,y,btnW)
@@ -548,8 +869,8 @@ function tableHud(left,right,top,bottom,s,now){
       const note=game.notice
       if(!TownFx.caption(mid,y-42*s)&&note){
         const idx=PhoGame.powers.indexOf(note.kind)
-        const label=note.kind==='shield'?'blocked':idx>=0?'power'+idx:'tag'+note.kind
-        put(label,mid,y-42*s,stickers[label][2]*s/2)
+        if(idx>=0)HeroArt.powerTag(idx,mid,y-42*s,s)
+        else if(note.kind!=='bail'){const label=note.kind==='shield'?'blocked':'tag'+note.kind;put(label,mid,y-42*s,stickers[label][2]*s/2)}
       }
       if(game.plain[me]){button('plain','plain',mid,bottom-40*s,207*s);return}
     }
@@ -565,15 +886,26 @@ function tableHud(left,right,top,bottom,s,now){
     return
   }
   const slots=[]
-  if(PhoRules.canBuy(game))slots.push(['buy','buy'+game.last.price])
+  if(PhoRules.canBuy(game)){
+    const bp=PhoRules.buyPrice(game)
+    slots.push(['buy',bp>0?'buy'+bp:'buy0'])
+  }
   if(game.owner.some((_,x)=>PhoRules.canBuild(game,x)))slots.push(['build','build'])
   slots.push(['done','done'])
   const dx=Math.min(127*s,width/slots.length)
-  slots.forEach(([action,key],i)=>button(action,key,mid+(i-(slots.length-1)/2)*dx,cy,dx))
+  slots.forEach(([action,key],i)=>{
+    const bx=mid+(i-(slots.length-1)/2)*dx
+    if(key==='buy0'){
+      const bh=dx*(112/244)
+      Book.glass(bx-dx*.47,cy-bh*.47,dx*.94,bh*.94,bh*.45,{top:'#4ade80',bot:'#168049',sheen:.26,lw:1.6,rim:'rgba(12,24,42,.58)',inRim:'#dcfce7'})
+      Book.label('Mua · 0',bx,cy+.5,17*s,dx*.82,'white')
+      regions.push({action:'buy',x:bx,y:cy,w:Math.max(dx,44),h:Math.max(bh,44)})
+    }else button(action,key,bx,cy,dx)
+  })
   if(TownFx.caption(mid,cy-52*s))return
   const move=game.last,tags=['your'+game.current]
   if(move.stolen)tags.push('take'+move.stolen)
-  if(move.bonus)tags.push('gain1')
+  if(move.bonus)tags.push('gain'+move.bonus)
   if(move.lap)tags.push('start'+move.lap)
   if(move.rent!==undefined)tags.push('fee'+move.rent)
   if(move.end===30)tags.push('loss')
@@ -583,9 +915,13 @@ function tableHud(left,right,top,bottom,s,now){
   if(game.notice?.kind==='shield')tags.push('blocked')
   if(move.end===7)tags.push('shielded')
   if(move.end===54)tags.push('immune')
+  if(move.policeDuty)tags.push('policeDuty')
+  if(move.jailed)tags.push('jailed')
+  if(move.escaped)tags.push('escaped')
+  if(move.jailedTurn)tags.push('stayJail')
   if(move.drew)tags.push('newCard')
   const gap=Math.min(135*s,width/tags.length)
-  tags.forEach((key,i)=>put(key,mid+(i-(tags.length-1)/2)*gap,cy-52*s,Math.min(gap,stickers[key][2]*s/2)))
+  tags.forEach((key,i)=>{if(stickers[key])put(key,mid+(i-(tags.length-1)/2)*gap,cy-52*s,Math.min(gap,stickers[key][2]*s/2))})
 }
 function paintQualityToast(x,y,s,now){
   const tiers=[
@@ -795,10 +1131,11 @@ const groups=[
   [[0,-.41,.47],[-.36,.36,.47],[.36,.36,.47]],
   [[-.36,-.43,.45],[.36,-.43,.45],[-.36,.4,.45],[.36,.4,.45]]
 ]
+const prisonSlots=[[-2.82,-0.18],[-1.78,-0.18],[-2.82,0.42],[-1.78,0.42]]
 function formation(i,tile,moverTile){
   let rank=0,count=0
   for(let k=0;k<game.count;k++){
-    if(game.out[k]||game.hero[k]<0||(k===game.current?moverTile:game.pos[k])!==tile)continue
+    if(game.out[k]||game.hero[k]<0||game.jail?.[k]>0||(k===game.current?moverTile:game.pos[k])!==tile)continue
     if(k===i)rank=count
     count++
   }
@@ -806,13 +1143,23 @@ function formation(i,tile,moverTile){
 }
 function moveToken(now){
   let pos=stops[player].pos,height=0,lean=0,pitch=0,yaw=0,stretch=1,tSteps=0
-  if(travel){
+  if(travel&&travel.steps===0){
+    const done=travel
+    player=done.end
+    travel=null
+    if(game){
+      Show.arrive(now)
+      TownFx.land(game,now,done)
+      guide.textContent='P'+(game.current+1)+' ở lại Hỏa Lò hết lượt này.'
+    }
+    setCamera()
+  }else if(travel){
     if(travel.pauseAt&&!TownFx.cutinLive(now)){
       travel.paused=(travel.paused||0)+(now-travel.pauseAt)
       travel.pauseAt=0
     }
     const elapsed=(travel.pauseAt||now)-travel.start-(travel.paused||0)
-    const t=tSteps=reduced.matches ? travel.steps : Math.min(travel.steps,Math.max(0,elapsed/232))
+    const t=tSteps=reduced.matches ? travel.steps : Math.min(travel.steps,Math.max(0,elapsed/190))
     const n=Math.floor(t), a=t-n
     let f=a*a*(3-2*a)
     const dir=travel.dir||1
@@ -856,6 +1203,7 @@ function moveToken(now){
         Show.arrive(now)
         TownFx.land(game,now,done)
         if(game.hoa)Sound.play('bowl')
+        else if(game.rps)Sound.play('clash')
         else if(game.history?.at(-1)?.delta.some(Boolean))Sound.play('coin')
         guide.textContent='P'+(game.current+1)+' đến '+stops[player].name+'. Còn '+game.bank[game.current]+' vàng.'
       }else locate(player,false)
@@ -864,18 +1212,31 @@ function moveToken(now){
   }
   const pawn=models.pawn
   pawn.visible=!game
-  for(let id=0;id<4;id++)models['hero'+id].visible=false
+  for(let id=0;id<PhoGame.powers.length;id++)if(models['hero'+id])models['hero'+id].visible=false
   if(!game){
     pawn.position.set(pos[0],.289+height,pos[1])
     pawn.rotation.set(0,angle+.28,-height*.24,'YXZ')
+    worldUniforms.uTurnOn.value=0
     return
   }
   const t=travel?tSteps:0
   const moverTile=!travel?player:t<.5?player:t>travel.steps-.5?travel.end:-1
+  let jailSlot=0
   for(let i=0;i<game.count;i++){
     const id=game.hero[i]
     if(id<0||game.out[i])continue
     const hero=models['hero'+id],moving=i===game.current&&travel
+    if(!moving&&game.jail?.[i]>0){
+      const [jx,jz]=prisonSlots[jailSlot++%prisonSlots.length]
+      const idle=!reduced.matches&&quality?Math.sin(idleTime*2.3+i)*(.5*quality):0
+      const reaction=TownFx.reaction(i,now)
+      const squash=1+idle*.015-.12*reaction,k=.76
+      hero.visible=true
+      hero.scale.set(k/Math.sqrt(squash),k*squash,k/Math.sqrt(squash))
+      hero.position.set(jx,.20+reaction*.16,jz)
+      hero.rotation.set(0,angle+.045+.04*idle,.025*idle+.28*reaction,'YXZ')
+      continue
+    }
     const tile=moving?moverTile:game.pos[i]
     const [x,z]=moving?pos:stops[tile].pos
     const [dx,dz,sz]=tile<0?groups[1][0]:formation(i,tile,moverTile)
@@ -891,6 +1252,14 @@ function moveToken(now){
       angle+.045+(moving?yaw:id===2?.38*idle:.045*idle),
       moving?lean:(id===1?.096:.026)*idle+.32*reaction,'YXZ')
   }
+  const activeFig=game.phase!=='pick'&&game.phase!=='end'&&!game.hoa&&!game.rps&&!game.out[game.current]
+    ? models['hero'+game.hero[game.current]] : null
+  if(activeFig?.visible){
+    worldUniforms.uTurnPos.value.copy(activeFig.position)
+    const sg=seatGlow[game.current%4]||[1,.92,.64]
+    worldUniforms.uTurnCol.value.set(1*.72+sg[0]*.28,.94*.72+sg[1]*.28,.66*.72+sg[2]*.28)
+    worldUniforms.uTurnOn.value=1
+  }else worldUniforms.uTurnOn.value=0
 }
 function tick(now) {
   requestAnimationFrame(tick)
@@ -902,11 +1271,12 @@ function tick(now) {
   const fx=TownFx.live(now),toast=TownFx.toastLive(now),cut=TownFx.cutinLive(now),hfx=TownFx.hudFxLive(now)
   const uiAnim=Entry.animating(now)||Book.animating(now)||MatchHud.animating(now)||!!(menu&&quality&&!reduced.matches&&now-menuAt<210)
   const pulseTile=!reduced.matches&&!travel&&!rolling&&!Book.open&&!MatchHud.open&&!menu&&(building||!!(game&&tileAim()))
-  const active=!!(travel||rolling||focus||Show.live(now)||fx||toast||cut||hfx||uiAnim||pulseTile)
+  const duskAnim=!reduced.matches&&Math.abs(targetDusk()-worldUniforms.uDusk.value)>.002
+  const active=!!(travel||rolling||focus||Show.live(now)||fx||toast||cut||hfx||uiAnim||pulseTile||duskAnim)
   if(wasActive&&!active)dirty=true
   wasActive=active
   const {fps,idle}=detail[quality]
-  const inset=game?.hoa||game?.phase==='end'
+  const inset=game?.hoa||game?.rps||game?.phase==='end'
   const rate=gallery>=0?0:active?fps:reduced.matches||inset?0:idle
   if(TownFx.expired(now))dirty=true
   if(messageUntil && now>=messageUntil){dirty=true;messageUntil=0}
@@ -928,7 +1298,9 @@ function tick(now) {
   }
   if(!reduced.matches && idle) idleTime=now/1000
   const t=idleTime
-  models.train.position.set(3.084+.91*Math.sin(t*.51),.194,5.283)
+  const trainX=3.084+.91*Math.sin(t*.51)
+  models.train.position.set(trainX,.194,5.283)
+  worldUniforms.uTrainX.value=trainX
   models.duck.position.set(.319+.225*Math.sin(t*.7),.182+.016*Math.sin(3*t),-4.077+.187*Math.cos(t*.7))
   models.duck.rotation.y=.39*Math.sin(t*.7)
   if(rolling){
@@ -939,16 +1311,24 @@ function tick(now) {
   if(gallery>=0)renderPortrait()
   else {
     moveToken(now)
-    if((game?.hoa||game?.phase==='end')&&!travel){
+    if((game?.hoa||game?.rps||game?.phase==='end')&&!travel){
       if(dirty||active){
         ctx.clearRect(0,0,W,H)
         if(game.phase==='end'){Show.celebrate(now);Book.paint()}
+        else if(game.rps)Show.rps(now)
         else Show.hoa(now)
       }
       dirty=false;frames++;return
     }
     // The HUD can animate independently over the last composited WebGL frame.
-    if(dirty||!(fx||toast||cut||hfx||uiAnim||pulseTile)||travel||focus||idle&&now-lastBoard>=1000/idle){
+    if(dirty||!(fx||toast||cut||hfx||uiAnim||pulseTile)||travel||focus||duskAnim||idle&&now-lastBoard>=1000/idle){
+      const goalDusk=targetDusk()
+      if(reduced.matches||Math.abs(goalDusk-worldUniforms.uDusk.value)<=.002)worldUniforms.uDusk.value=goalDusk
+      else worldUniforms.uDusk.value+=(goalDusk-worldUniforms.uDusk.value)*.08
+      if(signMat){
+        const d=worldUniforms.uDusk.value
+        signMat.color.setRGB(1-.06*d,1-.11*d,1-.20*d)
+      }
       worldUniforms.uTime.value=idleTime
       worldUniforms.uQuality.value=quality
       renderer.render(scene,camera)

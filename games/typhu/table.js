@@ -1,10 +1,31 @@
 'use strict'
 // Server snapshots and same-device play use the same view, including sealed votes.
-let gallery=-1,displayStage,heading=0
+let gallery=-1,displayStage,heading=0,draftFocus=0
 let room=null,localGame=null,me=0,busy='',request=0,closeAt=0,lastSecond=-1
-let menu='',menuAt=0,aim=null,cover=false,stake=1,problem=0
+let menu='',menuAt=0,aim=null,cover=false,stake=1,rpsExtra=0,problem=0
 const extras=new Image()
 extras.src='extras.webp'
+const HeroArt=(()=>{
+  const list=[
+    {id:0,power:'reverse',name:'Boy Phố',short:'Boy Phố',role:'Tốc độ',tag:'BP',icon:'🏍',skill:'Bốc đầu',hint:'Đi lùi · miễn thuê (kể cả Lv2)',tip:'Thêm luân phiên 3v và 2v',hi:'#ff7040',lo:'#c32546',tint:0xff9f6e,roleCol:'#f97316'},
+    {id:1,power:'donate',name:'Streamer Khô Gà',short:'Khô Gà',role:'Kinh tế',tag:'KG',icon:'🎙',skill:'Livestream xin donate',hint:'Nhận 2 vàng · lượt lẻ lấy 1v',tip:'Từ người giàu nhất (Khiên chặn)',hi:'#f974d4',lo:'#753ac4',tint:0xf8a3ff,roleCol:'#d946ef'},
+    {id:2,power:'rob',name:'Tên Cướp 36',short:'Cướp 36',role:'Phá đám',tag:'36',icon:'💰',skill:'Việc nhẹ lương cao',hint:'Cướp 3v (2p: 2v) trong 12 ô',tip:'Bàn 3–4p phải đổi mục tiêu',hi:'#ffc22e',lo:'#e35b24',tint:0xffce66,roleCol:'#ef4444'},
+    {id:3,power:'deal',name:'Shark Water',short:'Shark Water',role:'Bất động sản',tag:'SW',icon:'🦈',skill:'Chốt deal',hint:'Lấy đất 9 ô tới · hết đất nâng nhà',tip:'Xây tiếp từ lượt sau',hi:'#49daff',lo:'#1764c0',tint:0x78daff,roleCol:'#0ea5e9'},
+    {id:4,power:'scare',name:'Trần Tiger',short:'Trần Tiger',role:'Khống chế',tag:'TT',icon:'🐯',skill:'Đứng Lại!',hint:'Hù ≤12 ô: đẩy lùi 3 ô + rơi 2v (2p: 1v)',tip:'Thêm +1v tiên tri · Khiên chặn được',hi:'#ff982e',lo:'#b9380c',tint:0xffae52,roleCol:'#ef4444'},
+    {id:5,power:'cap5',name:'Jack J97',short:'Jack J97',role:'Phòng thủ',tag:'J97',icon:'✨',skill:'Định Mức 5 Củ',hint:'Nhận +2 vàng quỹ Đom Đóm',tip:'Khóa trần 1 lần tiền thuê tối đa 1v',hi:'#2dd4bf',lo:'#0f766e',tint:0x6ef2df,roleCol:'#14b8a6'},
+    {id:6,power:'hustle',name:'Huấn Hoa Hồng',short:'Thầy Huấn',role:'Bất động sản',tag:'HH',icon:'📕',skill:'Có Làm Mới Có Ăn',hint:'Giảm 2v xây/nâng hoặc 1v mua đất',tip:'Lượt lẻ thu 1v người ít tài sản hơn',hi:'#f43f5e',lo:'#881337',tint:0xff7aa2,roleCol:'#eab308'},
+    {id:7,power:'feast',name:'Bà Tân Vlog',short:'Bà Tân',role:'Bẫy địa hình',tag:'BT',icon:'🍜',skill:'Mâm Siêu To',hint:'Bày mâm 1 vòng trên đất mình (+1v)',tip:'Đối thủ đi ngang nộp 2v (2p: 1v+1v)',hi:'#fb7185',lo:'#c2410c',tint:0xff9c7d,roleCol:'#ec4899'},
+    {id:8,power:'police',name:'Cảnh Sát GT',short:'CSGT',role:'Khống chế',tag:'GT',icon:'👮',skill:'Thổi Nồng Độ',hint:'Nhốt Hỏa Lò ≤12 ô (+1v lượt lẻ)',tip:'Miễn chốt +2v · +1v tiền phạt tù',hi:'#facc15',lo:'#1d4ed8',tint:0xffe066,roleCol:'#eab308'},
+  ]
+  const get=id=>list[id]||list[0]
+  const face=(id,x,y,w)=>put('face'+get(id).id,x,y,w)
+  const cut=(id,x,y,w)=>put('cut'+get(id).id,x,y,w)
+  const card=(id,x,y,w)=>put('hero'+get(id).id,x,y,w)
+  const powerTag=(id,x,y,s=1)=>{const k='power'+get(id).id;put(k,x,y,stickers[k][2]*s/2)}
+  const name=(id,x,y,w)=>put('heroName'+get(id).id,x,y,w)
+  const caption=(id,x,y,w)=>put('caption'+get(id).id,x,y,w)
+  return {list,get,face,cut,card,powerTag,name,caption}
+})()
 function watchRoom(){
   if(location.protocol==='file:')return
   try {room=JSON.parse(sessionStorage.getItem('vt.room'))}catch{}
@@ -174,18 +195,19 @@ const Entry=(()=>{
 })()
 
 function localView(){
-  const g=localGame,h=g.hoa
+  const g=localGame,h=g.hoa,r=g.rps
   me=g.current
   if(h?.stage==='bet')me=h.bets.indexOf(null)
   if(h?.stage==='peek')me=h.fold.indexOf(null)
   if(h?.stage==='raise')me=h.actor
-  cover=h?.stage==='bet'||h?.stage==='peek'
-  stake=1
+  if(r?.stage==='pick')me=r.picks[0]===null?r.a:r.b
+  cover=h?.stage==='bet'||h?.stage==='peek'||r?.stage==='pick'
+  stake=1;rpsExtra=0
   receive(structuredClone(PhoGame.view(g,me)))
 }
 function receive(snapshot){
   const old=game,now=performance.now()
-  if(!snapshot||snapshot.phase==='hoa'||snapshot.phase==='end'){Book.close();MatchHud.close()}
+  if(!snapshot||snapshot.phase==='hoa'||snapshot.phase==='rps'||snapshot.phase==='end'){Book.close();MatchHud.close()}
   else if(old?.turn!==snapshot?.turn||old?.phase!==snapshot?.phase){Book.close(false);MatchHud.close()}
   Sound.change(old,snapshot)
   Show.enter(old,snapshot,now)
@@ -199,7 +221,7 @@ function receive(snapshot){
   closeAt=now+game.ms
   const same=old&&old.rev===game.rev&&old.turn===game.turn
   if(!same){
-    aim=null;menu='';building=false;stake=1
+    aim=null;menu='';building=false;stake=1;rpsExtra=0
     picking=game.phase==='choose'
     rolling=travel=null
     player=game.pos[game.current]
@@ -262,17 +284,41 @@ function playAction(key){
     if(['keep','fold','stop','add','resume'].includes(key))submit(key)
     return
   }
+  if(game.phase==='rps'){
+    if(/^rpsExtra[0-2]$/.test(key)){rpsExtra=Number(key.slice(8));dirty=true;return}
+    if(/^rps[0-2]$/.test(key))submit('rps',{move:Number(key.slice(3)),extra:rpsExtra})
+    if(key==='resume')submit('resume')
+    return
+  }
   const tile=key.startsWith('tile')?Number(key.slice(4)):-1
   if(tile>=0&&!building&&!aim&&!menu&&(me!==game.current||!['swap','fly'].includes(game.phase))){
     TownFx.inspect(tile)
     return
   }
-  if(me!==game.current)return
-  if(key==='cancel'||key==='close'){aim=null;menu='';building=false;return}
   if(game.phase==='pick'){
-    if(/^hero[0-3]$/.test(key))submit('pick',{target:Number(key.slice(4))})
+    if(/^hero\d+$/.test(key)){
+      const id=Number(key.slice(4))
+      if(id<0||id>=PhoGame.powers.length)return
+      const taken=game.hero.includes(id)
+      if(taken||me!==game.current){draftFocus=id;dirty=true;return}
+      if(touchScreen.matches&&draftFocus!==id){draftFocus=id;dirty=true;return}
+      submit('pick',{target:id})
+      return
+    }
+    if(key==='pickFocus'){
+      if(me===game.current&&!game.hero.includes(draftFocus))submit('pick',{target:draftFocus})
+      return
+    }
+    if(key==='pickRandom'){
+      if(me!==game.current)return
+      const free=PhoGame.powers.map((_,i)=>i).filter(i=>!game.hero.includes(i))
+      if(free.length)submit('pick',{target:free[Math.floor(Math.random()*free.length)]})
+      return
+    }
     return
   }
+  if(me!==game.current)return
+  if(key==='cancel'||key==='close'){aim=null;menu='';building=false;return}
   if(key==='skip'){submit('skip');return}
   if(aim||['swap','fly'].includes(game.phase)){
     const t=key.startsWith('rival')?Number(key.slice(5)):tile
@@ -284,12 +330,19 @@ function playAction(key){
     if(PhoRules.canBuild(game,tile))submit('build',{target:tile})
     return
   }
+  if(game.phase==='choose'&&game.jail?.[me]>0){
+    if(key==='bail')submit('bail')
+    else if(key==='escape')submit('escape')
+    return
+  }
   if(['hand','skill'].includes(key)){if(key==='hand')TownFx.seenHand(me);menu=key;menuAt=performance.now();return}
   if(key==='use'||key.startsWith('cardUse')){
     const op=key==='use'?'skill':'card'
     const kind=op==='skill'?PhoGame.powers[game.hero[me]]:game.hand[me][Number(key.slice(7))]
-    if(['donate','reverse'].includes(kind))submit(op)
-    else if(PhoGame.targets(game,kind).length){aim={kind,op};menu=''}
+    const list=PhoGame.targets(game,kind)
+    const selfOk=['donate','reverse','cap5'].includes(kind)||((kind==='hustle'||kind==='feast')&&!list.length)
+    if(selfOk)submit(op)
+    else if(list.length){aim={kind,op};menu=''}
     return
   }
   if(menu)return
@@ -299,7 +352,7 @@ function playAction(key){
   if(key==='plain'&&game.phase==='choose'&&game.plain[me])submit('roll',{mode:'P'})
 }
 function tileAim(){
-  return ['fly','banana','deal','bomb'].includes(aim?.kind||game?.phase)
+  return ['fly','banana','deal','bomb','feast'].includes(aim?.kind||game?.phase)
 }
 function stripNumber(value,x,y,size){
   const str=String(value)
@@ -379,22 +432,149 @@ function roomHud(now=performance.now()){
 }
 function draftHud(){
   dimTable()
-  const cols=W/H>1.27?4:2,rows=4/cols
-  const w=Math.min((W-safe[1]-safe[3]-12)/cols,(H-safe[0]-safe[2]-94)/(rows*1.5),298)
-  const y=H/2-w*.75*rows+8,s=Math.min(1.2,W/391,H/365)
-  put('selectHero',W/2-51*s,y-30*s,179*s)
-  if(room)Book.nick(game.current,W/2+92*s,y-30*s,18*s,109*s)
-  else put('your'+game.current,W/2+95*s,y-30*s,99*s)
-  for(let i=0;i<4;i++){
-    const x=W/2+(i%cols-(cols-1)/2)*w,cy=y+(Math.floor(i/cols)+.5)*w*1.5
-    const taken=game.hero.indexOf(i)
-    if(taken<0&&game.current===me)button('hero'+i,'hero'+i,x,cy,w*.969)
-    else{
-      ctx.globalAlpha=taken<0?1:.55;put('hero'+i,x,cy,w*.969);ctx.globalAlpha=1
-      if(taken>=0)Book.badge(taken,x,cy,Math.max(12,w*.095),w*.86,false)
-    }
+  const total=PhoGame.powers.length
+  if(draftFocus<0||draftFocus>=total)draftFocus=0
+  if(hover&&/^hero\d+$/.test(hover)&&!touchScreen.matches){
+    const hid=Number(hover.slice(4))
+    if(hid>=0&&hid<total)draftFocus=hid
+  }else if(game.hero.includes(draftFocus)&&!hover){
+    const firstFree=PhoGame.powers.findIndex((_,i)=>!game.hero.includes(i))
+    if(firstFree>=0)draftFocus=firstFree
   }
-  put('hintHero',W/2,y+rows*w*1.5+19*s,Math.min(W-14,465*s))
+  const padX=safe[3]+12,padR=safe[1]+12,padT=Math.max(safe[0]+56,(typeof walletLayout==='function'?walletLayout().bottom:safe[0]+56)+8),padB=safe[2]+10
+  const s=Math.min(1.14,(W-safe[1]-safe[3])/760,(H-padT-padB)/460)
+  const areaW=W-padX-padR,areaH=Math.max(240,H-padT-padB)
+  const land=W/H>1.15
+  const myTurn=game.current===me
+  // Header bar (clears top wallets/icons)
+  const headH=Math.max(32,38*s),headY=padT+headH/2
+  const hx=padX+areaW/2
+  put('selectHero',hx-(myTurn?84:52)*Math.max(.72,s),headY,Math.min(164*Math.max(.75,s),areaW*.40))
+  if(room)Book.nick(game.current,hx+(myTurn?32:66)*Math.max(.72,s),headY,Math.max(13,16.5*s),100*Math.max(.75,s))
+  else put('your'+game.current,hx+(myTurn?34:70)*Math.max(.72,s),headY,Math.min(90*Math.max(.75,s),areaW*.23))
+  if(myTurn){
+    const rw=Math.max(82,94*s),rh=Math.max(26,28*s),rx=Math.min(W-padR-rw/2-6,hx+144*Math.max(.72,s))
+    const hot=hover==='pickRandom'
+    Book.glass(rx-rw/2,headY-rh/2,rw,rh,rh/2,{top:hot?'#f59e0b':'rgba(26,84,136,.92)',bot:hot?'#c9620a':'rgba(12,42,76,.96)',sheen:.22,lw:1.3,rim:'rgba(12,24,42,.55)',inRim:hot?'#fff2a8':'rgba(218,244,255,.5)'})
+    Book.label('🎲 Ngẫu nhiên',rx,headY+.5,Math.max(10.5,12*s),rw-10,'white')
+    regions.push({action:'pickRandom',x:rx,y:headY,w:rw,h:Math.max(36,rh+6)})
+  }
+  const footH=Math.max(22,26*s)
+  const bodyTop=padT+headH+8,bodyH=Math.max(180,areaH-headH-footH-14)
+  const gap=Math.max(10,14*s)
+  const cols=total===9?3:4,rows=Math.ceil(total/cols)
+  const cellGap=Math.max(7,9*s)
+  let gx,gy,gw,gh,px,py,pw,ph
+  if(land){
+    const maxW=Math.min(areaW,960),ox=padX+(areaW-maxW)/2
+    gw=maxW*.58;pw=maxW-gw-gap
+    const cwTmp=(gw-cellGap*(cols-1))/cols
+    const idealH=Math.min(bodyH,rows*Math.min(cwTmp*1.42,220)+cellGap*(rows-1))
+    const topY=bodyTop+(bodyH-idealH)/2
+    gx=ox;gy=topY;gh=idealH
+    px=ox+gw+gap;py=topY;ph=idealH
+  }else{
+    const maxW=Math.min(areaW,540),ox=padX+(areaW-maxW)/2
+    ph=Math.min(bodyH*.38,196)
+    const cwTmp=(maxW-cellGap*(cols-1))/cols
+    const idealGh=Math.min(bodyH-ph-gap,rows*Math.min(cwTmp*1.55,190)+cellGap*(rows-1))
+    const topY=bodyTop+(bodyH-ph-gap-idealGh)/2
+    px=ox;py=topY;pw=maxW
+    gx=ox;gy=topY+ph+gap;gw=maxW;gh=idealGh
+  }
+  // 4x2 Hero Grid
+  const cw=(gw-cellGap*(cols-1))/cols,ch=(gh-cellGap*(rows-1))/rows
+  for(let i=0;i<total;i++){
+    const col=i%cols,row=Math.floor(i/cols)
+    const cx=gx+col*(cw+cellGap)+cw/2,cy=gy+row*(ch+cellGap)+ch/2
+    const h=HeroArt.get(i),taken=game.hero.indexOf(i),focused=draftFocus===i
+    const pressed=downAction==='hero'+i
+    const sc=pressed?.95:focused?1.03:1
+    ctx.save()
+    ctx.translate(cx,cy);ctx.scale(sc,sc)
+    if(taken>=0)ctx.globalAlpha=.58
+    Book.glass(-cw/2,-ch/2,cw,ch,Math.min(16,cw*.14),{
+      top:focused?h.hi:'rgba(18,52,88,.88)',bot:focused?h.lo:'rgba(10,30,56,.94)',
+      sheen:focused?.26:.14,lw:focused?2.2:1.3,
+      rim:focused?'#ffdf5e':'rgba(15,28,48,.58)',
+      inRim:focused?'rgba(255,250,210,.88)':'rgba(218,244,255,.35)',inLw:focused?1.6:1
+    })
+    // Role color dot in top-right corner
+    ctx.fillStyle=h.roleCol
+    ctx.beginPath();ctx.arc(cw/2-Math.max(8,cw*.11),-ch/2+Math.max(8,ch*.11),Math.max(3.6,Math.min(5.5,cw*.05)),0,Math.PI*2);ctx.fill()
+    ctx.lineWidth=1.1;ctx.strokeStyle='#fffbe6';ctx.stroke()
+    const av=Math.min(cw*.64,ch*.56)
+    HeroArt.face(i,0,-ch*.12,av)
+    Book.label(h.short,0,ch*.30,Math.max(10.5,Math.min(14.5,cw*.135)),cw-10,'white')
+    if(i>=4&&taken<0){
+      const nw=Math.max(26,cw*.32),nh=Math.max(12,ch*.13)
+      ctx.fillStyle='#dc2626'
+      ctx.beginPath();ctx.roundRect(-cw/2+5,-ch/2+5,nw,nh,nh/2);ctx.fill()
+      Book.label('MỚI',-cw/2+5+nw/2,-ch/2+5+nh/2+.4,Math.max(8,nh*.62),nw-4,'#fff8cc')
+    }
+    ctx.restore()
+    if(taken>=0)Book.badge(taken,cx,cy+ch*.04,Math.max(11,Math.min(14,cw*.12)),cw*.88,false)
+    regions.push({action:'hero'+i,x:cx,y:cy,w:Math.max(cw,40),h:Math.max(ch,40)})
+  }
+  // Right / Top Detail Preview Panel
+  const fh=HeroArt.get(draftFocus),fTaken=game.hero.indexOf(draftFocus)
+  Book.glass(px,py,pw,ph,Math.min(22,pw*.08),{
+    top:'rgba(14,44,78,.92)',bot:'rgba(8,22,44,.96)',sheen:.16,sheenH:.36,
+    lw:1.8,rim:'rgba(255,232,140,.65)',inRim:'rgba(218,244,255,.32)'
+  })
+  if(land){
+    const pcx=px+pw/2
+    const artSz=Math.min(pw*.52,ph*.36,138)
+    const artY=py+artSz*.56+10
+    ctx.save()
+    const halo=ctx.createRadialGradient(pcx,artY,artSz*.08,pcx,artY,artSz*.56)
+    halo.addColorStop(0,fh.hi+'66');halo.addColorStop(1,'rgba(255,255,255,0)')
+    ctx.fillStyle=halo;ctx.beginPath();ctx.arc(pcx,artY,artSz*.56,0,Math.PI*2);ctx.fill()
+    ctx.restore()
+    HeroArt.cut(draftFocus,pcx,artY,artSz)
+    const nameY=artY+artSz*.50+12
+    Book.label(fh.name,pcx,nameY,Math.max(15,Math.min(21,pw*.078)),pw-20,'white')
+    // Role pill
+    const rpW=Math.min(pw*.62,124),rpH=Math.max(19,22*s),rpY=nameY+Math.max(18,21*s)
+    Book.glass(pcx-rpW/2,rpY-rpH/2,rpW,rpH,rpH/2,{fill:fh.roleCol,sheen:.22,lw:1.1,rim:'rgba(15,28,48,.55)',inRim:'rgba(255,255,255,.45)'})
+    Book.label(fh.role,pcx,rpY+.5,Math.max(10.5,12*s),rpW-12,'white')
+    // Skill info box
+    const sbTop=rpY+rpH/2+10,btnH=Math.max(36,42*s),btnY=py+ph-btnH/2-12
+    const sbH=Math.max(58,btnY-btnH/2-sbTop-10)
+    Book.glass(px+12,sbTop,pw-24,sbH,14,{top:'rgba(8,26,52,.78)',bot:'rgba(6,18,38,.86)',sheen:.1,lw:1.2,rim:'rgba(255,244,200,.34)'})
+    Book.label('★ '+fh.skill,pcx,sbTop+sbH*.24,Math.max(12.5,Math.min(16,pw*.058)),pw-36,'#ffdf5e')
+    Book.label(fh.hint,pcx,sbTop+sbH*.54,Math.max(11,Math.min(13.5,pw*.047)),pw-34,'white')
+    Book.label(fh.tip,pcx,sbTop+sbH*.79,Math.max(10.5,Math.min(13,pw*.045)),pw-34,'#d8eeff')
+    // Confirm CTA
+    const canPick=myTurn&&fTaken<0
+    const bw=Math.min(pw-28,216),hot=hover==='pickFocus'&&canPick
+    Book.glass(pcx-bw/2,btnY-btnH/2,bw,btnH,btnH/2,{
+      top:canPick?(hot?'#4ade80':'#22c55e'):'rgba(30,58,88,.72)',
+      bot:canPick?(hot?'#15803d':'#168049'):'rgba(18,36,58,.84)',
+      sheen:canPick?.26:.1,lw:1.6,rim:'rgba(12,24,42,.6)',inRim:canPick?'#dcfce7':'rgba(218,244,255,.28)'
+    })
+    const cta=fTaken>=0?'Đã chọn · '+(room?.names?.[fTaken]||'P'+(fTaken+1)):myTurn?'CHỌN NHÂN VẬT':'Chờ '+(room?.names?.[game.current]||'P'+(game.current+1))+'…'
+    Book.label(cta,pcx,btnY+.5,Math.max(12.5,Math.min(15.5,pw*.056)),bw-16,'white')
+    if(canPick)regions.push({action:'pickFocus',x:pcx,y:btnY,w:bw,h:Math.max(40,btnH)})
+  }else{
+    // Portrait compact horizontal preview
+    const artSz=Math.min(ph*.72,pw*.28,104),ax=px+artSz*.55+10,ay=py+ph/2
+    HeroArt.cut(draftFocus,ax,ay,artSz)
+    const tx=ax+artSz*.54+10,tw=px+pw-tx-10,tcx=tx+tw/2
+    Book.label(fh.name+' · '+fh.role,tcx,py+ph*.16,Math.max(12,Math.min(15.5,tw*.068)),tw,'white')
+    Book.label('★ '+fh.skill,tcx,py+ph*.33,Math.max(11,Math.min(13.5,tw*.058)),tw,'#ffdf5e')
+    Book.label(fh.hint,tcx,py+ph*.48,Math.max(9.8,Math.min(11.8,tw*.05)),tw,'white')
+    Book.label(fh.tip,tcx,py+ph*.61,Math.max(9.5,Math.min(11.4,tw*.048)),tw,'#d8eeff')
+    const canPick=myTurn&&fTaken<0,bh=Math.max(28,ph*.20),by=py+ph*.83,bw=Math.min(tw,176)
+    Book.glass(tcx-bw/2,by-bh/2,bw,bh,bh/2,{
+      top:canPick?'#22c55e':'rgba(30,58,88,.72)',bot:canPick?'#168049':'rgba(18,36,58,.84)',
+      sheen:canPick?.24:.1,lw:1.4,rim:'rgba(12,24,42,.58)',inRim:canPick?'#dcfce7':'rgba(218,244,255,.28)'
+    })
+    const cta=fTaken>=0?'Đã có người chọn':myTurn?'CHỌN NHÂN VẬT':'Đang chờ lượt…'
+    Book.label(cta,tcx,by+.5,Math.max(11.5,13*s),bw-12,'white')
+    if(canPick)regions.push({action:'pickFocus',x:tcx,y:by,w:bw,h:Math.max(38,bh)})
+  }
+  put('hintHero',W/2,H-padB-footH/2,Math.min(areaW,430*Math.max(.85,s)))
 }
 function inventory(now=performance.now()){
   dimTable()
@@ -413,7 +593,8 @@ function inventory(now=performance.now()){
   if(!n)put('emptyHand',cx,cy-41,157)
   data.forEach((key,j)=>{
     const x=cx+(j-(n-1)/2)*w,kind=skill?PhoGame.powers[game.hero[i]]:game.hand[i][j]
-    put(key,x,cy-27,w*.96)
+    if(skill)HeroArt.card(game.hero[i],x,cy-27,w*.96)
+    else put(key,x,cy-27,w*.96)
     if(!skill){
       const src=TownFx.cardSource(i,j)
       if(src){
@@ -431,11 +612,13 @@ function inventory(now=performance.now()){
         ctx.restore()
       }
     }
+    const list=PhoGame.targets(game,kind)
+    const selfOk=['reverse','donate','cap5'].includes(kind)||((kind==='hustle'||kind==='feast')&&!list.length)
     let reason=''
     if(kind==='shield')reason='shielded'
     else if(game.spent||game.plain[i])reason='taken'
-    else if(skill&&!PhoGame.unlocked(game,i))reason=game.uses[i]===2?'taken':PhoGame.round(game)-game.usedAt[i]<=1?'cool':'unlock'
-    else if(!['reverse','donate'].includes(kind)&&!PhoGame.targets(game,kind).length)reason='noTarget'
+    else if(skill&&!PhoGame.unlocked(game,i))reason=game.usedAt[i]>=0?'cool':'unlock'
+    else if(!selfOk&&!list.length)reason='noTarget'
     if(reason)put(reason,x,row,Math.min(w-5,stickers[reason][2]/2))
     else button(skill?'use':'cardUse'+j,'use',x,row,Math.min(127,w))
   })
@@ -450,7 +633,9 @@ function targetHud(mid,bottom,s,width){
   const dx=Math.min(102*s,width/(tiles?1:list.length+1))
   if(!tiles)list.forEach((k,j)=>{
     const x=mid+(j-list.length/2)*dx
-    button('rival'+k,'face'+game.hero[k],x,y,58*s)
+    const act='rival'+k,pressed=downAction===act,sc=pressed?.95:hover===act?1.06:1
+    HeroArt.face(game.hero[k],x,y+(pressed?1.5:0),58*s*sc)
+    regions.push({action:act,x,y,w:Math.max(58*s,44),h:Math.max(58*s,44)})
     Book.badge(k,x,y+22*s,11.5*s,Math.max(58*s,dx*.94),false)
   })
   const cancel=aim?'cancel':'skip'
@@ -467,12 +652,12 @@ function overlay(now){
   if(room&&game){
     if(game.phase==='pick')Book.seatAvatar(me,safe[3]+23,safe[0]+27,36)
     const y=safe[0]+25,x=safe[3]+28
-    if(!['pick','hoa'].includes(game.phase)&&!menu){
+    if(!['pick','hoa','rps'].includes(game.phase)&&!menu){
       button('room','room',x+9,y,71)
       Book.seatAvatar(me,x+64,y,34)
     }
     if(game.phase!=='end')stripNumber(Math.max(0,Math.ceil((closeAt-now)/1000)),
-      game.phase==='pick'||game.phase==='hoa'||menu?W-safe[1]-23:x+101,y,17)
+      game.phase==='pick'||game.phase==='hoa'||game.phase==='rps'||menu?W-safe[1]-23:x+101,y,17)
   }
   if(problem>now)put('error',W/2,H/2,Math.min(282,W-10))
 }
@@ -505,6 +690,7 @@ function renderPortrait(){
     }))
     backdrop.frustumCulled=false;backdrop.renderOrder=-10
     const figure=models.hero0.clone(),stage=new T.Scene()
+    figure.material=stageMat
     stage.add(backdrop,figure)
     displayStage={stage,figure,uniforms:backdrop.material.uniforms,cam:new T.OrthographicCamera(-1,1,1,-1,.1,30)}
   }
@@ -514,8 +700,8 @@ function renderPortrait(){
   cam.left=-h*aspect;cam.right=h*aspect;cam.top=h;cam.bottom=-h
   cam.position.set(0,center+1.64,10);cam.lookAt(0,center,0);cam.updateProjectionMatrix()
   uniforms.height.value=h;uniforms.ratio.value=aspect
-  uniforms.tint.value.setHex([0xff9f6e,0xf8a3ff,0xffce66,0x78daff][id])
-  figure.geometry=models['hero'+id].geometry
+  uniforms.tint.value.setHex(HeroArt.get(id).tint)
+  figure.geometry=(models['hero'+id]||models.pawn).geometry
   figure.position.set(0,0,0);figure.rotation.set(0,heading,0);figure.scale.setScalar(1);figure.visible=true
   renderer.render(stage,cam)
 }
@@ -524,10 +710,10 @@ function portraitHud(now){
   const s=Math.min(W*.32,(H-122)*.43)
   for(const [dx,dy,w] of [[-1.04,-.66,27],[.93,-.39,18],[-.96,.65,13],[1.09,.31,29]])
     put('spark',cx+dx*s,H/2+dy*s,w*sz)
-  put('heroName'+id,cx,safe[0]+31*sz,267*sz)
+  HeroArt.name(id,cx,safe[0]+31*sz,267*sz)
   Book.badge(gallery,safe[3]+68,safe[0]+31,16.5*Math.min(1,sz),124,gallery===game.current)
   button('close','close',W-safe[1]-33,safe[0]+31,48)
-  put('caption'+id,cx,H-safe[2]-49*sz,Math.min(W-8,356*sz))
+  HeroArt.caption(id,cx,H-safe[2]-49*sz,Math.min(W-8,356*sz))
   const d=Math.min(W*.42,344)
   button('back','back',cx-d,H*.48,Math.max(39,54*sz))
   button('next','next',cx+d,H*.48,Math.max(39,54*sz))

@@ -21,72 +21,88 @@ test('all faces, selection before RNG, yellow bonus, and lap values',()=>{
       const g=rules.create(count)
       g.pos[0]=63
       const m=play(g,mode,a,b)
-      assert.equal(m.steps,mode==='R'?a:mode==='B'?b:a+b)
+      assert.equal(m.steps,mode==='R'?a+3:mode==='B'?b+3:a+b+4)
       assert.equal(g.pos[0],m.steps-1)
       assert.equal(m.lap,count===4?2:3)
-      if(mode==='Y')assert.equal(m.bonus,Number(a===b||a+b>=11))
+      if(mode==='Y')assert.equal(m.bonus,a===b||a+b>=11?2:0)
     }
 })
-test('first eligible red target, exact hit, cap and fallback',()=>{
+test('first eligible red target up to 9 tiles ahead, exact hit, cap and fallback',()=>{
   const g=rules.create(4)
-  g.pos=[0,1,2,5];g.bank[1]=0
-  play(g,'R',2,5)
+  g.pos=[0,1,5,8];g.bank[1]=0
+  play(g,'R',2,5) // R steps = 5 -> exact hit on seat 2 at tile 5
   assert.deepEqual(g.bank,[12,0,8,10])
   const h=rules.create(3)
   h.pos=[63,0,2]
-  play(h,'R',3,1)
-  assert.deepEqual(h.bank,[14,9,10]) // +1 from the first target and +3 for passing start
+  play(h,'R',3,1) // R steps = 6 -> passes seat 1 (+1) and passes start (+3)
+  assert.deepEqual(h.bank,[14,9,10])
   const k=rules.create(4)
-  k.pos[1]=6;k.bank[1]=1
-  assert.equal(play(k,'R',6,2).bonus,0)
+  k.pos[1]=9;k.bank[1]=1
+  assert.equal(play(k,'R',6,2).bonus,0) // R steps = 9 -> reaches rival 9 tiles ahead
   assert.equal(k.bank[0],11)
   assert.equal(play(rules.create(3),'R',6,2).bonus,1)
 })
 test('duel red uses shortest distance before movement',()=>{
-  for(const d of [1,7,8,56,57,63])for(const a of [3,4]){
+  for(const d of [1,9,10,54,55,63])for(const a of [3,4]){
     const g=rules.create(2)
     g.pos[1]=d
-    assert.equal(play(g,'R',a,1).bonus,Number(a===4&&[8,56].includes(d)))
+    assert.equal(play(g,'R',a,1).bonus,Number(a===4&&[10,54].includes(d)))
   }
   const g=rules.create(2)
-  g.pos[1]=4
-  assert.equal(play(g,'R',4,1).stolen,1)
+  g.pos[1]=7
+  assert.equal(play(g,'R',4,1).stolen,1) // R steps = 7 -> steals from rival at 7
 })
-test('blue prices and rent depend on the number of players',()=>{
+test('blue prices and rent depend on the number of players and house level',()=>{
   for(const n of [2,3,4]){
     const g=rules.create(n)
-    play(g,'B',6,1)
+    play(g,'B',6,1) // B steps = 4 -> tile 4 (plot)
     assert.ok(rules.buy(g));assert.equal(g.bank[0],9)
     assert.ok(!rules.buy(g))
-    assert.ok(rules.build(g,1));assert.equal(g.bank[0],7)
-    assert.ok(!rules.build(g,1))
+    assert.ok(rules.build(g,4));assert.equal(g.house[4],1);assert.equal(g.bank[0],7)
+    assert.ok(!rules.build(g,4)) // 1 build per turn
     rules.finish(g)
-    const m=play(g,'B',4,1)
+    const m=play(g,'B',4,1) // seat 1 B steps = 4 -> tile 4 (Lv1 house)
     assert.equal(m.rent,n===2?2:1)
+    rules.finish(g)
+    // Upgrade tile 4 from Lv1 -> Lv2 (costs 3 gold)
+    g.current=0;g.phase='manage';g.built=false;g.last={price:2,landRent:1,houseRent:3,villaRent:5}
+    assert.ok(rules.canBuild(g,4))
+    assert.ok(rules.build(g,4));assert.equal(g.house[4],2);assert.equal(g.bank[0],(n===2?9:8)-3)
+    assert.ok(!rules.canBuild(g,4))
+    // Blue rent on Lv2: 4 in 2p, 3 in 3-4p; Red/Yellow rent on Lv2: 5
+    const b2=rules.create(n);b2.owner[4]=1;b2.house[4]=2
+    assert.equal(play(b2,'B',1,1).rent,n===2?4:3)
+    const r2=rules.create(n);r2.owner[4]=1;r2.house[4]=2
+    assert.equal(play(r2,'R',1,1).rent,5)
     const h=rules.create(n)
-    h.owner[1]=1
+    h.owner[4]=1
     assert.equal(play(h,'B',1,1).rent,0)
   }
 })
-test('liquidate houses before land and pay no more than available',()=>{
+test('liquidate level 2 before level 1 before land and pay no more than available',()=>{
   const g=rules.create(3)
   g.bank[0]=0
-  g.owner[4]=0;g.owner[5]=0;g.house[5]=true
-  g.owner[1]=1;g.house[1]=true
-  play(g,'R',1,5)
-  assert.equal(g.house[5],false)
+  g.owner[4]=0;g.owner[5]=0;g.house[5]=2
+  g.owner[8]=1;g.house[8]=2 // rent 5 on R
+  g.pos[0]=4
+  play(g,'R',1,5) // R steps = 4 -> tile 8 (Lv2, rent 5)
+  // Sells Lv2->Lv1 (+2), Lv1->0 (+2), then land tile 4 (+2) = 6 -> pays 5, keeps 1
+  assert.equal(g.house[5],0)
   assert.equal(g.owner[4],-1)
   assert.equal(g.owner[5],0)
-  assert.deepEqual(g.bank,[1,13,10])
+  assert.deepEqual(g.bank,[1,15,10])
   const k=rules.create(2)
-  k.bank[0]=1;k.owner[1]=1;k.house[1]=true
+  k.bank[0]=1;k.owner[4]=1;k.house[4]=1
   assert.equal(play(k,'R',1,1).rent,1)
   assert.deepEqual(k.bank,[0,11])
 })
-test('round rotation, terminal state and ties',()=>{
+test('round rotation, terminal state, Lv2 ranking and ties',()=>{
   for(const count of [2,3,4]){
     const g=rules.create(count,1)
     assert.equal(rules.rounds(g),rules.defaultRounds)
+    assert.equal(rules.defaultRounds,36)
+    assert.deepEqual(rules.roundRange,[12,60])
+    assert.deepEqual(rules.roundPresets,[20,36,48,56])
     for(let i=0;i<count*rules.rounds(g);i++){
       assert.equal(g.current,(1+Math.floor(i/count)+i%count)%count)
       assert.equal(rules.finish(g),false)
@@ -96,12 +112,15 @@ test('round rotation, terminal state and ties',()=>{
     assert.equal(g.phase,'over')
     assert.equal(rules.roll(g,'Y'),null)
     assert.ok(rules.ranking(g).every(p=>p.winner))
-    g.owner[1]=0;g.bank[0]-=2
-    assert.deepEqual(rules.ranking(g).filter(p=>p.winner).map(p=>p.i),[0])
+    g.owner[1]=0;g.house[1]=2;g.bank[0]-=6 // land(+2) + 2*house(+4) = +6 net 0, wins tiebreak on land/houses
+    const ranked=rules.ranking(g)
+    assert.equal(ranked[0].i,0)
+    assert.equal(ranked[0].houses,2)
+    assert.deepEqual(ranked.filter(p=>p.winner).map(p=>p.i),[0])
   }
 })
 test('custom round counts and validation bounds',()=>{
-  for(const [count,total] of [[2,12],[3,25],[4,16]]){
+  for(const [count,total] of [[2,12],[3,36],[4,60]]){
     const g=rules.create(count,0,total)
     assert.equal(rules.rounds(g),total)
     for(let i=0;i<count*total;i++){
@@ -110,7 +129,37 @@ test('custom round counts and validation bounds',()=>{
     }
     assert.equal(g.phase,'over')
   }
-  for(const bad of [0,5,51,12.5,NaN,'20']){
+  for(const bad of [0,11,61,12.5,NaN,'36']){
     assert.throws(()=>rules.create(2,0,bad))
   }
+})
+test('district combo (>=3 plots in same district) adds +1 rent while keeping Blue free land & drops on liquidation',()=>{
+  const g=rules.create(3)
+  // District 0 plots: 1,2,3,4,5. Two plots -> no combo
+  g.owner[1]=1;g.owner[2]=1
+  assert.equal(rules.districtCount(g,1,1),2)
+  assert.equal(rules.hasCombo(g,1),false)
+  g.pos[0]=0;g.owner[4]=1;g.house[4]=0 // now 3 plots in district 0 (1,2,4) -> combo active!
+  assert.equal(rules.districtCount(g,1,4),3)
+  assert.equal(rules.hasCombo(g,4),true)
+  // Red dice on unbuilt combo plot: landRent 1 + 1 combo = 2v
+  let m=play(g,'R',1,1) // steps=4 -> tile 4
+  assert.equal(m.combo,true);assert.equal(m.rent,2)
+  // Blue dice on unbuilt combo plot stays 0v ("Miễn thuê đất")
+  g.phase='choose';g.pos[0]=0
+  m=play(g,'B',1,1) // steps=4 -> tile 4
+  assert.equal(m.combo,undefined);assert.equal(m.rent,0)
+  // Blue dice on Lv1 house in combo district: houseRent 1 (3p) + 1 combo = 2v
+  g.phase='choose';g.pos[0]=0;g.house[4]=1
+  m=play(g,'B',1,1)
+  assert.equal(m.combo,true);assert.equal(m.rent,2)
+  // Yellow dice on Lv2 villa in combo district: villaRent 5 + 1 combo = 6v
+  g.phase='choose';g.pos[0]=62;g.house[4]=2
+  m=play(g,'Y',1,1) // steps=6 -> (62+6)%64 = 4
+  assert.equal(m.combo,true);assert.equal(m.rent,6)
+  // Liquidating one plot in district 0 drops combo immediately
+  g.bank[1]=0;g.house[4]=0
+  rules.pay(g,1,2) // sells tile 1 (first plot in board order) -> seat 1 now owns only 2 plots in district 0
+  assert.equal(rules.districtCount(g,1,4),2)
+  assert.equal(rules.hasCombo(g,4),false)
 })
