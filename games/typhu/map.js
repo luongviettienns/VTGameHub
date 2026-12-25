@@ -117,11 +117,13 @@ function paintMap(now=idleTime*1000) {
     const board=travel?.before||game
     const owner=board?.owner[i]??-1
     if(board?.variant==='gold'&&PhoRules.plots[i]&&PhoRules.districtOf(i)===board.hot&&!(owner>=0&&PhoRules.hasCombo(board,i))){
-      const gw=size*1.1,gh=gw*slope
+      const gw=size*1.12,gh=gw*slope
       ctx.save()
-      ctx.lineWidth=Math.max(1.6,size*.045)
-      ctx.strokeStyle='rgba(245,158,11,.85)'
-      ctx.beginPath();ctx.roundRect(x-gw/2,y-gh/2,gw,gh,Math.max(4,size*.18));ctx.stroke()
+      ctx.fillStyle='rgba(251,191,36,.16)'
+      ctx.beginPath();ctx.roundRect(x-gw/2,y-gh/2,gw,gh,Math.max(4,size*.18));ctx.fill()
+      ctx.lineWidth=Math.max(2,size*.055)
+      ctx.strokeStyle='rgba(245,158,11,.92)'
+      ctx.stroke()
       ctx.restore()
     }
     if(owner>=0){
@@ -680,9 +682,9 @@ function tick(now) {
         else autoDone.at=0
       }else{
         if(!autoDone.at){autoDone.at=now;dirty=true}
-        const rem=Math.ceil((2200-(now-autoDone.at))/1000)
+        const rem=Math.ceil((2000-(now-autoDone.at))/1000)
         if(rem!==autoDone.sec){autoDone.sec=rem;dirty=true}
-        if(now-autoDone.at>=2200){
+        if(now-autoDone.at>=2000){
           const cur=autoDone;autoDone=null
           if(!cur.fired){cur.fired=true;playAction('done')}
         }
@@ -739,8 +741,12 @@ function tick(now) {
       if(dirty||active){
         ctx.clearRect(0,0,W,H)
         if(game.phase==='end'){Show.celebrate(now);Book.paint()}
-        else if(game.rps)Show.rps(now)
-        else Show.hoa(now)
+        else{
+          if(game.rps)Show.rps(now)
+          else Show.hoa(now)
+          if(room&&!Show.hoaGuideOpen){paintEmoteUi(now);paintEmoteBubbles(now)}
+          Book.paint(now)
+        }
       }
       dirty=false;frames++;return
     }
@@ -776,7 +782,7 @@ function tick(now) {
     }
     overlay(now)
     Entry.paint(now)
-    if(!Entry.visible&&portrait&&touchScreen.matches&&!Book.open&&!MatchHud.open&&gallery<0&&!menu&&!aim&&!building&&!travel&&
+    if(!Entry.visible&&portrait&&touchScreen.matches&&!Book.open&&!MatchHud.open&&!emoteOpen&&!(typeof emotes!=='undefined'&&emotes.some(Boolean))&&gallery<0&&!menu&&!aim&&!building&&!travel&&
        (!picking||game)&&selected===null&&zoom===1&&!focus&&game?.phase!=='pick'){
       const width=Math.min(332,W-safe[1]-safe[3]-24)
       const y=Math.max(safe[0]+(game?132:97),game?walletLayout().bottom+width*.11+8:0)
@@ -827,12 +833,14 @@ hud.onpointermove=e=>{
   }
   if(Entry.visible || Book.open || MatchHud.open || travel || rolling)return
   if(pointers.size===2){
+    if(autoDone)autoDone.cancelled=true
     const next=span()
     focus=null
     setZoom(zoom*next[0]/Math.max(1,gesture.span[0]),next[1],next[2])
     gesture.span=next
   }else if(!gesture.span && (!gesture.action||gesture.action.startsWith('tile'))&&
       Math.hypot(x-gesture.x,y-gesture.y)>6){
+    if(autoDone)autoDone.cancelled=true
     gesture.moved=true
     focus=null
     panX=gesture.panX+x-gesture.x;panY=gesture.panY+y-gesture.y
@@ -851,6 +859,7 @@ hud.onpointerleave=()=>{hover='';downAction='';dirty=true}
 hud.onwheel=e=>{
   e.preventDefault()
   if(Entry.visible || Book.open || MatchHud.open || !ready || rolling || travel || gallery>=0)return
+  if(autoDone)autoDone.cancelled=true
   focus=null
   setZoom(zoom*Math.exp(-.0016*e.deltaY),e.clientX,e.clientY)
 }

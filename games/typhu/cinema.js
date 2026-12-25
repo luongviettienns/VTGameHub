@@ -898,5 +898,5 @@ const Show=(()=>{
     renderer.initTexture(r.shared.art.value)
     renderer.compile(r.scene,r.camera)
   }
-  return {prime,roll,hoa,rps,celebrate,enter,live,coinStream,hoaInput,resetGuide,arrive(now){began=now}}
+  return {prime,roll,hoa,rps,celebrate,enter,live,coinStream,hoaInput,resetGuide,arrive(now){began=now},get hoaGuideOpen(){return hoaGuide}}
 })()

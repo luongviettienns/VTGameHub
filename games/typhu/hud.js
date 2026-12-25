@@ -252,7 +252,7 @@ function tableHud(left,right,top,bottom,s,now){
   if(move.bonus)tags.push(['pill','Thưởng +'+PhoRules.money(move.bonus),'good'])
   if(move.lap)tags.push(['pill','Qua đích +'+PhoRules.money(move.lap),'good'])
   if(move.rent!==undefined)tags.push(['pill',move.rent>0?'Thuê −'+PhoRules.money(move.rent):'Miễn thuê',move.rent>0?'bad':'good'])
-  if(move.gold)tags.push(['pill','Khu Vàng +1tr','good'])
+  if(move.gold&&move.rent>0&&!move.capped)tags.push(['pill','Khu Vàng +1tr','bad'])
   if(move.end===30)tags.push(['pill','Phố đêm −2tr','bad'])
   if(move.end===42)tags.push(['pill','Xin lộc +3tr','good'])
   if(move.event)tags.push(['pill',PhoRules.moneySigned(move.event),move.event>0||move.ev?.cd?'good':'bad'])
@@ -398,9 +398,10 @@ function paintVariantPicker(cx,y,s,currentVariant,interactive){
   })
 }
 function paintEmoteUi(now){
-  if(!room||!game||game.phase==='end'||game.out?.[me]||Entry.visible||Book.open||MatchHud.open||menu||gallery>=0||travel||rolling)return
-  const board=!['pick','hoa','rps'].includes(game.phase)
-  const bx=W-safe[1]-29,by=board?safe[0]+walletLayout().bottom+16:safe[0]+66
+  if(!room||!game||game.phase==='end'||game.out?.[me]||cover||Entry.visible||Book.open||MatchHud.open||menu||gallery>=0||travel||rolling||Show.hoaGuideOpen)return
+  const board=!['pick','hoa','rps'].includes(game.phase),pick=game.phase==='pick'
+  const bx=W-safe[1]-29
+  const by=pick?H-safe[2]-26:board&&portrait?H-safe[2]-166*scale:board?safe[0]+walletLayout().bottom+16:safe[0]+68
   const cooling=now<emoteUntil,pressed=downAction==='emoteToggle',hot=hover==='emoteToggle'&&!pressed
   const sz=34*(pressed?.95:hot?1.05:1)
   ctx.save()
@@ -411,7 +412,7 @@ function paintEmoteUi(now){
   regions.push({action:'emoteToggle',x:bx,y:by,w:44,h:44})
   if(!emoteOpen)return
   const keys=['haha','salty','mercy','gg'],pw=104,ph=30,gap=6
-  const sx=Math.max(safe[3]+8,bx-26-(pw*2+gap)),sy=by+(board&&portrait?34:0)
+  const sx=Math.max(safe[3]+8,bx-26-(pw*2+gap)),up=(board&&portrait)||pick,sy=up?by-(ph+gap):by
   keys.forEach((k,idx)=>{
     const col=idx%2,row=Math.floor(idx/2)
     const cx=sx+col*(pw+gap)+pw/2,cy=sy+row*(ph+gap)
@@ -426,9 +427,9 @@ function paintEmoteUi(now){
   })
 }
 function paintEmoteBubbles(now){
-  if(!game||game.phase==='end'||Entry.visible||Book.open||gallery>=0)return
-  const board=!['pick','hoa','rps'].includes(game.phase)
-  const wl=board?walletLayout():null,left=safe[3]+9
+  if(!game||game.phase==='end'||Entry.visible||Book.open||gallery>=0||Show.hoaGuideOpen)return
+  const hasTopWallets=!['hoa','rps'].includes(game.phase)
+  const wl=hasTopWallets?walletLayout():null,left=safe[3]+9
   for(let i=0;i<game.count;i++){
     const em=emotes[i]
     if(!em||game.out?.[i])continue
@@ -438,13 +439,13 @@ function paintEmoteBubbles(now){
     if(!spec)continue
     const a=reduced.matches?1:Math.min(1,t/140,(em.dur-t)/280)
     const pop=reduced.matches||t>200?1:.8+.2*(t/200)
-    const txt=(board?'':room?.names?.[i]?room.names[i]+': ':'')+spec.label
+    const txt=(hasTopWallets?'':room?.names?.[i]?room.names[i]+': ':'')+spec.label
     ctx.save()
     ctx.font='bold 12px Arial, sans-serif'
     const pw=Math.min(148,ctx.measureText(txt).width+20),ph=26
-    const rawX=board?left+wl.offset+(i+.5)*wl.cell:safe[3]+(W-safe[1]-safe[3])*(i+.5)/game.count
+    const rawX=hasTopWallets?left+wl.offset+(i+.5)*wl.cell:safe[3]+(W-safe[1]-safe[3])*(i+.5)/game.count
     const bx=clamp(rawX,safe[3]+pw/2+4,W-safe[1]-pw/2-4)
-    const by=board?safe[0]+wl.bottom+ph*.5+2:safe[0]+54
+    const by=hasTopWallets?safe[0]+wl.bottom+ph*.5+2:safe[0]+(H<=400?54:78)
     ctx.globalAlpha=Math.max(0,a)
     ctx.translate(bx,by);ctx.scale(pop,pop)
     Book.glass(-pw/2,-ph/2,pw,ph,ph/2,{shadow:'rgba(6,16,32,.36)',dy:2,top:spec.top,bot:spec.bot,sheen:.22,lw:1.3,rim:'rgba(12,24,42,.58)',inRim:spec.rim})

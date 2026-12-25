@@ -280,7 +280,7 @@ const TownFx=(()=>{
       const r=PhoGame.round(g),maxR=PhoRules.rounds(g),opener=seatName(g.current),dbl=before.current===g.current
       const sub=dbl?'Đổi người mở vòng (đi 2 lượt liền)':
         r===maxR?'Vòng cuối cùng · Nước rút về đích!':
-        r===2?'Mở khóa lượt kỹ năng nhân vật!':'Luân phiên đổi người mở vòng'
+        r===PhoGame.cooldown(g).start?'Mở khóa lượt kỹ năng nhân vật!':'Luân phiên đổi người mở vòng'
       roundNote={head:'Vòng '+r+'/'+maxR+' · '+opener+' mở vòng mới',sub,seat:g.current,dbl,final:r===maxR,start:now,dur:reduced.matches?2200:2900}
     }else if(before.phase==='choose'&&g.phase!=='choose')roundNote=null
     if(before?.phase==='pick'&&g?.phase==='choose'&&!g.hoa){
@@ -357,7 +357,7 @@ const TownFx=(()=>{
     if(tile>=0&&['buy','build','deal'].includes(kind))receipt={tile,kind,until:now+1650}
     if(tile>=0&&['buy','deal'].includes(kind)&&!PhoRules.hasCombo(before,tile)&&PhoRules.hasCombo(g,tile)){
       triggerCutin('combo','ĐỘC QUYỀN '+stops[tile].district.toUpperCase()+'!',
-        seatName(i)+' gom đủ 3 ô '+stops[tile].district+' · Tiền thuê toàn khu +1tr!',i,-1,now,{state:g,queue:kind==='deal'})
+        seatName(i)+' gom đủ 3 ô '+stops[tile].district+' · Tiền thuê toàn khu +'+(PhoRules.variantOf(g)==='combo'?'2tr':'1tr')+'!',i,-1,now,{state:g,queue:kind==='deal'})
     }
     if(before.phase!=='choose'||g.phase==='choose')walletDelta(before,g,now)
     cue=tile>=0&&!reduced.matches?{kind,tile,victim,from,i,before,start:now}:null

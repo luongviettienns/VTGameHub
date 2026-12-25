@@ -125,6 +125,79 @@ def check(p):
       for(const r of [6000,1500,500]){
         g.phase='manage';g.last={end:g.pos[0],rent:r,combo:r===6000,price:2000};g.rev++;sync();step()
       }
+      // 4. Online Emote UI & bubbles must appear in hoa/rps (hidden behind hoaGuide) and stay clear of portrait UI
+      try{
+        room={code:'TST123',i:0,host:0,names:['An','Hạ','Bảo','Mai'],cast:[1,2,3,4],connected:[true,true,true,true],ready:[true,true,true,true],match:1}
+        for(const ph of ['hoa','rps']){
+          setup();resize()
+          if(ph==='hoa')g.hoa={stage:'bet',order:[0,1,2,3],bets:[null,null,null,null],paid:[0,0,0,0],pending:-1,actor:-1,dice:[],fold:[],delta:[]}
+          else g.rps={stage:'pick',a:0,b:1,tile:4,picks:[null,null],extra:[0,0],matched:0,winner:-1,delta:[0,0,0,0]}
+          g.phase=ph;g.rev++;sync();triggerEmote(0,'haha',clock);step(50)
+          if(!regions.some(r=>r.action==='emoteToggle'))throw Error('Missing emoteToggle during '+ph)
+          if(ph==='hoa'){
+            Show.hoaInput('hoaHelp');step(50)
+            if(regions.some(r=>r.action==='emoteToggle'))throw Error('emoteToggle leaked behind hoaGuide')
+            Show.hoaInput('hoaGo');step(50)
+          }
+        }
+        // Check portrait pick + board emote position clear of top-right wallet and seat 3 bubble
+        setup();resize();g.phase='pick';g.rev++;sync();step(50)
+        const pem=regions.find(r=>r.action==='emoteToggle')
+        if(!pem||pem.y<H*.5)throw Error('pick emoteToggle overlaps top wallets: '+JSON.stringify(pem))
+        setup();resize();g.phase='choose';g.rev++;sync();triggerEmote(3,'salty',clock);step(50)
+        const bem=regions.find(r=>r.action==='emoteToggle')
+        if(!bem||bem.y<H*.5)throw Error('portrait board emoteToggle collides with top bubble/hint: '+JSON.stringify(bem))
+      }finally{room=null;clearEmotes()}
+      // 5. Wheel zoom & drag pan must cancel autoDone
+      try{
+        localGame=PhoGame.start(4,clock,0,()=>0,36,'classic')
+        for(let i=0;i<4;i++)PhoGame.act(localGame,i,{op:'pick',target:i},clock)
+        localGame.turn=4;localGame.pos=[9,10,20,30];localGame.bank=[500,10000,10000,10000]
+        localGame.phase='manage';localGame.last={end:9,mode:'B',a:1,b:1,steps:4}
+        localView();step(50)
+        hud.dispatchEvent(new WheelEvent('wheel',{deltaY:-120}))
+        if(!autoDone?.cancelled)throw Error('wheel zoom did not cancel autoDone')
+        step(2500)
+        if(game.turn!==4)throw Error('autoDone fired despite zoom')
+      }finally{localGame=null;autoDone=null;zoom=1;panX=panY=0;setCamera()}
+      // 6. fast & combo rule announcements in effects.js must match active variant
+      setup();resize()
+      const texts=[],origFill=ctx.fillText
+      try{
+        ctx.fillText=t=>{texts.push(t)}
+        const prevFast=PhoGame.start(4,clock,0,()=>0,36,'fast')
+        for(let i=0;i<4;i++)PhoGame.act(prevFast,i,{op:'pick',target:i},clock)
+        prevFast.turn=3;prevFast.current=3;prevFast.phase='manage'
+        const nextFast=structuredClone(prevFast)
+        nextFast.turn=4;nextFast.current=0;nextFast.phase='choose'
+        TownFx.change(prevFast,nextFast,clock)
+        TownFx.paintRound(clock+50)
+        if(texts.some(t=>t.includes('Mở khóa lượt kỹ năng')))throw Error('Round 2 fast mode claimed skill unlock!')
+        texts.length=0
+        const prevC=PhoGame.start(4,clock,0,()=>0,36,'combo')
+        for(let i=0;i<4;i++)PhoGame.act(prevC,i,{op:'pick',target:i},clock)
+        prevC.turn=4;prevC.phase='manage';prevC.pos[0]=4;prevC.owner[1]=0;prevC.owner[2]=0;prevC.last={end:4,price:2000}
+        const nextC=structuredClone(prevC)
+        nextC.owner[4]=0;nextC.rev++
+        TownFx.change(prevC,nextC,clock)
+        TownFx.paintCutin(clock+50)
+        if(!texts.some(t=>t.includes('+2tr')))throw Error('combo unlock cutin showed +1tr instead of +2tr: '+texts.join('|'))
+      }finally{ctx.fillText=origFill;TownFx.skipCutin(clock+9999)}
+      // 7. Khu Vàng rent pill must render bad (never good) and skip when capped
+      const fills=[],origGlass=Book.glass
+      try{
+        Book.glass=(x,y,w,h,r,o)=>{if(o?.top)fills.push(o.top);return origGlass(x,y,w,h,r,o)}
+        const seenTexts=[],ofill=ctx.fillText
+        ctx.fillText=t=>{seenTexts.push(t)}
+        try{
+          setup();resize();g.variant='gold';g.hot=1;g.phase='manage'
+          g.last={end:10,rent:2000,gold:true,price:2000};g.rev++;sync();step()
+          if(!seenTexts.includes('Khu Vàng +1tr')||!fills.some(c=>String(c).includes('190,28,58')))throw Error('Uncapped gold rent not bad red pill')
+          seenTexts.length=0
+          g.last={end:10,rent:1000,gold:true,capped:true,price:2000};g.rev++;sync();step()
+          if(seenTexts.includes('Khu Vàng +1tr'))throw Error('Capped rent still rendered Khu Vàng +1tr')
+        }finally{ctx.fillText=ofill}
+      }finally{Book.glass=origGlass}
     }""")
     for w,h in [(320,568),(640,320),(390,844),(768,1024),(890,685),(1366,768),(812,375),(500,501)]:
         p.set_viewport_size(dict(width=w,height=h))
