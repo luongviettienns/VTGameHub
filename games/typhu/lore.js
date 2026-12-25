@@ -48,44 +48,47 @@ const TownLore=(()=>{
   }
   // Short, punchy Vietnamese meme stories tied to each real landmark event tile.
   const eventLore={
-    9:{
-      goodTitle:'SẦM SƠN ĐƯỢC MÙA! +1TR',
-      good:who=>who+' tắm biển Sầm Sơn gặp quán quen, ăn ngon lại nhặt được +1tr!',
-      badTitle:'CHẶT CHÉM SẦM SƠN! -1TR',
-      bad:who=>who+' ăn hải sản Sầm Sơn quên hỏi giá, bị chặt đẹp mất 1tr!',
-      toastGood:'Gặp quán quen Sầm Sơn · +1tr',toastBad:'Ăn hải sản Sầm Sơn quên hỏi giá · −1tr',
-      badge:'Biển Sầm Sơn ±1tr',
-      rule:'Ăn hải sản Sầm Sơn: gặp quán quen +1tr, quên hỏi giá bị chặt −1tr!',
-    },
-    16:{
-      goodTitle:'VỀ GA GẶP BẠN! +1TR',
-      good:who=>who+' ghé Ga Hà Nội gặp bạn cũ mời trà đá, lì xì luôn +1tr!',
-      badTitle:'TRỄ TÀU GA HÀ NỘI! -1TR',
-      bad:who=>who+' mải check-in đường tàu nên lỡ chuyến, tốn 1tr mua vé mới!',
-      toastGood:'Gặp bạn cũ ở Ga Hà Nội · +1tr',toastBad:'Mải chụp ảnh lỡ tàu Ga Hà Nội · −1tr',
-      badge:'Ga Hà Nội ±1tr',
-      rule:'Chờ tàu ở Ga Hà Nội: gặp đồng hương +1tr, mải sống ảo lỡ tàu −1tr!',
-    },
-    24:{
-      goodTitle:'XE BUÝT VIP! +1TR',
-      good:who=>who+' bắt trúng chuyến xe buýt máy lạnh có ghế, nhặt lộc +1tr!',
-      badTitle:'TẮC ĐƯỜNG HÀ NỘI! -1TR',
-      bad:who=>who+' đợi xe buýt 45 phút tắc cứng, cay quá đặt xe ôm mất 1tr!',
-      toastGood:'Bắt trúng xe buýt VIP · +1tr',toastBad:'Tắc đường gọi xe ôm gấp · −1tr',
-      badge:'Trạm xe buýt ±1tr',
-      rule:'Đứng trạm giờ tan tầm: hên bắt xe VIP +1tr, xui tắc đường gọi xe ôm −1tr!',
-    },
+    9:{badge:'Biển Sầm Sơn ±1,5tr',rule:'Ăn hải sản Sầm Sơn: gặp quán quen +1,5tr, quên hỏi giá bị chặt −1,5tr!'},
+    16:{badge:'Ga Hà Nội +1tr/−500k',rule:'Chờ tàu ở Ga Hà Nội: gặp đồng hương +1tr, mải chụp ảnh lỡ tàu −500k!'},
+    24:{badge:'Trạm xe buýt ±500k',rule:'Đứng trạm giờ tan tầm: bắt xe VIP +500k, tắc đường đặt xe ôm −500k!'},
+    36:{badge:'Vé số 0đ–2,5tr',rule:'Cào vé số vỉa hè tự động: 30% trượt · 40% +500k · 20% +1,5tr · 10% +2,5tr'},
+    44:{badge:'Bưu điện · Lộc/COD',rule:'50% bưu phẩm +1tr (trích 500k người giàu nhất + 500k; giàu nhất +500k) · 50% COD −500k giảm 1V hồi chiêu'},
+    57:{badge:'Hàng Mã · Lộc phố',rule:'50% Lồng đèn +500k & giảm 2tr xây nhà lượt này (chưa có đất xây: +1tr) · 50% Mặt nạ Tễu +500k & −1V hồi chiêu'},
+    63:{badge:'Ống heo +500k/+1,5tr',rule:'Đập heo cuối vòng nhận +500k · Ví đang ≤ 4tr được đập thêm +1tr dự phòng (tối đa +1,5tr)'},
+  }
+  function eventOutcome(m,actor){
+    const ev=m.ev,who=seatName(actor)
+    if(!ev)return null
+    switch(ev.id){
+      case 'samsonGood':return {kind:'luck',title:'SẦM SƠN ĐƯỢC MÙA! +1,5TR',sub:who+' tắm biển Sầm Sơn gặp quán quen, ăn ngon lại rủng rỉnh +1,5tr!',toast:'Quán quen Sầm Sơn · +1,5tr'}
+      case 'samsonBad':return {kind:'loss',title:'CHẶT CHÉM SẦM SƠN! −1,5TR',sub:who+' ăn hải sản Sầm Sơn quên hỏi giá, bị chặt đẹp mất 1,5tr!',toast:'Hải sản Sầm Sơn quên hỏi giá · −1,5tr'}
+      case 'gaGood':return {kind:'luck',title:'VỀ GA GẶP BẠN! +1TR',sub:who+' ghé Ga Hà Nội gặp đồng hương mời trà đá, lì xì luôn +1tr!',toast:'Gặp đồng hương Ga Hà Nội · +1tr'}
+      case 'gaBad':return {kind:'loss',title:'TRỄ TÀU GA HÀ NỘI! −500K',sub:who+' mải check-in đường tàu nên lỡ chuyến, bù 500k đổi vé!',toast:'Lỡ tàu Ga Hà Nội · −500k'}
+      case 'busGood':return {kind:'luck',title:'XE BUÝT VIP! +500K',sub:who+' bắt trúng chuyến xe buýt máy lạnh có ghế, nhặt lộc +500k!',toast:'Bắt trúng xe buýt VIP · +500k'}
+      case 'busBad':return {kind:'loss',title:'TẮC ĐƯỜNG HÀ NỘI! −500K',sub:who+' đợi xe buýt kẹt cứng giờ tan tầm, đặt xe ôm mất 500k!',toast:'Tắc đường gọi xe ôm · −500k'}
+      case 'lotto0':return {kind:'loss',title:'VÉ TRƯỢT! CHÚC MAY LẦN SAU',sub:who+' cào nát tờ Vé may mắn mà chỉ thấy chữ "Chúc may mắn lần sau" · 0đ!',toast:'Cào Vé may mắn trượt · 0đ'}
+      case 'lotto1':return {kind:'luck',title:'TRÚNG KHUYẾN KHÍCH! +500K',sub:who+' cào Vé may mắn trúng giải Khuyến khích, bỏ túi +500k!',toast:'Vé may mắn · Khuyến khích +500k'}
+      case 'lotto2':return {kind:'luck',title:'TRÚNG GIẢI BA! +1,5TR',sub:who+' tay thơm cào Vé may mắn trúng ngay Giải Ba +1,5tr!',toast:'Vé may mắn · Giải Ba +1,5tr'}
+      case 'lotto3':return {kind:'luck',title:'GIẢI NHẤT VÉ SỐ! +2,5TR',sub:who+' cào trúng Giải Nhất Vé may mắn, lĩnh liền tay +2,5tr!',toast:'Vé may mắn · Giải Nhất +2,5tr!'}
+      case 'postAid':return {kind:'luck',title:'BƯU PHẨM HỖ TRỢ! +1TR',sub:who+' nhận +1tr (500k từ '+seatName(ev.from)+' + 500k bưu điện)!',toast:'Bưu phẩm +1tr (từ '+seatName(ev.from)+' 500k)',victim:ev.from}
+      case 'postStamp':return {kind:'luck',title:'TEM QUÝ BỜ HỒ! +500K',sub:who+' đang dẫn đầu tiền mặt, Bưu điện Bờ Hồ tặng tem kỷ niệm +500k!',toast:'Tem quý Bưu điện Bờ Hồ · +500k'}
+      case 'postCod':return {kind:'luck',title:'ĐƠN COD TỐC HÀNH! −500K',sub:who+' nhận gói hàng COD −500k, rút ngắn ngay 1 vòng hồi chiêu tướng!',toast:'Đơn COD −500k · Giảm 1V hồi chiêu'}
+      case 'postCodFree':return {kind:'luck',title:'HOÀN ĐƠN COD · 0Đ',sub:who+' không cần gấp nên hoàn gói hàng COD miễn phí · 0đ!',toast:'Hoàn đơn COD · 0đ'}
+      case 'hmLantern':return {kind:'luck',title:'LỒNG ĐÈN LỘC! +500K',sub:who+' sắm lồng đèn Hàng Mã nhận +500k · Xây/nâng nhà lượt này giảm 2tr!',toast:'Lồng đèn Hàng Mã +500k · Giảm 2tr xây'}
+      case 'hmLanternCash':return {kind:'luck',title:'LÌ XÌ ĐÈN LỒNG! +1TR',sub:who+' dạo phố Hàng Mã rực rỡ, nhận ngay lì xì đèn lồng +1tr!',toast:'Lì xì Hàng Mã · +1tr'}
+      case 'hmMask':return {kind:'luck',title:'MẶT NẠ TỄU! −1V HỒI CHIÊU',sub:who+' đeo mặt nạ Tễu Hàng Mã nhận +500k · Giảm 1 vòng hồi chiêu tướng!',toast:'Mặt nạ Tễu +500k · Giảm 1V hồi chiêu'}
+      case 'hmMaskCash':return {kind:'luck',title:'LỘC PHỐ HÀNG MÃ! +1TR',sub:who+' chiêu tướng đang sẵn sàng, Hàng Mã tặng thẳng +1tr lộc phố cổ!',toast:'Lộc phố Hàng Mã · +1tr'}
+      case 'piggy':return {kind:'luck',title:'ĐẬP ỐNG HEO! +500K',sub:who+' đập nhẹ Ống heo cuối vòng, gom thêm +500k tiền lẻ!',toast:'Đập Ống heo cuối vòng · +500k'}
+      case 'piggyBoost':return {kind:'luck',title:'HEO DỰ PHÒNG CỨU VÍ! +1,5TR',sub:who+' ví đang mỏng (≤ 4tr), đập Ống heo dự phòng cứu cánh ngay +1,5tr!',toast:'Ống heo cứu ví ≤4tr · +1,5tr'}
+      default:return null
+    }
   }
   const drawLore={
     6:{story:'Bóc 10 lớp lá nem chua lòi ra',rule:'Bóc 10 lớp lá nem chua rớt ra 1 thẻ bí mật (giữ tối đa 2 thẻ)'},
     15:{story:'Lên tàu Bắc nhặt được túi đồ lạ',rule:'Đi chuyến tàu Bắc nhặt được 1 thẻ bất ngờ bỏ túi (tối đa 2 thẻ)'},
     21:{story:'Khui hộp blindbox Quà bất ngờ',rule:'Xé túi mù Quà bất ngờ nhận ngay 1 thẻ phá đám (tối đa 2 thẻ)'},
-    36:{story:'Cào Vé may mắn trúng ngay',rule:'Cào vé số vỉa hè trúng ngay 1 thẻ bí mật (giữ tối đa 2 thẻ)'},
-    44:{story:'Bưu điện Bờ Hồ giao kiện mật',rule:'Ký nhận bưu kiện lạ ở Bưu điện Bờ Hồ, bỏ túi 1 thẻ (tối đa 2 thẻ)'},
     46:{story:'Mở hộp Bánh cốm thấy kẹp sẵn',rule:'Mở hộp bánh cốm Hàng Than thấy kẹp sẵn 1 thẻ (giữ tối đa 2 thẻ)'},
-    57:{story:'Lượn Hàng Mã tậu ngay "đồ chơi"',rule:'Dạo phố Hàng Mã sắm ngay 1 món thẻ "đồ chơi" (giữ tối đa 2 thẻ)'},
     62:{story:'Cắn ổ Bánh mì phố cổ trúng',rule:'Ăn bánh mì phố cổ trúng phiếu rút ngay 1 thẻ (giữ tối đa 2 thẻ)'},
-    63:{story:'Đập Ống heo rớt ra món giấu kỹ',rule:'Đập ống heo đất cuối vòng rớt ra 1 thẻ giấu kỹ (tối đa 2 thẻ)'},
   }
   const modeTheme={
     R:{tag:'Đỏ',top:'#f45b63',bot:'#ba1c36',rim:'#ffde59'},
@@ -108,9 +111,9 @@ const TownLore=(()=>{
     if(move.lap>0)parts.push('Lĩnh lương qua Xuất phát +'+$(move.lap))
     if(move.end===42)parts.push('Cụ Rùa ban lộc Tháp Rùa +3tr')
     if(move.end===30)parts.push('Lạc động bàn tơ Trần Duy Hưng −2tr')
-    if(move.event){
-      const ev=eventLore[move.end]
-      parts.push(ev?(move.event>0?ev.toastGood:ev.toastBad):'Sự kiện '+$s(move.event))
+    if(move.ev||move.event){
+      const out=eventOutcome(move,g.current)
+      parts.push(out?out.toast:'Sự kiện '+$s(move.event))
     }
     if(move.feast)parts.push('Mâm Siêu To −'+$(move.feast.paid)+(move.feast.owner>=0?' ('+seatName(move.feast.owner)+')':''))
     if(move.rent!==undefined){
@@ -140,7 +143,7 @@ const TownLore=(()=>{
     const lastLog=g.history?.at(-1)
     const net=lastLog?.kind==='roll'&&lastLog.turn===g.turn?lastLog.delta[g.current]:
       (move.stolen||0)+(move.bonus||0)+(move.lap||0)+(move.end===42?3*U:0)+(move.event||0)-(move.end===30?2*U:0)-(move.rent||0)-(move.feast?.paid||0)
-    const tone=move.stopped||move.jailed||move.jailedTurn||move.feast?.paid>0||net<0?'bad':net>0||move.drew||move.policeDuty||move.escaped||move.end===7||move.end===54||g.phase==='swap'||g.phase==='fly'?'good':'neutral'
+    const tone=move.stopped||move.jailed||move.jailedTurn||move.feast?.paid>0||(net<0&&!move.ev?.cd)?'bad':net>0||move.drew||move.policeDuty||move.escaped||move.ev?.cd||move.ev?.id==='hmLantern'||move.end===7||move.end===54||g.phase==='swap'||g.phase==='fly'?'good':'neutral'
     const text=parts.join(' · ')
     return {mode:move.mode,theme,sub:g.current===me?text:seatName(g.current)+': '+text,tone}
   }
@@ -198,8 +201,8 @@ const TownLore=(()=>{
       badge='Chốt CSGT · Hỏa Lò';badgeCol='#b91c1c'
       rule='Dừng đây bị áp giải vào Hỏa Lò (Khiên đỡ được) · Ra tù: nộp 2tr hoặc tung 5–6 · CSGT trực chốt nhận +2tr!'
     }else if(PhoGame.events.includes(tile)){
-      badge=eventLore[tile]?.badge||'Sự kiện ±1tr';badgeCol='#d97706'
-      rule=eventLore[tile]?.rule||'Ngẫu nhiên nhận +1tr hoặc mất 1tr khi dừng chân'
+      badge=eventLore[tile]?.badge||'Sự kiện phố';badgeCol='#d97706'
+      rule=eventLore[tile]?.rule||'Kích hoạt sự kiện phố Việt khi dừng chân'
     }
     const here=[]
     for(let k=0;k<g.count;k++)if(!g.out[k]&&g.pos[k]===tile)here.push(seatName(k))
@@ -269,9 +272,9 @@ const TownLore=(()=>{
     }
     if(m.end===42)return ['luck','CỤ RÙA ĐỘ! +3TR',seatName(actor)+' ghé Tháp Rùa xin vía, Cụ Rùa ban ngay +3tr!',actor,-1,{state:g}]
     if(m.end===30)return ['loss','ĐỘNG BÀN TƠ! -2TR',seatName(actor)+' lạc vào động bàn tơ Trần Duy Hưng, ví bay 2tr!',actor,-1,{state:g}]
-    if(m.event&&eventLore[m.end]){
-      const ev=eventLore[m.end],good=m.event>0
-      return [good?'luck':'loss',good?ev.goodTitle:ev.badTitle,(good?ev.good:ev.bad)(seatName(actor)),actor,-1,{state:g,icon:stops[m.end].icon}]
+    if(m.ev){
+      const out=eventOutcome(m,actor)
+      if(out)return [out.kind,out.title,out.sub,actor,out.victim??-1,{state:g,icon:stops[m.end].icon,amount:Math.max(0,m.event||0)}]
     }
     if(m.end===54)return ['immuneGain','VÙNG BẤT KHẢ XÂM PHẠM!',seatName(actor)+' vào Lăng Bác nghiêm trang chào cờ, miễn bị phá 1 vòng!',actor,-1,{state:g}]
     if(m.lap>0&&!m.drew)return ['lap','VỀ QUÊ LĨNH LƯƠNG! +'+$(m.lap).toUpperCase(),seatName(actor)+' lượn trọn 1 vòng phố Việt, lĩnh ngay +'+$(m.lap)+'!',actor,-1,{state:g}]

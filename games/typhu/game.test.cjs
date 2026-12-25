@@ -506,3 +506,83 @@ test('district combo applies on fly, respects Boy Phố reverse free rent and Ja
   assert.ok(play(j,'roll',null,null,'Y',()=>0)) // 62+6 -> tile 4 (5tr+1tr=6tr -> capped to 1tr)
   assert.equal(j.last.combo,true);assert.equal(j.last.capped,true);assert.equal(j.last.rent,U)
 })
+
+test('7 VND event tiles and 5 evenly-spaced draw tiles resolve accurately across all branches',()=>{
+  const R=require('./rules.js'),S=R.step
+  const seq=(...vals)=>{let k=0;return ()=>vals[Math.min(k++,vals.length-1)]}
+  // Board layout integrity: 40 buyable plots, 5 draw tiles (4 in draws + tile 62), 7 event tiles, zero overlap
+  assert.equal(R.plots.filter(Boolean).length,40)
+  assert.deepEqual(G.draws,[6,15,21,46])
+  assert.deepEqual(G.events,[9,16,24,36,44,57,63])
+  for(const t of G.events){assert.ok(!R.plots[t]);assert.ok(!G.draws.includes(t))}
+
+  function landOn(tile,evRoll,setup){
+    const g=table(4)
+    g.pos=[(tile-4+64)%64,20,20,20] // avoid RPS collisions
+    if(setup)setup(g)
+    assert.ok(play(g,'roll',null,null,'B',seq(0,0,evRoll)))
+    assert.equal(g.pos[0],tile)
+    return g
+  }
+
+  // Ô 10 Sầm Sơn (±1,5tr, clamped at 0)
+  let g=landOn(9,.8)
+  assert.equal(g.last.event,3*S);assert.equal(g.last.ev.id,'samsonGood');assert.equal(g.bank[0],11500)
+  g=landOn(9,.1,s=>{s.bank[0]=U})
+  assert.equal(g.last.event,-3*S);assert.equal(g.last.ev.id,'samsonBad');assert.equal(g.bank[0],0)
+
+  // Ô 17 Ga Hà Nội (+1tr / −500k)
+  g=landOn(16,.8)
+  assert.equal(g.last.event,U);assert.equal(g.last.ev.id,'gaGood');assert.equal(g.bank[0],11*U)
+  g=landOn(16,.2)
+  assert.equal(g.last.event,-S);assert.equal(g.last.ev.id,'gaBad');assert.equal(g.bank[0],9500)
+
+  // Ô 25 Điểm đón xe (±500k)
+  g=landOn(24,.8)
+  assert.equal(g.last.event,S);assert.equal(g.last.ev.id,'busGood');assert.equal(g.bank[0],10500)
+  g=landOn(24,.2)
+  assert.equal(g.last.event,-S);assert.equal(g.last.ev.id,'busBad');assert.equal(g.bank[0],9500)
+
+  // Ô 37 Vé may mắn (30% 0đ · 40% +500k · 20% +1,5tr · 10% +2,5tr; no card draw)
+  for(const [r,id,amt] of [[.1,'lotto0',0],[.5,'lotto1',S],[.8,'lotto2',3*S],[.95,'lotto3',5*S]]){
+    g=landOn(36,r,s=>{s.hand[0]=[]})
+    assert.equal(g.last.ev.id,id);assert.equal(g.last.event,amt)
+    assert.equal(g.bank[0],10*U+amt);assert.equal(g.hand[0].length,0)
+  }
+
+  // Ô 45 Bưu điện Bờ Hồ: aid skips safe rival, extracts 500k from richest eligible rival + 500k bank
+  g=landOn(44,.2,s=>{s.bank=[8*U,15*U,12*U,9*U];s.safe[1]=true})
+  assert.equal(g.last.ev.id,'postAid');assert.equal(g.last.ev.from,2);assert.equal(g.last.event,U)
+  assert.deepEqual(g.bank,[9*U,15*U,11500,9*U])
+  // Richest player gets stamp +500k instead
+  g=landOn(44,.2,s=>{s.bank=[14*U,10*U,10*U,10*U]})
+  assert.equal(g.last.ev.id,'postStamp');assert.equal(g.last.event,S);assert.equal(g.bank[0],14500)
+  // COD −500k reduces skill cooldown by 1 round (usedAt 2 -> 1, unlocking at round 7 instead of 8)
+  g=landOn(44,.8,s=>{s.turn=8;s.usedAt[0]=2}) // round 3, unlocks round 8 -> reduces to round 7
+  assert.equal(g.last.ev.id,'postCod');assert.equal(g.last.ev.cd,1);assert.equal(g.last.event,-S)
+  assert.equal(g.usedAt[0],1);assert.equal(g.bank[0],9500)
+  // COD refunds 0đ when skill is already ready next round (or bank < 500k)
+  g=landOn(44,.8,s=>{s.turn=24;s.usedAt[0]=2}) // round 7 -> next round 8 already unlocks!
+  assert.equal(g.last.ev.id,'postCodFree');assert.equal(g.last.event,0);assert.equal(g.usedAt[0],2);assert.equal(g.bank[0],10*U)
+  g=landOn(44,.8,s=>{s.turn=8;s.usedAt[0]=2;s.bank[0]=0}) // 0đ cannot pay COD
+  assert.equal(g.last.ev.id,'postCodFree');assert.equal(g.usedAt[0],2);assert.equal(g.bank[0],0)
+
+  // Ô 58 Hàng Mã: Lantern gives +500k + build discount when own buildable lot exists; else +1tr
+  g=landOn(57,.2,s=>{s.owner[1]=0})
+  assert.equal(g.last.ev.id,'hmLantern');assert.equal(g.last.event,S);assert.equal(g.discount[0],true);assert.equal(g.bank[0],10500)
+  assert.ok(play(g,'build',1)) // Lv1 build 2tr - 2tr = 0đ!
+  assert.equal(g.house[1],1);assert.equal(g.bank[0],10500);assert.equal(g.discount[0],false)
+  g=landOn(57,.2) // no owned lot -> +1tr cash instead
+  assert.equal(g.last.ev.id,'hmLanternCash');assert.equal(g.last.event,U);assert.equal(g.discount[0],false);assert.equal(g.bank[0],11*U)
+  // Mask gives +500k & −1 round cooldown when on cooldown; else +1tr
+  g=landOn(57,.8,s=>{s.turn=8;s.usedAt[0]=2})
+  assert.equal(g.last.ev.id,'hmMask');assert.equal(g.last.ev.cd,1);assert.equal(g.usedAt[0],1);assert.equal(g.bank[0],10500)
+  g=landOn(57,.8,s=>{s.turn=8;s.usedAt[0]=-1})
+  assert.equal(g.last.ev.id,'hmMaskCash');assert.equal(g.last.event,U);assert.equal(g.bank[0],11*U)
+
+  // Ô 64 Ống heo (bounded hard cap, no jackpot: +500k normal, +1,5tr when wallet ≤ 4tr)
+  g=landOn(63,.5,s=>{s.bank[0]=5*U})
+  assert.equal(g.last.ev.id,'piggy');assert.equal(g.last.event,S);assert.equal(g.bank[0],5500)
+  g=landOn(63,.5,s=>{s.bank[0]=4*U})
+  assert.equal(g.last.ev.id,'piggyBoost');assert.equal(g.last.event,3*S);assert.equal(g.bank[0],5500)
+})

@@ -210,7 +210,7 @@ const Book=(()=>{
           {title:'Chiếu Hoa (14, 27, 40, 54) · Hỏa Lò (49) · Kéo Búa Bao',
             body:'Hỏa Lò: nộp 2tr hoặc tung 5–6 · Chung ô: đấu Kéo Búa Bao (1tr + cược khớp, hòa +1tr)',dot:'#d71e44'},
           {title:'Ô đặc biệt trên bàn',
-            body:'Qua Xuất phát +'+(count===4?'2tr':'3tr')+' · Ô 8 Khiên · Ô 20 Đổi chỗ · Ô 31 −2tr · Ô 33 Bay · Ô 43 +3tr · Ô 49 Tù · Ô 55 Bảo vệ',dot:'#147ec9'},
+            body:'Qua đích +'+(count===4?'2tr':'3tr')+' · 8 Khiên · 20 Đổi chỗ · 31 −2tr · 33 Bay · 43 +3tr · 55 Bảo vệ · 7 ô Sự kiện',dot:'#147ec9'},
         ],
       ],
     ]

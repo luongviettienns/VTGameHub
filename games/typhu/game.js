@@ -2,9 +2,9 @@
 const PhoGame=(()=>{
   const R=typeof module==='undefined'?PhoRules:require('./rules.js')
   const H=typeof module==='undefined'?PhoHoa:require('./hoa.js')
-  const U=R.unit
+  const U=R.unit,S=R.step
   const cards=['bomb','chicken','banana','swap','magnet','cuff','shield']
-  const draws=[6,15,21,36,44,46,57,63],events=[9,16,24],hoaTiles=[13,26,39,53],jailTile=48
+  const draws=[6,15,21,46],events=[9,16,24,36,44,57,63],hoaTiles=[13,26,39,53],jailTile=48
   const isPolice=(g,i)=>g.hero[i]===8
   const policeOf=(g,skip)=>seats(g).find(k=>k!==skip&&isPolice(g,k))??-1
   const bailCost=(g,i)=>isPolice(g,i)?0:2*U
@@ -159,6 +159,56 @@ const PhoGame=(()=>{
     return true
   }
 
+  function resolveEvent(g,m,i,rng){
+    const end=m.end,onCd=g.usedAt[i]>=0&&g.usedAt[i]+5>round(g)
+    if(end===9){
+      const good=rng()>=.5
+      m.event=good?3*S:-3*S;m.ev={id:good?'samsonGood':'samsonBad'}
+    }else if(end===16){
+      const good=rng()>=.5
+      m.event=good?U:-S;m.ev={id:good?'gaGood':'gaBad'}
+    }else if(end===24){
+      const good=rng()>=.5
+      m.event=good?S:-S;m.ev={id:good?'busGood':'busBad'}
+    }else if(end===36){
+      const r=rng()
+      if(r<.30){m.event=0;m.ev={id:'lotto0'}}
+      else if(r<.70){m.event=S;m.ev={id:'lotto1'}}
+      else if(r<.90){m.event=3*S;m.ev={id:'lotto2'}}
+      else {m.event=5*S;m.ev={id:'lotto3'}}
+    }else if(end===44){
+      if(rng()<.5){
+        const rich=seats(g).filter(k=>k!==i&&!g.safe[k]&&g.bank[k]>=S&&g.bank[k]>g.bank[i]).sort((a,b)=>g.bank[b]-g.bank[a]||a-b)[0]
+        if(rich!==undefined){
+          g.bank[rich]-=S
+          m.event=U;m.ev={id:'postAid',from:rich,take:S}
+        }else{
+          m.event=S;m.ev={id:'postStamp'}
+        }
+      }else if(onCd&&g.bank[i]>=S){
+        g.usedAt[i]--
+        m.event=-S;m.ev={id:'postCod',cd:1}
+      }else{
+        m.event=0;m.ev={id:'postCodFree'}
+      }
+    }else if(end===57){
+      if(rng()<.5){
+        const canDiscount=!g.discount[i]&&g.owner.some((o,x)=>o===i&&x!==g.deal&&Number(g.house[x])<2)
+        if(canDiscount){g.discount[i]=true;m.event=S;m.ev={id:'hmLantern'}}
+        else {m.event=U;m.ev={id:'hmLanternCash'}}
+      }else if(onCd){
+        g.usedAt[i]--
+        m.event=S;m.ev={id:'hmMask',cd:1}
+      }else{
+        m.event=U;m.ev={id:'hmMaskCash'}
+      }
+    }else if(end===63){
+      const boost=g.bank[i]<=4*U
+      m.event=boost?3*S:S;m.ev={id:boost?'piggyBoost':'piggy'}
+    }
+    if(m.event)g.bank[i]=Math.max(0,g.bank[i]+m.event)
+  }
+
   function stepWalk(g,m,i,x,dir,now,rng,near=null,cash=null){
     g.notice=null
     for(let j=1;j<=m.steps;j++){
@@ -194,10 +244,7 @@ const PhoGame=(()=>{
     R.arrive(g)
     const end=m.end
     if(end===62||draws.includes(end))m.drew=draw(g,i,rng)
-    if(events.includes(end)){
-      m.event=rng()<.5?-U:U
-      g.bank[i]=Math.max(0,g.bank[i]+m.event)
-    }
+    if(events.includes(end))resolveEvent(g,m,i,rng)
     if(end===jailTile){
       if(isPolice(g,i)){g.bank[i]+=2*U;m.policeDuty=2*U}
       else if(hit(g,i)){g.jail[i]=1;m.jailed=true}
