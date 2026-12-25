@@ -35,7 +35,7 @@ Bấm **Chọn xúc xắc**, chọn **2 người**, **3 người** hoặc **4 ng
 - **Mua** lấy ô trống vừa dừng, thường giá 2tr. Có 40 ô được mua trên bàn.
 - **Xây nhà** rồi chạm vào một ô đất được đánh dấu để xây cấp 1 (giá 2tr) hoặc nâng cấp 2 (giá 3tr). Mỗi lượt xây/nâng tối đa một lần.
 - Tiền thuê thông thường là 1tr cho đất, 3tr cho nhà cấp 1 và 5tr cho nhà cấp 2. **Combo khu phố**: sở hữu từ 3/5 ô đất cùng một khu phố cộng thêm +1tr tiền thuê cho mọi ô thuộc khu đó (tối đa 6tr trên nhà cấp 2). Thiếu tiền thì tự bán nhà cấp 2 → cấp 1 → đất, thu 2tr mỗi bước theo thứ tự ô. Không loại người chơi nếu vẫn thiếu.
-- **Xong** chuyển lượt. Khi hết lượt không còn ô nào mua/xây được, trò chơi tự chuyển tiếp sau 2,2 giây nếu bạn không mở Sổ tay hoặc chạm xem ô (có nút **Xong** kèm đếm ngược để bấm ngay). Số trên bảng đầu màn hình là tiền mặt khi chơi và tổng tài sản khi hết ván. Tổng tài sản bằng tiền mặt + 2tr × số đất + 2tr × tổng cấp nhà. Bằng tài sản thì so số đất rồi tổng cấp nhà, nếu vẫn bằng thì đồng hạng.
+- **Xong** chuyển lượt. Khi hết lượt không còn ô nào mua/xây được, trò chơi tự chuyển tiếp sau 2 giây nếu bạn không mở Sổ tay hoặc chạm xem ô (có nút **Xong** kèm đếm ngược để bấm ngay). Số trên bảng đầu màn hình là tiền mặt khi chơi và tổng tài sản khi hết ván. Tổng tài sản bằng tiền mặt + 2tr × số đất + 2tr × tổng cấp nhà. Bằng tài sản thì so số đất rồi tổng cấp nhà, nếu vẫn bằng thì đồng hạng.
 
 ### Luật Phố (Biến số đầu ván)
 

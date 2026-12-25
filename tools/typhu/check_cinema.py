@@ -198,7 +198,53 @@ def check(p):
           if(seenTexts.includes('Khu Vàng +1tr'))throw Error('Capped rent still rendered Khu Vàng +1tr')
         }finally{ctx.fillText=ofill}
       }finally{Book.glass=origGlass}
+      // 8. Book.rules() must reflect active variant (combo +2tr, fast vòng 1 / 4 vòng) and custom rounds
+      const bookTexts=[],origFillBook=ctx.fillText
+      try{
+        ctx.fillText=t=>{bookTexts.push(t)}
+        g=PhoGame.start(4,clock,0,()=>0,20,'combo')
+        for(let i=0;i<4;i++)PhoGame.act(g,i,{op:'pick',target:i},clock)
+        sync()
+        Book.handle('book');Book.paint(clock+300)
+        if(!bookTexts.some(t=>t.includes('+2tr thuê'))||!bookTexts.some(t=>t.includes('20 vòng')))
+          throw Error('Book.rules page 1 stale for combo/20r: '+bookTexts.join('|'))
+        Book.handle('close');bookTexts.length=0
+        g=PhoGame.start(4,clock,0,()=>0,20,'fast')
+        for(let i=0;i<4;i++)PhoGame.act(g,i,{op:'pick',target:i},clock)
+        sync()
+        Book.handle('book');Book.handle('next');Book.handle('next');Book.paint(clock+300)
+        if(!bookTexts.some(t=>t.includes('vòng 1')&&t.includes('4 vòng')))
+          throw Error('Book.rules page 3 stale for fast: '+bookTexts.join('|'))
+      }finally{ctx.fillText=origFillBook;if(Book.open)Book.handle('close')}
     }""")
+    # 9. Small landscape 568x320: round & variant picker hitboxes must not overlap in local picking or online roomHud
+    p.set_viewport_size(dict(width=568,height=320))
+    p.wait_for_function('W===568&&H===320',polling=20,timeout=3000)
+    p.evaluate("""()=>{
+      const checkGap=(ctxName)=>{
+        const rlist=regions.filter(r=>r.action.startsWith('rounds'))
+        const vlist=regions.filter(r=>r.action.startsWith('variant'))
+        if(!rlist.length||!vlist.length)throw Error(ctxName+': missing picker regions')
+        for(const rr of rlist){
+          if(hit(rr.x,rr.y-rr.h/2+.5)!==rr.action||hit(rr.x,rr.y+rr.h/2-.5)!==rr.action)
+            throw Error(ctxName+': round hitbox stolen at '+rr.action)
+          for(const vr of vlist){
+            if(rr.y+rr.h/2>vr.y-vr.h/2)throw Error(ctxName+': picker overlap '+(rr.y+rr.h/2)+' > '+(vr.y-vr.h/2))
+            if(hit(vr.x,vr.y-vr.h/2+.5)!==vr.action||hit(vr.x,vr.y+vr.h/2-.5)!==vr.action)
+              throw Error(ctxName+': variant hitbox stolen at '+vr.action)
+          }
+        }
+      }
+      try{
+        receive(null);room=null;seats=2;picking=true;resize();step(50)
+        checkGap('local picking')
+        picking=false;seats=1
+        room={code:'1234',i:0,host:0,names:['An','Hạ'],cast:[1,2],connected:[true,true],ready:[true,true],match:0,rounds:36,variant:'classic'}
+        step(50)
+        checkGap('online roomHud')
+      }finally{room=null;picking=false;seats=1;receive(null)}
+    }""")
+    p.set_viewport_size(dict(width=390,height=844))
     for w,h in [(320,568),(640,320),(390,844),(768,1024),(890,685),(1366,768),(812,375),(500,501)]:
         p.set_viewport_size(dict(width=w,height=h))
         p.evaluate("""()=>{

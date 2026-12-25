@@ -404,7 +404,7 @@ function dimTable(){
   ctx.fillRect(0,0,W,H);ctx.restore()
 }
 function paintRoundPicker(cx,y,s,currentRounds,interactive){
-  const h=Math.max(24,28*s),r=h/2,fs=clamp(h*.48,10.5,13.5)
+  const h=Math.max(18,Math.min(28,26*s)),r=h/2,fs=clamp(h*.48,9.5,13.5)
   if(!interactive){
     const w=Math.max(132,154*s)
     ctx.save()
@@ -416,7 +416,7 @@ function paintRoundPicker(cx,y,s,currentRounds,interactive){
   const presets=PhoRules.roundPresets,[minR,maxR]=PhoRules.roundRange
   const pw=40*s,g=5*s,gg=10*s,bw=28*s,vw=74*s,sg=4*s
   const totalW=presets.length*pw+(presets.length-1)*g+gg+bw*2+vw+sg*2
-  const hitH=Math.max(34,h+6)
+  const hitH=Math.min(34,Math.round(h+Math.min(6,5*s)))
   let xCur=cx-totalW/2
   const drawPill=(w,text,active,action,disabled=false)=>{
     const px=xCur+w/2
@@ -461,13 +461,14 @@ function roomHud(now=performance.now()){
     Book.nick(i,x,cy+4*s,16.5*s,99*s)
     put(!room.connected[i]?'offline':!room.ready[i]?'waiting':me===i?'me':'readySeat',x,cy+33*s,88*s)
   }
-  paintRoundPicker(cx,cy+74*s,s,room.rounds??PhoRules.defaultRounds,room.host===me)
-  paintVariantPicker(cx,cy+107*s,s,room.variant??PhoRules.defaultVariant,room.host===me)
+  paintRoundPicker(cx,cy+65*s,s,room.rounds??PhoRules.defaultRounds,room.host===me)
+  paintVariantPicker(cx,cy+99*s,s,room.variant??PhoRules.defaultVariant,room.host===me)
+  const bMin=Math.min(44,Math.round(44*s))
   button('book','manual',safe[3]+29,safe[0]+29,46)
-  button('invite','invite',cx-119*s,cy+149*s,125*s)
-  button('room','room',cx,cy+149*s,105*s)
-  button('home','home',cx+106*s,cy+146*s,54*s)
-  if(room.host===me&&Live.canStart(room))button('startGame','startGame',cx,cy+201*s,158*s)
+  button('invite','invite',cx-119*s,cy+148*s,125*s,bMin)
+  button('room','room',cx,cy+148*s,105*s,bMin)
+  button('home','home',cx+106*s,cy+145*s,54*s,bMin)
+  if(room.host===me&&Live.canStart(room))button('startGame','startGame',cx,cy+201*s,158*s,bMin)
   else put('waiting',cx,cy+199*s,201*s)
 }
 function draftHud(){

@@ -170,8 +170,8 @@ function tableHud(left,right,top,bottom,s,now){
       for(let n=1;n<=4;n++)
         button('seat'+n,(seats===n?'seat':'idle')+n,mid+(n-2.5)*slot,seatY,slot)
       if(seats>1){
-        paintRoundPicker(mid,bottom-116*s,Math.min(s,(width-8)/348),matchRounds,true)
-        paintVariantPicker(mid,bottom-84*s,Math.min(s,(width-8)/332),matchVariant,true)
+        paintRoundPicker(mid,bottom-119*s,Math.min(s,(width-8)/348),matchRounds,true)
+        paintVariantPicker(mid,bottom-85*s,Math.min(s,(width-8)/332),matchVariant,true)
       }
     }else{
       if(game.jail?.[me]>0){
@@ -368,7 +368,7 @@ function paintHud(now) {
 }
 function paintVariantPicker(cx,y,s,currentVariant,interactive){
   const v=PhoRules.validVariant(currentVariant,true)?currentVariant:PhoRules.defaultVariant
-  const h=Math.max(23,26*s),r=h/2,fs=clamp(h*.44,9.8,12.5)
+  const h=Math.max(18,Math.min(27,25*s)),r=h/2,fs=clamp(h*.45,9.2,12.5)
   if(!interactive){
     const meta=TownLore.variantMeta[v]||TownLore.variantMeta.classic
     const w=Math.max(150,188*s)
@@ -380,7 +380,7 @@ function paintVariantPicker(cx,y,s,currentVariant,interactive){
   }
   const defs=[['classic','Chuẩn',54],['gold','Khu Vàng',70],['fast','Chiêu 4V',68],['combo','Combo +2tr',80],['random','🎲',34]]
   const gap=4*s,totalW=defs.reduce((a,d)=>a+d[2]*s,0)+(defs.length-1)*gap
-  const hitH=Math.max(32,h+5)
+  const hitH=Math.min(32,Math.round(h+Math.min(5,4*s)))
   let xCur=cx-totalW/2
   defs.forEach(([id,label,baseW])=>{
     const w=baseW*s,px=xCur+w/2,act='variant'+id,active=v===id
