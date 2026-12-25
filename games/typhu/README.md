@@ -28,14 +28,26 @@ Bấm **Chọn xúc xắc**, chọn **2 người**, **3 người** hoặc **4 ng
 | --- | --- | --- |
 | 1 · Đỏ, 4–9 ô (`1d6 + 3`) | Cướp 1tr của người đầu tiên còn tiền trước mặt (tối đa 9 ô), 2tr nếu dừng đúng vị trí đó. Ra 4–6 mà không gặp ai được 1tr | Cướp tối đa 1tr. Nếu khoảng cách ngắn nhất trước khi di chuyển từ 10 ô trở lên, ra 4–6 được 1tr |
 | 2 · Xanh, 4–9 ô (`1d6 + 3`) | Mua đất 1tr, thuê đất 0đ, thuê nhà cấp 1 là 1tr, cấp 2 là 3tr | Mua đất 1tr, thuê đất 0đ, thuê nhà cấp 1 là 2tr, cấp 2 là 4tr |
-| 3 · Vàng, 6–16 ô (`2d6 + 4`) | Đi tổng hai viên + 4 ô. Thưởng 2tr khi hai viên giống nhau hoặc tổng hai viên từ 11 | Giống bàn 3–4 người: thưởng 2tr khi trùng số hoặc tổng hai viên từ 11 |
+| 3 · Vàng, 6–16 ô (`2d6 + 4`) | Đi tổng hai viên + 4 ô. Thưởng 2,5tr khi hai viên giống nhau hoặc tổng hai viên từ 11 | Giống bàn 3–4 người: thưởng 2,5tr khi trùng số hoặc tổng hai viên từ 11 |
 
 Đi qua hoặc dừng tại Xuất phát được 2tr ở bàn 4 người, 3tr ở bàn khác. Ô 31 mất tối đa 2tr, ô 43 nhận 3tr. Qua đích theo chiều thuận chỉ được thưởng lại sau khi đi qua ô 33 theo chiều thuận. Dịch chuyển tức thời không kích hoạt thêm sự kiện.
 
 - **Mua** lấy ô trống vừa dừng, thường giá 2tr. Có 40 ô được mua trên bàn.
 - **Xây nhà** rồi chạm vào một ô đất được đánh dấu để xây cấp 1 (giá 2tr) hoặc nâng cấp 2 (giá 3tr). Mỗi lượt xây/nâng tối đa một lần.
 - Tiền thuê thông thường là 1tr cho đất, 3tr cho nhà cấp 1 và 5tr cho nhà cấp 2. **Combo khu phố**: sở hữu từ 3/5 ô đất cùng một khu phố cộng thêm +1tr tiền thuê cho mọi ô thuộc khu đó (tối đa 6tr trên nhà cấp 2). Thiếu tiền thì tự bán nhà cấp 2 → cấp 1 → đất, thu 2tr mỗi bước theo thứ tự ô. Không loại người chơi nếu vẫn thiếu.
-- **Xong** chuyển lượt. Số trên bảng đầu màn hình là tiền mặt khi chơi và tổng tài sản khi hết ván. Tổng tài sản bằng tiền mặt + 2tr × số đất + 2tr × tổng cấp nhà. Bằng tài sản thì so số đất rồi tổng cấp nhà, nếu vẫn bằng thì đồng hạng.
+- **Xong** chuyển lượt. Khi hết lượt không còn ô nào mua/xây được, trò chơi tự chuyển tiếp sau 2,2 giây nếu bạn không mở Sổ tay hoặc chạm xem ô (có nút **Xong** kèm đếm ngược để bấm ngay). Số trên bảng đầu màn hình là tiền mặt khi chơi và tổng tài sản khi hết ván. Tổng tài sản bằng tiền mặt + 2tr × số đất + 2tr × tổng cấp nhà. Bằng tài sản thì so số đất rồi tổng cấp nhà, nếu vẫn bằng thì đồng hạng.
+
+### Luật Phố (Biến số đầu ván)
+
+Chủ phòng (hoặc người cầm máy ở bàn chuyền lượt) chọn **Luật Phố** ở sảnh trước khi bắt đầu:
+
+- **Chuẩn**: luật gốc mặc định.
+- **Khu Vàng**: đầu ván chọn ngẫu nhiên 1/8 khu phố; mọi ô đất trong khu đó cộng **+1tr** thuê (cộng dồn với Combo khu phố, vẫn giữ Xanh miễn thuê đất và Boy Phố đi lùi miễn thuê).
+- **Chiêu Nhanh**: kỹ năng tướng mở ngay từ **vòng 1** và hồi lại sau mỗi **4 vòng**.
+- **Săn Combo**: Combo khu phố (≥ 3/5 ô cùng khu) cộng **+2tr** tiền thuê thay vì +1tr.
+- **Ngẫu nhiên**: hệ thống tự quay 1 trong 3 biến số trên lúc bắt đầu ván.
+
+Phòng online hỗ trợ nút **Emote** (`Haha 😆`, `Cay cú 😤`, `Xin tha 🙏`, `Quá đỉnh 🔥`) có hồi 3 giây để thả phản ứng nhanh ngay dưới ví người chơi.
 
 ## Kỹ năng và thẻ
 
@@ -49,7 +61,7 @@ Trước khi chọn màu, dùng tối đa một thẻ chủ động **hoặc** m
 | Shark Water | Lấy miễn phí một đất trống trong 9 ô phía trước; nếu 9 ô phía trước đã kín đất thì nâng miễn phí 1 cấp cho một ô đất của mình (từ lượt sau mới được xây tiếp trên ô đó) |
 | Trần Tiger | Hù đối thủ trong phạm vi 12 ô (Khiên chặn, bàn 3–4 người không lặp mục tiêu): đẩy lùi 3 ô, rơi 2tr (bàn 2 người: 1tr) và nhận thêm 1tr tiên tri |
 | Jack J97 | Nhận 2tr quỹ Đom Đóm; lần trả tiền thuê nhà tiếp theo (>1tr) đến lượt kế tiếp bị khóa trần tối đa 1tr |
-| Huấn Hoa Hồng | Giảm 2tr khi xây/nâng nhà hoặc 1tr khi mua đất trong lượt (1 lần); lượt lẻ (bàn 2 người: lần đầu) thu 1tr từ đối thủ ít tài sản hơn (nếu chưa có đất để xây thì nhận 1tr khởi nghiệp) |
+| Huấn Hoa Hồng | Nhận 1tr và giảm 2tr khi xây/nâng nhà hoặc 1tr khi mua đất trong lượt (1 lần); lượt lẻ (bàn 2 người: lần đầu) thu thêm 1tr từ đối thủ ít tài sản hơn |
 | Bà Tân Vlog | Bày Mâm Siêu To 1 vòng trên 1 ô đất của mình và nhận 1tr; đối thủ đầu tiên đi qua nộp 2tr (bàn 2 người: 1tr + 1tr thưởng view, Khiên chặn; dừng đúng nhà của bà còn 1tr). Chưa có đất thì nhận 2tr |
 | Cảnh Sát GT | Thổi Nồng Độ: áp giải đối thủ trong phạm vi 12 ô vào Nhà tù Hỏa Lò (Khiên chặn; lượt lẻ hoặc lần đầu bàn 2 người thu nóng 1tr). Nội tại: dừng Ô 49 nhận +2tr thay vì đi tù, hưởng +1tr mỗi khi có người nộp phạt hoặc trượt vượt ngục, và tự ra tù miễn phí |
 

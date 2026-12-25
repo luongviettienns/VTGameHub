@@ -135,7 +135,7 @@ const Book=(()=>{
     ['Ba cách tung · '+count+' người',
       ['Đỏ · Vượt mặt để lấy tiền',count===2?'Lấy 1tr · Cách ≥10 ô, ra 4–6 được 1tr':'Trúng lấy 2tr, qua lấy 1tr · Trượt ra 4–6 được 1tr'],
       ['Xanh · Mua đất chỉ 1tr','Miễn thuê đất · Thuê nhà '+(count===2?'2tr':'1tr')+' · Cấp 2: '+(count===2?'4tr':'3tr')],
-      ['Vàng · Cộng hai viên (+4 ô)','Trùng số hoặc tổng từ 11 được 2tr'],
+      ['Vàng · Cộng hai viên (+4 ô)','Trùng số hoặc tổng từ 11 được 2,5tr'],
       ['Qua Xuất phát theo chiều thuận','Nhận '+(count===4?'2tr':'3tr')+' · Đi qua ô 33 để mở lại thưởng']],
     ['Phá đám',
       ['Trước khi tung, chọn thẻ hoặc kỹ năng','Kỹ năng mở từ vòng 2 · Hồi sau mỗi 6 vòng'],
@@ -185,25 +185,26 @@ const Book=(()=>{
     return result
   }
   function helpPages(count=game?.count??Math.max(2,room?.names?.length??2)){
-    const duel=count===2
+    const duel=count===2,cd=game?PhoGame.cooldown(game):{start:2,rounds:6}
+    const comboAdd=game&&PhoRules.variantOf(game)==='combo'?'2tr':'1tr'
     return [
       [
         'Hướng dẫn · Cách chơi',
         [
           {title:'Mục tiêu · Giàu nhất là thắng',
-            body:(game?PhoRules.rounds(game):room?.rounds??PhoRules.defaultRounds)+' vòng · Tài sản = Tiền + 2tr×Đất + 2tr×Cấp nhà · Đủ 3 ô cùng khu +1tr thuê',dot:'#168851'},
+            body:(game?PhoRules.rounds(game):room?.rounds??PhoRules.defaultRounds)+' vòng · Tài sản = Tiền + 2tr×Đất + 2tr×Cấp nhà · Đủ 3 ô cùng khu +'+comboAdd+' thuê',dot:'#168851'},
           {title:'Đỏ · Gây sự (4–9 ô)',
             body:(duel?'Qua đối thủ cướp 1tr · Cách ≥10 ô, ra 4–6 +1tr':'Qua cướp 1tr, trúng ô cướp 2tr · Không gặp ai, ra 4–6 +1tr'),dot:'#dd394c'},
           {title:'Xanh · Làm ăn (4–9 ô)',
             body:'Mua đất 1tr (thường 2tr) · Miễn thuê đất · Thuê nhà '+(duel?'2tr / cấp 2: 4tr':'1tr / cấp 2: 3tr')+' (thường 3tr / 5tr)',dot:'#1778df'},
           {title:'Vàng · Vít ga (6–16 ô)',
-            body:'Đi tổng 2 viên + 4 ô · Ra đôi hoặc tổng 2 viên ≥ 11 được +2tr',dot:'#ef9a15'},
+            body:'Đi tổng 2 viên + 4 ô · Ra đôi hoặc tổng 2 viên ≥ 11 được +2,5tr',dot:'#ef9a15'},
         ],
       ],
       [
         'Hướng dẫn · Chiêu, Thẻ & Ô mốc',
         [
-          {title:'9 Kỹ năng tướng (mở vòng 2 · hồi sau 6 vòng)',
+          {title:'9 Kỹ năng tướng (mở vòng '+cd.start+' · hồi sau '+cd.rounds+' vòng)',
             body:'Boy Phố · Khô Gà · Cướp 36 · Shark · Trần Tiger · Jack J97 · Thầy Huấn · Bà Tân · CSGT (Hỏa Lò)',dot:'#8944c6'},
           {title:'Thẻ phá đám (dùng trước khi tung · giữ tối đa 2)',
             body:'Bom · Hóa gà · Chuối · Đổi chỗ · Nam châm · Còng số 8 (vào Hỏa Lò) · Khiên tự đỡ',dot:'#e85d35'},
@@ -521,7 +522,8 @@ const MatchHud=(()=>{
     ctx.beginPath();ctx.roundRect(hdrL,hdrT,hdrW,headH,11)
     ctx.fillStyle=hg;ctx.fill()
     ctx.lineWidth=1.2;ctx.strokeStyle='rgba(255,255,255,.34)';ctx.stroke()
-    Book.label('TRẬN ĐẤU · VÒNG '+curRound+'/'+maxRounds,cardX-10,hdrT+headH/2,compact?12.5:14.5,hdrW-44,'white')
+    const vTag=PhoRules.variantOf(board)!=='classic'?' · '+TownLore.variantLabel(board):''
+    Book.label('VÒNG '+curRound+'/'+maxRounds+vTag,cardX-10,hdrT+headH/2,compact?12:14,hdrW-42,'white')
     // Close × badge on header right
     const xBtn=hdrL+hdrW-headH/2-1,yBtn=hdrT+headH/2,rBtn=headH*.34
     ctx.beginPath();ctx.arc(xBtn,yBtn,rBtn,0,Math.PI*2)
@@ -602,9 +604,10 @@ const MatchHud=(()=>{
       if(board.safe[i])tags.push({t:'Miễn phá',bg:'#ca8a04'})
       if(board.plain[i])tags.push({t:'Hóa gà',bg:'#9333ea'})
       if(!board.out[i]){
+        const cd=PhoGame.cooldown(board)
         if(PhoGame.unlocked(board,i))tags.push({t:'Chiêu sẵn',bg:'#15803d'})
         else{
-          const nextR=board.usedAt[i]<0?2:board.usedAt[i]+6
+          const nextR=board.usedAt[i]<0?cd.start:board.usedAt[i]+cd.rounds
           if(nextR<=maxRounds)tags.push({t:'Chiêu V'+nextR,bg:'#64748b'})
         }
       }

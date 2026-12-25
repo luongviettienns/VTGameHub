@@ -97,6 +97,18 @@ const TownLore=(()=>{
     P:{tag:'1 viên',top:'#a75de0',bot:'#672f9c',rim:'#fff6d6'},
     E:{tag:'Vượt ngục',top:'#38bdf8',bot:'#0369a1',rim:'#ffde59'},
   }
+  const variantMeta={
+    classic:{short:'Chuẩn',desc:'Luật gốc cân bằng · Chiêu mở V2, hồi 6V · Combo +1tr'},
+    gold:{short:'Khu Vàng',desc:'Ngẫu nhiên 1 khu phố đắt giá · +1tr thuê (cộng dồn Combo)'},
+    fast:{short:'Chiêu Nhanh',desc:'Kỹ năng tướng mở từ Vòng 1 · Hồi mỗi 4 vòng'},
+    combo:{short:'Săn Combo',desc:'Đủ 3/5 ô cùng khu cộng +2tr tiền thuê (thay vì +1tr)'},
+    random:{short:'Ngẫu nhiên',desc:'Tự quay ngẫu nhiên Khu Vàng, Chiêu Nhanh hoặc Săn Combo'},
+  }
+  function variantLabel(g){
+    const v=PhoRules.variantOf(g),meta=variantMeta[v]||variantMeta.classic
+    if(v==='gold'&&g?.hot>=0)return meta.short+' · '+stops[g.hot*8].district
+    return meta.short
+  }
   const seatName=k=>room?.names?.[k]||'P'+(k+1)
   function rollSummary(g,move){
     const theme=modeTheme[move.mode]||modeTheme.Y
@@ -118,7 +130,8 @@ const TownLore=(()=>{
     if(move.feast)parts.push('Mâm Siêu To −'+$(move.feast.paid)+(move.feast.owner>=0?' ('+seatName(move.feast.owner)+')':''))
     if(move.rent!==undefined){
       const o=g.owner[move.end]
-      parts.push(move.rent>0?'Thuê −'+$(move.rent)+(o>=0?' ('+seatName(o)+')':'')+(move.combo?' · Độc quyền +1tr':''):'Miễn thuê')
+      const extra=(move.gold?' · Khu Vàng +1tr':'')+(move.combo?' · Độc quyền +'+(PhoRules.variantOf(g)==='combo'?'2tr':'1tr'):'')
+      parts.push(move.rent>0?'Thuê −'+$(move.rent)+(o>=0?' ('+seatName(o)+')':'')+extra:'Miễn thuê')
     }
     if(g.notice?.kind==='shield')
       parts.push(g.notice.k===g.current?'Khiên đỡ bẫy':seatName(g.notice.k)+' đỡ Khiên')
@@ -151,21 +164,23 @@ const TownLore=(()=>{
     const stop=stops[tile]
     const duel=g.count===2
     let badge='Ô phố',badgeCol='#1b6b94',rule=stop.caption
+    const comboAdd=PhoRules.variantOf(g)==='combo'?'2tr':'1tr'
+    const isGold=PhoRules.variantOf(g)==='gold'&&PhoRules.districtOf(tile)===g.hot
     if(PhoRules.plots[tile]){
       const o=g.owner[tile]
       if(o>=0){
         const built=Number(g.house[tile])
         const cnt=PhoRules.districtCount(g,o,tile),combo=cnt>=3
-        badge=(combo?'★ ':'')+(built===2?'Nhà cấp 2 · ':built?'Nhà của ':'Đất của ')+seatName(o)
+        badge=(combo||isGold?'★ ':'')+(built===2?'Nhà cấp 2 · ':built?'Nhà của ':'Đất của ')+seatName(o)
         badgeCol=Book.colors[o]||'#1b6b94'
         const baseRule=built===2?'Thuê 5tr (tung Xanh còn '+(duel?'4tr':'3tr')+') · Tài sản +6tr':
           built?'Thuê 3tr (tung Xanh còn '+(duel?'2tr':'1tr')+') · Nâng cấp 2 tốn 3tr · +4tr':
           'Thuê 1tr (tung Xanh miễn thuê) · Xây nhà 2tr · +2tr'
-        rule=baseRule+' · Khu '+stop.district+' ('+cnt+'/5'+(combo?' · Độc quyền +1tr thuê!':', đủ 3 ô +1tr thuê')+')'
+        rule=baseRule+(isGold?' · Khu Vàng +1tr thuê':'')+' · Khu '+stop.district+' ('+cnt+'/5'+(combo?' · Độc quyền +'+comboAdd+' thuê!':', đủ 3 ô +'+comboAdd+' thuê')+')'
       }else{
-        badge='Đất trống'
-        badgeCol='#15803d'
-        rule='Mua 2tr (tung Xanh chỉ 1tr) · Xây 2tr / Cấp 2: 3tr · Đủ 3 ô khu '+stop.district+' +1tr thuê'
+        badge=isGold?'★ Khu Vàng · Đất trống':'Đất trống'
+        badgeCol=isGold?'#d97706':'#15803d'
+        rule='Mua 2tr (tung Xanh chỉ 1tr) · Xây 2tr / Cấp 2: 3tr'+(isGold?' · Khu Vàng +1tr thuê':'')+' · Đủ 3 ô khu '+stop.district+' +'+comboAdd+' thuê'
       }
     }else if(PhoGame.hoaTiles.includes(tile)){
       const ready=PhoGame.round(g)>g.lastHoa+1
@@ -227,7 +242,7 @@ const TownLore=(()=>{
     if(kind==='scare')return ['scare','ĐỨNG LẠI! LÙI 3 Ô!',seatName(i)+' hù '+seatName(victim)+' giật lùi 3 ô'+(gain>0?' · thu +'+$(gain):''),i,victim,{state:g,amount:gain,silent:true}]
     if(kind==='cap5')return ['cap5','ĐỊNH MỨC 5 CỦ! +2TR',seatName(i)+' nhận +2tr · lần trả thuê nhà tới khóa trần tối đa 1tr',i,-1,{state:g,amount:2*U,silent:true}]
     if(kind==='hustle'){
-      const sub=victim!=null?seatName(i)+' thu 1tr từ '+seatName(victim)+' · giảm 2tr xây / 1tr mua đất':seatName(i)+' giảm 2tr xây/nâng nhà hoặc 1tr mua đất lượt này'+(gain>0?' · +'+$(gain)+' khởi nghiệp':'')
+      const sub=victim!=null?seatName(i)+' nhận +1tr, thu 1tr từ '+seatName(victim)+' · giảm 2tr xây / 1tr mua đất':seatName(i)+' nhận +1tr · giảm 2tr xây/nâng nhà hoặc 1tr mua đất lượt này'
       return ['hustle','CÓ LÀM MỚI CÓ ĂN!',sub,i,victim??-1,{state:g,amount:Math.max(U,gain),silent:true}]
     }
     if(kind==='feast'){
@@ -268,7 +283,8 @@ const TownLore=(()=>{
     if(m.stolen>0&&m.victim>=0&&!done?._robFx)return ['redSteal',(m.stolen>=2*U?'TÔNG THẲNG! +':'LƯỚT CƯỚP! +')+$(m.stolen).toUpperCase(),seatName(actor)+' cướp '+$(m.stolen)+' của '+seatName(m.victim),actor,m.victim,{state:g,amount:m.stolen}]
     if(m.rent>=2*U){
       const owner=g.owner[m.end]
-      return ['bigRent','THU TÔ NHÀ! -'+$(m.rent).toUpperCase(),seatName(actor)+' trả '+$(m.rent)+' cho '+seatName(owner)+' tại Ô '+(m.end+1)+(m.combo?' (Độc quyền +1tr)':''),owner,actor,{state:g,amount:m.rent}]
+      const extra=(m.gold?' · Khu Vàng +1tr':'')+(m.combo?' · Độc quyền +'+(PhoRules.variantOf(g)==='combo'?'2tr':'1tr'):'')
+      return ['bigRent','THU TÔ NHÀ! -'+$(m.rent).toUpperCase(),seatName(actor)+' trả '+$(m.rent)+' cho '+seatName(owner)+' tại Ô '+(m.end+1)+extra,owner,actor,{state:g,amount:m.rent}]
     }
     if(m.end===42)return ['luck','CỤ RÙA ĐỘ! +3TR',seatName(actor)+' ghé Tháp Rùa xin vía, Cụ Rùa ban ngay +3tr!',actor,-1,{state:g}]
     if(m.end===30)return ['loss','ĐỘNG BÀN TƠ! -2TR',seatName(actor)+' lạc vào động bàn tơ Trần Duy Hưng, ví bay 2tr!',actor,-1,{state:g}]
@@ -280,5 +296,5 @@ const TownLore=(()=>{
     if(m.lap>0&&!m.drew)return ['lap','VỀ QUÊ LĨNH LƯƠNG! +'+$(m.lap).toUpperCase(),seatName(actor)+' lượn trọn 1 vòng phố Việt, lĩnh ngay +'+$(m.lap)+'!',actor,-1,{state:g}]
     return null
   }
-  return {cardShort,cutTheme,cardMeta,eventLore,drawLore,modeTheme,seatName,rollSummary,tileInfo,skillCutin,landCutin}
+  return {cardShort,cutTheme,cardMeta,eventLore,drawLore,modeTheme,variantMeta,variantLabel,seatName,rollSummary,tileInfo,skillCutin,landCutin}
 })()
