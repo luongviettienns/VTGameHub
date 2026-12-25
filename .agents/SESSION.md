@@ -3,20 +3,14 @@
 - **Goal**: VTGameHub — multiplayer web mini board game hub for 2–4 friends (Node.js + `ws`, SQLite rooms, Render auto-deploy from `main`): Guess Who (`games/guess`), Bom Nổ (`games/ember`), XẠO! (`games/xao`), Tỷ Phú Phố Việt (`games/typhu`).
 - **Decisions**:
   - Flow: Hub (`/`) -> Game page -> Create/Join room (`?room=CODE`), host-controlled game switching, `vt.gfx` quality tiers (`low`/`medium`/`high`).
-  - Tỷ Phú Phố Việt: default `36` rounds (`roundRange = [12, 60]`, presets `[20, 36, 48, 56]`), VND currency (`PhoRules.unit = 1000` = `1tr`, `step = 500` = `500k`, starting `10tr`, formatted via `PhoRules.money`), Lv2 houses (`house` `0|1|2`), 6-round skill cooldown, Chiếu Hoa `15s/20s/12s/8s`, 9-hero `3×3` grid `draftHud`.
-  - Hỏa Lò & CSGT: 3D Nhà tù Hỏa Lò landmark at board center (`-2.30, -0.15`), tile #49 (`index 48`) = Chốt CSGT, card #7 = Còng Số 8 (`cuff`, before `shield`), bail `2v` / escape roll `5–6`; Hero #9 Cảnh Sát GT (`hero8`, `police` skill jails ≤12 tiles +1v fine on odd uses / 1st use in 2p, immune to tile #49 +2v duty, 0v free bail, +1v commission on rivals' bail or failed escape).
-  - Same-Tile RPS Duel (`phase: 'rps'`, `Show.rps`): landing on an occupied non-jailed tile opens a 10s sealed 3D chibi Kéo Búa Bao clash with optional extra bet (`+0/+1/+2v`), matched stake `1v + min(extraA, extraB)` (0-cash loser gives winner +1v bank cheer), tie awards `+1v` to both.
-  - District Combo (`PhoRules.hasCombo`): all 8 districts have 5 plots each; owning ≥3 plots in the same district grants `+1v` rent on all owned tiles in that district (whenever base rent > 0), golden glow + `★` pip on board, and unlock cut-in.
-  - VND Event Tiles (`PhoGame.events` = 7 tiles, `draws` = 5 evenly spaced `[6,15,21,46]` + tile 62, 40 buyable plots intact): Ô 10 Sầm Sơn (±1,5tr), Ô 17 Ga Hà Nội (+1tr/−500k), Ô 25 Điểm đón xe (±500k), Ô 37 Vé may mắn (auto 30% 0đ / 40% +500k / 20% +1,5tr / 10% +2,5tr), Ô 45 Bưu điện (50% +1tr = 500k richest non-safe rival + 500k bank or +500k stamp; 50% COD −500k for −1 round skill CD or 0đ refund), Ô 58 Hàng Mã (50% Lantern +500k & build discount or +1tr; 50% Mask +500k & −1 CD or +1tr), Ô 64 Ống heo (+500k, or +1,5tr if wallet ≤4tr).
+  - Tỷ Phú Phố Việt: default `36` rounds (`[12, 60]`), VND currency (`unit = 1000` = `1tr`, `step = 500` = `500k`, starting `10tr`, `Y` double/≥11 bonus `2,5tr`), Lv2 houses, Chiếu Hoa `15s/20s/12s/8s`, 9 heroes incl. `hero6` Huấn Hoa Hồng (`+1tr` + buy/build discount + `+1tr` odd steal) and `hero8` CSGT + Hỏa Lò, same-tile Kéo Búa Bao duel, District Combo (`≥3/5` same district `+1tr`, `+2tr` in `Săn Combo`).
+  - Match Variants (`PhoRules.variants`, Lobby + Local): `classic` (`Chuẩn`), `gold` (`Khu Vàng` random 1/8 district `+1tr` rent + board amber highlight, keeps Blue 0đ unbuilt & reverse free), `fast` (`Chiêu Nhanh` unlock V1, 4V cooldown synced w/ COD/Mask), `combo` (`Săn Combo`), `random` (`🎲` resolves at start).
+  - UX & Pacing: Smart client `Auto-done` (`2000ms` countdown when empty `manage` turn, cancelled by tile inspect / Book / MatchHud) + online Emotes (`shared/rooms.cjs` `haha|salty|mercy|gg`, 2.8s server / 3s client CD, floating seat bubbles + `Live.onEmote`).
+  - VND Event Tiles (`events` 7 tiles, `draws` 5 evenly spaced `[6,15,21,46]` + tile `62`, 40 buyable plots intact): Ô 10 Sầm Sơn (`±1,5tr`), Ô 17 Ga Hà Nội (`+1tr/−500k`), Ô 25 Điểm đón xe (`±500k`), Ô 37 Vé may mắn (`0/+500k/+1,5tr/+2,5tr`), Ô 45 Bưu điện (`+1tr` or COD `-500k` `-1V` CD), Ô 58 Hàng Mã (Lantern/Mask), Ô 64 Ống heo (`+500k/+1,5tr`).
 - **Done**:
-  - All 4 games live (`games/ember/server.cjs`, `shared/rooms.cjs`) + all 8 `/ponytail-review` findings fixed (commit `23baefe`).
-  - Refactored `games/typhu/` into focused modules (`world3d.js`, `hud.js`, `map.js`, `lore.js`, `effects.js`) and wired `index.html` + `server.cjs` `cityFiles` allowlist.
-  - Converted Tỷ Phú currency to VND (`863faa7`) and added 7 VND-tuned event tiles + 5 evenly spaced draw tiles (`111/111` `npm test`, `full_balance.cjs` 8k games, `check_table.py`, `check_cinema.py`, `tools/check_typhu.py`, and visual checks passing).
-- **Next**: Push local commits on `main` when user confirms (optionally run `tools/typhu/online.py --full` against temp server first).
+  - Modules split (`5457b4c`), VND conversion (`863faa7`), 7 VND events (`b107849`), Replayability upgrades (variants, `hero6`/`Y` balance, auto-done, online emotes).
+  - `npm test` (115/115), `full_balance.cjs` (`2000 86420` -> `RBYF` all 9 heroes within `22%–27.3%`, `hero6` `24.95%`), `check_table.py`, `check_cinema.py`, `tools/check_typhu.py` PASS.
+- **Next**: Push local commits on `main` when user confirms (optionally run `online.py --full` against a running server first).
 - **Gotchas**:
-  - Never call `bpy.ops.wm.read_factory_settings` in `blender-mcp` (unloads addon). Blender 5.3 GPU uses `CUDA` (not `OPTIX`).
-  - Keep `'shield'` as the last item in `PhoGame` `cards` (`draw()` slices `cards.slice(0, -1)`).
-  - Never overwrite `build/typhu/hero0.png..hero7.png` when rendering new hero portraits.
-  - Keep `three-bundle.min.js` + base64 `assets3d.js` classic IIFE (`file://` compatible); top-level `const` (`Ember`, `EmberFX`) not on `window`; `HoneyBrass` GLB blades need `doubleSided: true`.
-  - `tools/typhu/online.py` asserts exact Vietnamese strings on `Book` `rules()` page 1 — preserve those phrases when editing `rules()`.
-  - Run `tools/typhu/paint.py` / `light.py` with `PYTHONPATH=build/typhu/lib` (`skia`, `embreex` live there).
+  - Never call `bpy.ops.wm.read_factory_settings` in `blender-mcp`. Keep `'shield'` last in `PhoGame` `cards`. Never overwrite `hero0..hero7.png`. Keep `tools/typhu/online.py` Book Page 2 string `'Trùng số hoặc tổng từ 11'` intact.
+  - `rooms.cjs` `emote` kind allowlists are mode-specific (`xao` vs `typhu`); `api.emote` only reaches clients whose WS completed ≥1 message (`ws.session` set).

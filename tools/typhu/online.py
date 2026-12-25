@@ -114,10 +114,14 @@ def run(browser,url,full=False):
         host.wait_for_function('W===390&&Live.canStart(room)&&!busy&&!dirty')
         tap(host,'rounds20')
         for p in players:p.wait_for_function('room.rounds===20')
+    tap(host,'variantrandom')
+    for p in players:p.wait_for_function("room.variant==='random'")
+    tap(host,'variantgold')
+    for p in players:p.wait_for_function("room.variant==='gold'")
     host.wait_for_function('Live.canStart(room)&&!busy&&!dirty')
     host.screenshot(path=out/'online-lobby.jpg',quality=94)
     tap(host,'startGame')
-    for p in players:p.wait_for_function("game?.phase==='pick'")
+    for p in players:p.wait_for_function("game?.phase==='pick' && game?.variant==='gold' && game?.hot>=0 && game?.hot<8")
     for i in range(count):
         j=host.evaluate('game.current')
         tap(players[j],'hero'+str(j+4))
@@ -150,6 +154,13 @@ def run(browser,url,full=False):
     assert host.evaluate('game.pos')==guest.evaluate('game.pos')
     tap(players[j],'done')
     for p in players:p.wait_for_function('game?.turn===1')
+    # Verify real WebSocket emote broadcast after both tabs have completed WS turn sync
+    em_sender=players[host.evaluate('game.current')]
+    em_sender_seat=em_sender.evaluate('me')
+    tap(em_sender,'emoteToggle')
+    tap(em_sender,'emote:haha')
+    em_sender.wait_for_function("emotes[me]?.kind==='haha'")
+    players[(em_sender_seat+1)%count].wait_for_function("k=>emotes[k]?.kind==='haha'",arg=em_sender_seat)
     if full:
         total_turns=host.evaluate('game.rounds*game.count')
         for turn in range(1,total_turns):

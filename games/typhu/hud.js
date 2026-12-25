@@ -239,7 +239,7 @@ function tableHud(left,right,top,bottom,s,now){
       Book.label('Mua · '+PhoRules.money(bp),bx,by+.5,16*s*sc,dx*.82*sc,'white')
       regions.push({action:'buy',x:bx,y:cy,w:Math.max(dx,44),h:Math.max(bh,44)})
     }else if(key==='done'&&typeof autoDone!=='undefined'&&autoDone?.at&&!autoDone.cancelled){
-      const rem=Math.max(1,Math.ceil((2200-(now-autoDone.at))/1000)),bh=dx*(112/244)
+      const rem=clamp(Math.ceil((2000-(now-autoDone.at))/1000),1,2),bh=dx*(112/244)
       const pressed=downAction==='done',sc=pressed?.955:hover==='done'?1.045:1,by=cy+(pressed?1.5:0)
       Book.glass(bx-dx*.47*sc,by-bh*.47*sc,dx*.94*sc,bh*.94*sc,bh*.45*sc,{top:'#4ade80',bot:'#15803d',sheen:.28,lw:1.6,rim:'rgba(12,24,42,.58)',inRim:'#dcfce7'})
       Book.label('Xong · '+rem+'s',bx,by+.5,16*s*sc,dx*.82*sc,'white')
@@ -400,7 +400,7 @@ function paintVariantPicker(cx,y,s,currentVariant,interactive){
 function paintEmoteUi(now){
   if(!room||!game||game.phase==='end'||game.out?.[me]||Entry.visible||Book.open||MatchHud.open||menu||gallery>=0||travel||rolling)return
   const board=!['pick','hoa','rps'].includes(game.phase)
-  const bx=safe[3]+24,by=board?walletLayout().bottom+22:safe[0]+66
+  const bx=W-safe[1]-29,by=board?safe[0]+walletLayout().bottom+16:safe[0]+66
   const cooling=now<emoteUntil,pressed=downAction==='emoteToggle',hot=hover==='emoteToggle'&&!pressed
   const sz=34*(pressed?.95:hot?1.05:1)
   ctx.save()
@@ -411,10 +411,10 @@ function paintEmoteUi(now){
   regions.push({action:'emoteToggle',x:bx,y:by,w:44,h:44})
   if(!emoteOpen)return
   const keys=['haha','salty','mercy','gg'],pw=104,ph=30,gap=6
-  const sx=Math.min(bx+26,W-safe[1]-8-(pw*2+gap))
+  const sx=Math.max(safe[3]+8,bx-26-(pw*2+gap)),sy=by+(board&&portrait?34:0)
   keys.forEach((k,idx)=>{
     const col=idx%2,row=Math.floor(idx/2)
-    const cx=sx+col*(pw+gap)+pw/2,cy=by+(row-.5)*(ph+gap)
+    const cx=sx+col*(pw+gap)+pw/2,cy=sy+row*(ph+gap)
     const spec=EMOTE_UI[k],act='emote:'+k
     const pr=downAction===act,ht=hover===act&&!pr,sc=pr?.95:ht?1.04:1
     ctx.save()
@@ -428,7 +428,7 @@ function paintEmoteUi(now){
 function paintEmoteBubbles(now){
   if(!game||game.phase==='end'||Entry.visible||Book.open||gallery>=0)return
   const board=!['pick','hoa','rps'].includes(game.phase)
-  const wl=board?walletLayout():null,left=safe[3]+9,top=safe[0]+7,wh=wl?walletHeight(wl.cell):0
+  const wl=board?walletLayout():null,left=safe[3]+9
   for(let i=0;i<game.count;i++){
     const em=emotes[i]
     if(!em||game.out?.[i])continue
@@ -438,13 +438,13 @@ function paintEmoteBubbles(now){
     if(!spec)continue
     const a=reduced.matches?1:Math.min(1,t/140,(em.dur-t)/280)
     const pop=reduced.matches||t>200?1:.8+.2*(t/200)
-    const txt=(board?'':Book.colors&&room?.names?.[i]?room.names[i]+': ':'')+spec.label
+    const txt=(board?'':room?.names?.[i]?room.names[i]+': ':'')+spec.label
     ctx.save()
     ctx.font='bold 12px Arial, sans-serif'
     const pw=Math.min(148,ctx.measureText(txt).width+20),ph=26
     const rawX=board?left+wl.offset+(i+.5)*wl.cell:safe[3]+(W-safe[1]-safe[3])*(i+.5)/game.count
     const bx=clamp(rawX,safe[3]+pw/2+4,W-safe[1]-pw/2-4)
-    const by=board?top+wl.y+wh*.54+ph*.5+4:safe[0]+54
+    const by=board?safe[0]+wl.bottom+ph*.5+2:safe[0]+54
     ctx.globalAlpha=Math.max(0,a)
     ctx.translate(bx,by);ctx.scale(pop,pop)
     Book.glass(-pw/2,-ph/2,pw,ph,ph/2,{shadow:'rgba(6,16,32,.36)',dy:2,top:spec.top,bot:spec.bot,sheen:.22,lw:1.3,rim:'rgba(12,24,42,.58)',inRim:spec.rim})
