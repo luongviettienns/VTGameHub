@@ -22,7 +22,7 @@ try {
 worldUniforms.uQuality.value=quality
 let renderer, ready=false, W,H,safe,scale,base,zoom=1,panX=0,panY=0,portrait
 let focus, travel, rolling, selected=null, hover='', downAction='', player=0, messageUntil=0, messageAt=0
-let game=null, seats=1, first=0, matchRounds=PhoRules.defaultRounds, picking=false, building=false
+let game=null, seats=1, first=0, matchRounds=PhoRules.defaultRounds, matchVariant=PhoRules.defaultVariant, picking=false, building=false, autoDone=null
 let wasActive=false,lastBoard=0
 let regions=[], frames=0, previous=0, idleTime=0, dirty=true
 const angle=.057, slope=Math.sin(.835), rise=Math.cos(.835)
@@ -52,7 +52,7 @@ function setCamera() {
   const a=Math.abs(Math.cos(angle)),b=Math.abs(Math.sin(angle))
   const width=26.98*a+17.68*b, depth=17.68*a+26.98*b
   const spaceW=W-safe[1]-safe[3],spaceH=H-safe[0]-safe[2]
-  const lower=scale*(picking?(!game&&seats>1?224:149):game?114:travel||rolling?80:portrait?154:22)
+  const lower=scale*(picking?(!game&&seats>1?244:149):game?114:travel||rolling?80:portrait?154:22)
   const upper=game?walletLayout().bottom:portrait?90*scale:31*scale
   const side=portrait?14:Math.max(94,114*scale)
   base=Math.min((spaceW-side)/width,(spaceH-upper-lower)/(depth*slope+.85))
@@ -116,6 +116,14 @@ function paintMap(now=idleTime*1000) {
     const occupied=current||game?.pos.some((p,k)=>p===i&&k!==game.current&&!game.out[k]&&!game.jail?.[k])
     const board=travel?.before||game
     const owner=board?.owner[i]??-1
+    if(board?.variant==='gold'&&PhoRules.plots[i]&&PhoRules.districtOf(i)===board.hot&&!(owner>=0&&PhoRules.hasCombo(board,i))){
+      const gw=size*1.1,gh=gw*slope
+      ctx.save()
+      ctx.lineWidth=Math.max(1.6,size*.045)
+      ctx.strokeStyle='rgba(245,158,11,.85)'
+      ctx.beginPath();ctx.roundRect(x-gw/2,y-gh/2,gw,gh,Math.max(4,size*.18));ctx.stroke()
+      ctx.restore()
+    }
     if(owner>=0){
       const built=Number(board.house[i])
       const combo=PhoRules.hasCombo(board,i)
@@ -443,7 +451,7 @@ function tableAction(action){
   if(game||room)return playAction(action)
   if(!picking)return
   if(action==='draft'&&seats>1){
-    localGame=PhoGame.start(seats,Date.now(),first,Math.random,matchRounds);localView()
+    localGame=PhoGame.start(seats,Date.now(),first,Math.random,matchRounds,matchVariant);localView()
   }else if(action==='roundsDec'){
     matchRounds=Math.max(PhoRules.roundRange[0],matchRounds-1)
   }else if(action==='roundsInc'){
@@ -451,6 +459,9 @@ function tableAction(action){
   }else if(/^rounds(\d+)$/.test(action)){
     const n=Number(action.slice(6))
     if(PhoRules.validRounds(n))matchRounds=n
+  }else if(/^variant([a-z]+)$/.test(action)){
+    const v=action.slice(7)
+    if(PhoRules.validVariant(v,true))matchVariant=v
   }else if(/^go[0-2]$/.test(action)&&seats===1)chooseDice(Number(action.slice(2)))
   else if(/^seat[1-4]$/.test(action)){
     seats=Number(action.slice(4))
@@ -462,6 +473,8 @@ function tableAction(action){
 }
 function activate(action) {
   if(TownFx.skipCutin(performance.now())||action==='cutin')return
+  if(emoteOpen&&!action.startsWith('emote'))emoteOpen=false
+  if(autoDone&&action&&!action.startsWith('emote')&&action!=='done')autoDone.cancelled=true
   if(action==='tileCard')return
   if(action==='tileClose'){TownFx.closeTile();return}
   if(!action||action==='close'){if(TownFx.closeTile())return}
@@ -655,12 +668,35 @@ function tick(now) {
   if(room&&game&&lastSecond!==Math.ceil((closeAt-now)/1000)){
     lastSecond=Math.ceil((closeAt-now)/1000);dirty=true
   }
+  if(game&&game.phase==='manage'&&me===game.current){
+    const emptyManage=!travel&&!rolling&&!busy&&!building&&!aim&&!menu&&!Book.open&&!MatchHud.open&&
+      TownFx.inspectedTile()<0&&!TownFx.cutinLive(now)&&!PhoRules.canBuy(game)&&!game.owner.some((_,x)=>PhoRules.canBuild(game,x))
+    if(!autoDone||autoDone.turn!==game.turn||autoDone.rev!==game.rev){
+      autoDone=emptyManage?{turn:game.turn,rev:game.rev,at:now,cancelled:false}:null
+      if(autoDone)dirty=true
+    }else if(!autoDone.cancelled){
+      if(!emptyManage){
+        if(Book.open||MatchHud.open||TownFx.inspectedTile()>=0)autoDone.cancelled=true
+        else autoDone.at=0
+      }else{
+        if(!autoDone.at){autoDone.at=now;dirty=true}
+        const rem=Math.ceil((2200-(now-autoDone.at))/1000)
+        if(rem!==autoDone.sec){autoDone.sec=rem;dirty=true}
+        if(now-autoDone.at>=2200){
+          const cur=autoDone;autoDone=null
+          if(!cur.fired){cur.fired=true;playAction('done')}
+        }
+      }
+    }
+  }else autoDone=null
   if(problem&&problem<=now){problem=0;dirty=true}
   const fx=TownFx.live(now),toast=TownFx.toastLive(now),cut=TownFx.cutinLive(now),hfx=TownFx.hudFxLive(now)
   const uiAnim=Entry.animating(now)||Book.animating(now)||MatchHud.animating(now)||!!(menu&&quality&&!reduced.matches&&now-menuAt<210)
   const pulseTile=!reduced.matches&&!travel&&!rolling&&!Book.open&&!MatchHud.open&&!menu&&(building||!!(game&&tileAim()))
   const duskAnim=!reduced.matches&&Math.abs(targetDusk()-worldUniforms.uDusk.value)>.002
-  const active=!!(travel||rolling||focus||Show.live(now)||fx||toast||cut||hfx||uiAnim||pulseTile||duskAnim)
+  const adLive=!!(autoDone&&autoDone.at&&!autoDone.cancelled)
+  const emoteLive=!!(typeof emotes!=='undefined'&&emotes.some(em=>em&&now-em.start<em.dur))
+  const active=!!(travel||rolling||focus||Show.live(now)||fx||toast||cut||hfx||uiAnim||pulseTile||duskAnim||adLive||emoteLive)
   if(wasActive&&!active)dirty=true
   wasActive=active
   const {fps,idle}=detail[quality]

@@ -3,6 +3,29 @@
 let gallery=-1,displayStage,heading=0,draftFocus=0
 let room=null,localGame=null,me=0,busy='',request=0,closeAt=0,lastSecond=-1
 let menu='',menuAt=0,aim=null,cover=false,stake=PhoRules.unit,rpsExtra=0,problem=0
+const EMOTE_UI={
+  haha:{label:'Haha 😆',top:'#f59e0b',bot:'#b45309',rim:'#fef08a'},
+  salty:{label:'Cay cú 😤',top:'#e11d48',bot:'#881337',rim:'#fecdd3'},
+  mercy:{label:'Xin tha 🙏',top:'#0284c7',bot:'#1e3a8a',rim:'#bae6fd'},
+  gg:{label:'Quá đỉnh 🔥',top:'#16a34a',bot:'#14532d',rim:'#bbf7d0'},
+}
+const emotes=[null,null,null,null]
+let emoteOpen=false,emoteUntil=0
+function clearEmotes(){emotes.fill(null);emoteOpen=false;emoteUntil=0}
+function triggerEmote(i,kind,now=performance.now()){
+  if(!game||game.phase==='end'||game.out?.[i]||!Object.hasOwn(EMOTE_UI,kind))return false
+  emotes[i]={kind,start:now,dur:2200}
+  dirty=true
+  return true
+}
+function sendEmote(kind){
+  const now=performance.now()
+  emoteOpen=false
+  if(!room||!game||game.phase==='end'||game.out?.[me]||now<emoteUntil||!Object.hasOwn(EMOTE_UI,kind))return
+  emoteUntil=now+3000
+  triggerEmote(me,kind,now)
+  Live.rpc('/typhu-api',{code:room.code,key:room.key,match:room.match,op:'emote',action:kind}).catch(()=>{})
+}
 const extras=new Image()
 extras.src='extras.webp'
 const HeroArt=(()=>{
@@ -40,6 +63,11 @@ function connectTable(){
     sendRoom('sync')
     return true
   })
+  Live.onEmote(({i,kind})=>{
+    const now=performance.now()
+    if(i===me&&emotes[i]?.kind===kind&&now-emotes[i].start<900)return
+    triggerEmote(i,kind,now)
+  })
 }
 async function sendRoom(op,args={}){
   const entering=op==='create'||op==='join'
@@ -58,7 +86,7 @@ async function sendRoom(op,args={}){
     room=data;me=data.i
     if(entering){Entry.close();connectTable()}
     Live.tools(room,sendRoom)
-    if(changed){game=null;menu='';cover=false;aim=null;MatchHud.close();Show.resetGuide()}
+    if(changed){game=null;menu='';cover=false;aim=null;clearEmotes();MatchHud.close();Show.resetGuide()}
     receive(data.state)
   }catch(err){
     if(id!==request)return
@@ -265,15 +293,26 @@ function playAction(key){
       else if(key==='roundsInc')next=Math.min(maxR,cur+1)
       else if(/^rounds(\d+)$/.test(key))next=Number(key.slice(6))
       if(PhoRules.validRounds(next)&&next!==cur)sendRoom('rounds',{rounds:next})
+      if(/^variant([a-z]+)$/.test(key)){
+        const nextV=key.slice(7)
+        if(PhoRules.validVariant(nextV,true)&&nextV!==(room.variant??PhoRules.defaultVariant))sendRoom('variant',{variant:nextV})
+      }
     }
     return
   }
   if(!game)return
+  if(key==='emoteToggle'){
+    if(room&&game.phase!=='end'&&!game.out?.[me]){emoteOpen=!emoteOpen;dirty=true}
+    return
+  }
+  if(key==='emoteClose'){emoteOpen=false;dirty=true;return}
+  if(key.startsWith('emote:')){sendEmote(key.slice(6));return}
   if(/^inspect[0-3]$/.test(key)){
     gallery=Number(key.slice(7));heading=-.097
     return
   }
   if(key==='again'){
+    clearEmotes()
     if(room)return sendRoom('lobby')
     localGame=game=null;player=0;picking=true;seats=1;first=0;MatchHud.close();Show.resetGuide();overview();return
   }
@@ -409,26 +448,27 @@ function paintRoundPicker(cx,y,s,currentRounds,interactive){
 }
 function roomHud(now=performance.now()){
   dimTable()
-  const s=Math.min((W-20)/460,(H-20)/426,1.22),cx=W/2,cy=H/2
-  Entry.paintGlassCard(cx,cy+16*s,446*s,404*s,26*s,now)
-  put('logo',cx,cy-128*s,256*s)
+  const s=Math.min((W-20)/460,(H-20)/452,1.22),cx=W/2,cy=H/2
+  Entry.paintGlassCard(cx,cy+16*s,446*s,434*s,26*s,now)
+  put('logo',cx,cy-142*s,248*s)
   if(!room.names){put('join',cx,cy,199*s);return}
-  put('yourRoom',cx-69*s,cy-60*s,118*s)
-  stripNumber(room.code,cx+62*s,cy-60*s,22*s)
+  put('yourRoom',cx-69*s,cy-72*s,118*s)
+  stripNumber(room.code,cx+62*s,cy-72*s,22*s)
   const n=room.names.length
   for(let i=0;i<n;i++){
     const x=cx+(i-(n-1)/2)*105*s
-    Book.avatar(i,x,cy-12*s,48*s)
-    Book.nick(i,x,cy+22*s,17*s,99*s)
-    put(!room.connected[i]?'offline':!room.ready[i]?'waiting':me===i?'me':'readySeat',x,cy+47*s,99*s)
+    Book.avatar(i,x,cy-22*s,48*s)
+    Book.nick(i,x,cy+12*s,17*s,99*s)
+    put(!room.connected[i]?'offline':!room.ready[i]?'waiting':me===i?'me':'readySeat',x,cy+37*s,99*s)
   }
-  paintRoundPicker(cx,cy+80*s,s,room.rounds??PhoRules.defaultRounds,room.host===me)
+  paintRoundPicker(cx,cy+72*s,s,room.rounds??PhoRules.defaultRounds,room.host===me)
+  paintVariantPicker(cx,cy+105*s,s,room.variant??PhoRules.defaultVariant,room.host===me)
   button('book','manual',safe[3]+29,safe[0]+29,46)
-  button('invite','invite',cx-119*s,cy+122*s,125*s)
-  button('room','room',cx,cy+122*s,105*s)
-  button('home','home',cx+106*s,cy+119*s,54*s)
-  if(room.host===me&&Live.canStart(room))button('startGame','startGame',cx,cy+176*s,158*s)
-  else put('waiting',cx,cy+174*s,201*s)
+  button('invite','invite',cx-119*s,cy+148*s,125*s)
+  button('room','room',cx,cy+148*s,105*s)
+  button('home','home',cx+106*s,cy+145*s,54*s)
+  if(room.host===me&&Live.canStart(room))button('startGame','startGame',cx,cy+200*s,158*s)
+  else put('waiting',cx,cy+198*s,201*s)
 }
 function draftHud(){
   dimTable()
@@ -659,6 +699,7 @@ function overlay(now){
     if(game.phase!=='end')stripNumber(Math.max(0,Math.ceil((closeAt-now)/1000)),
       game.phase==='pick'||game.phase==='hoa'||game.phase==='rps'||menu?W-safe[1]-23:x+101,y,17)
   }
+  if(room&&game&&game.phase!=='end'){paintEmoteUi(now);paintEmoteBubbles(now)}
   if(problem>now)put('error',W/2,H/2,Math.min(282,W-10))
 }
 

@@ -10,7 +10,7 @@ const TownFx=(()=>{
   let cue=null,receipt=null,rollNote=null,roundNote=null,tileCard=null,cutin=null,joltSeat=-1,joltStart=0
   const walletPops=[],walletBump=[0,0,0,0],dusts=[],cutinQueue=[],cardFlys=[],handNew=[0,0,0,0],dealtSeen=[false,false,false,false]
   let cardSources=[[],[],[],[]]
-  const {cardShort,cutTheme,cardMeta,drawLore,seatName,rollSummary,tileInfo,skillCutin,landCutin}=TownLore
+  const {cardShort,cutTheme,cardMeta,drawLore,variantMeta,variantLabel,seatName,rollSummary,tileInfo,skillCutin,landCutin}=TownLore
   function cardSource(seat,idx){return cardSources[seat]?.[idx]||''}
   function seenHand(seat){if(handNew[seat]){handNew[seat]=0;dirty=true}}
   function hasNewCard(seat){return !!handNew[seat]}
@@ -289,6 +289,10 @@ const TownFx=(()=>{
       if(targetSeat>=0&&!g.out[targetSeat]&&!dealtSeen[targetSeat]){
         dealtSeen[targetSeat]=true
         triggerOpeningDeal(g,targetSeat,now)
+      }
+      const meta=variantMeta[PhoRules.variantOf(g)]
+      if(g.variant&&g.variant!=='classic'&&meta){
+        roundNote={head:'Luật Phố · '+variantLabel(g),sub:meta.desc,seat:g.current,dbl:false,final:false,start:now+Math.max(0,cutinRemaining(now)-140),dur:reduced.matches?2200:3200}
       }
       return
     }

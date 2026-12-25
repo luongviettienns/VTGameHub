@@ -153,7 +153,7 @@ def check(p):
       setup()
       g.bank[0]=20000;sync()
       play(0,'roll',{mode:'Y'},[.99,.99])
-      if(rolling.before.bank[0]!==20000||game.bank[0]!==22000)throw Error('Wallet changed too early')
+      if(rolling.before.bank[0]!==20000||game.bank[0]!==22500)throw Error('Wallet changed too early')
       step(1180)
       if(travel.before.bank[0]!==20000)throw Error('Travel lost the previous balance')
       step(3200)

@@ -164,12 +164,15 @@ function tableHud(left,right,top,bottom,s,now){
   if(picking){
     const dx=Math.min(144*s,width/3)
     if(!game){
-      const seatY=seats>1?bottom-150*s:bottom-112*s
-      if(seats>1)put('your'+first,mid,bottom-196*s,100*s)
+      const seatY=seats>1?bottom-168*s:bottom-112*s
+      if(seats>1)put('your'+first,mid,bottom-214*s,100*s)
       const slot=Math.min(111*s,width/4)
       for(let n=1;n<=4;n++)
         button('seat'+n,(seats===n?'seat':'idle')+n,mid+(n-2.5)*slot,seatY,slot)
-      if(seats>1)paintRoundPicker(mid,bottom-98*s,Math.min(s,(width-8)/348),matchRounds,true)
+      if(seats>1){
+        paintRoundPicker(mid,bottom-116*s,Math.min(s,(width-8)/348),matchRounds,true)
+        paintVariantPicker(mid,bottom-84*s,Math.min(s,(width-8)/332),matchVariant,true)
+      }
     }else{
       if(game.jail?.[me]>0){
         const cost=PhoGame.bailCost(game,me),canBail=game.bank[me]>=cost
@@ -211,7 +214,7 @@ function tableHud(left,right,top,bottom,s,now){
       }
       if(game.plain[me]){button('plain','plain',mid,bottom-40*s,207*s);return}
     }
-    if(!game&&seats>1){button('draft','draft',mid,bottom-44*s,220*s);return}
+    if(!game&&seats>1){button('draft','draft',mid,bottom-36*s,220*s);return}
     for(let i=0;i<3;i++)button('go'+i,'pick'+i,mid+(i-1)*dx,bottom-43*s,dx)
     return
   }
@@ -235,6 +238,12 @@ function tableHud(left,right,top,bottom,s,now){
       Book.glass(bx-dx*.47*sc,by-bh*.47*sc,dx*.94*sc,bh*.94*sc,bh*.45*sc,{top:'#46d8f8',bot:'#126ec4',sheen:.28,lw:1.6,rim:'rgba(12,24,42,.58)',inRim:'#dff6ff'})
       Book.label('Mua · '+PhoRules.money(bp),bx,by+.5,16*s*sc,dx*.82*sc,'white')
       regions.push({action:'buy',x:bx,y:cy,w:Math.max(dx,44),h:Math.max(bh,44)})
+    }else if(key==='done'&&typeof autoDone!=='undefined'&&autoDone?.at&&!autoDone.cancelled){
+      const rem=Math.max(1,Math.ceil((2200-(now-autoDone.at))/1000)),bh=dx*(112/244)
+      const pressed=downAction==='done',sc=pressed?.955:hover==='done'?1.045:1,by=cy+(pressed?1.5:0)
+      Book.glass(bx-dx*.47*sc,by-bh*.47*sc,dx*.94*sc,bh*.94*sc,bh*.45*sc,{top:'#4ade80',bot:'#15803d',sheen:.28,lw:1.6,rim:'rgba(12,24,42,.58)',inRim:'#dcfce7'})
+      Book.label('Xong · '+rem+'s',bx,by+.5,16*s*sc,dx*.82*sc,'white')
+      regions.push({action:'done',x:bx,y:cy,w:Math.max(dx,44),h:Math.max(bh,44)})
     }else button(action,key,bx,cy,dx)
   })
   if(TownFx.caption(mid,cy-52*s))return
@@ -243,6 +252,7 @@ function tableHud(left,right,top,bottom,s,now){
   if(move.bonus)tags.push(['pill','Thưởng +'+PhoRules.money(move.bonus),'good'])
   if(move.lap)tags.push(['pill','Qua đích +'+PhoRules.money(move.lap),'good'])
   if(move.rent!==undefined)tags.push(['pill',move.rent>0?'Thuê −'+PhoRules.money(move.rent):'Miễn thuê',move.rent>0?'bad':'good'])
+  if(move.gold)tags.push(['pill','Khu Vàng +1tr','good'])
   if(move.end===30)tags.push(['pill','Phố đêm −2tr','bad'])
   if(move.end===42)tags.push(['pill','Xin lộc +3tr','good'])
   if(move.event)tags.push(['pill',PhoRules.moneySigned(move.event),move.event>0||move.ev?.cd?'good':'bad'])
@@ -354,5 +364,91 @@ function paintHud(now) {
   } else if(!travel) {
     const width=Math.min(195*s,right-left-171*s)
     button('guide','explore',left+width*.5,by+3*s,width)
+  }
+}
+function paintVariantPicker(cx,y,s,currentVariant,interactive){
+  const v=PhoRules.validVariant(currentVariant,true)?currentVariant:PhoRules.defaultVariant
+  const h=Math.max(23,26*s),r=h/2,fs=clamp(h*.44,9.8,12.5)
+  if(!interactive){
+    const meta=TownLore.variantMeta[v]||TownLore.variantMeta.classic
+    const w=Math.max(150,188*s)
+    ctx.save()
+    Book.glass(cx-w/2,y-h/2,w,h,r,{shadow:'rgba(6,16,32,.28)',dy:2,top:'rgba(16,58,96,.84)',bot:'rgba(9,32,58,.92)',sheen:.16,lw:1.3,rim:'rgba(12,24,42,.54)',inRim:'rgba(218,244,255,.45)',inLw:1,inPad:1.1})
+    Book.label('Luật Phố: '+meta.short,cx,y+.5,fs,w-16,'#fffbe6')
+    ctx.restore()
+    return
+  }
+  const defs=[['classic','Chuẩn',54],['gold','Khu Vàng',70],['fast','Chiêu 4V',68],['combo','Combo +2tr',80],['random','🎲',34]]
+  const gap=4*s,totalW=defs.reduce((a,d)=>a+d[2]*s,0)+(defs.length-1)*gap
+  const hitH=Math.max(32,h+5)
+  let xCur=cx-totalW/2
+  defs.forEach(([id,label,baseW])=>{
+    const w=baseW*s,px=xCur+w/2,act='variant'+id,active=v===id
+    const pressed=downAction===act,hot=!active&&hover===act&&!pressed,py=y+(pressed?1.2:0)
+    ctx.save()
+    if(pressed){ctx.translate(px,py);ctx.scale(.96,.96);ctx.translate(-px,-py)}
+    const top=active?'#f59e0b':hot?'rgba(28,92,146,.92)':'rgba(16,58,96,.86)'
+    const bot=active?'#c9620a':hot?'rgba(14,50,86,.96)':'rgba(9,32,58,.93)'
+    const inRim=active?'#fff2a8':hot?'rgba(255,244,200,.72)':'rgba(218,244,255,.45)'
+    Book.glass(px-w/2,py-h/2,w,h,r,{shadow:'rgba(6,16,32,.28)',dy:2,top,bot,sheen:active?.26:.16,lw:1.3,rim:'rgba(12,24,42,.56)',inRim,inLw:active?1.4:1,inPad:1.1})
+    Book.label(label,px,py+.5,fs,w-8,active?'#fffdf0':'#f2f7ff')
+    ctx.restore()
+    regions.push({action:act,x:px,y,w:Math.max(w,28),h:hitH})
+    xCur+=w+gap
+  })
+}
+function paintEmoteUi(now){
+  if(!room||!game||game.phase==='end'||game.out?.[me]||Entry.visible||Book.open||MatchHud.open||menu||gallery>=0||travel||rolling)return
+  const board=!['pick','hoa','rps'].includes(game.phase)
+  const bx=safe[3]+24,by=board?walletLayout().bottom+22:safe[0]+66
+  const cooling=now<emoteUntil,pressed=downAction==='emoteToggle',hot=hover==='emoteToggle'&&!pressed
+  const sz=34*(pressed?.95:hot?1.05:1)
+  ctx.save()
+  if(cooling)ctx.globalAlpha=.55
+  Book.glass(bx-sz/2,by-sz/2,sz,sz,sz/2,{shadow:'rgba(6,16,32,.36)',dy:2,top:emoteOpen?'#f59e0b':'rgba(18,68,112,.9)',bot:emoteOpen?'#b45309':'rgba(10,34,62,.94)',sheen:.22,lw:1.4,rim:'rgba(12,24,42,.58)',inRim:emoteOpen?'#fef08a':'rgba(218,244,255,.55)'})
+  Book.label('💬',bx,by+.5,16,28,'white')
+  ctx.restore()
+  regions.push({action:'emoteToggle',x:bx,y:by,w:44,h:44})
+  if(!emoteOpen)return
+  const keys=['haha','salty','mercy','gg'],pw=104,ph=30,gap=6
+  const sx=Math.min(bx+26,W-safe[1]-8-(pw*2+gap))
+  keys.forEach((k,idx)=>{
+    const col=idx%2,row=Math.floor(idx/2)
+    const cx=sx+col*(pw+gap)+pw/2,cy=by+(row-.5)*(ph+gap)
+    const spec=EMOTE_UI[k],act='emote:'+k
+    const pr=downAction===act,ht=hover===act&&!pr,sc=pr?.95:ht?1.04:1
+    ctx.save()
+    if(cooling)ctx.globalAlpha=.55
+    Book.glass(cx-pw*sc/2,cy-ph*sc/2,pw*sc,ph*sc,ph*sc/2,{shadow:'rgba(6,16,32,.4)',dy:2,top:spec.top,bot:spec.bot,sheen:.24,lw:1.4,rim:'rgba(12,24,42,.6)',inRim:spec.rim})
+    Book.label(spec.label,cx,cy+.5,12.5*sc,pw-12,'white')
+    ctx.restore()
+    regions.push({action:act,x:cx,y:cy,w:Math.max(pw,44),h:Math.max(ph,36)})
+  })
+}
+function paintEmoteBubbles(now){
+  if(!game||game.phase==='end'||Entry.visible||Book.open||gallery>=0)return
+  const board=!['pick','hoa','rps'].includes(game.phase)
+  const wl=board?walletLayout():null,left=safe[3]+9,top=safe[0]+7,wh=wl?walletHeight(wl.cell):0
+  for(let i=0;i<game.count;i++){
+    const em=emotes[i]
+    if(!em||game.out?.[i])continue
+    const t=now-em.start
+    if(t<0||t>=em.dur){emotes[i]=null;continue}
+    const spec=EMOTE_UI[em.kind]
+    if(!spec)continue
+    const a=reduced.matches?1:Math.min(1,t/140,(em.dur-t)/280)
+    const pop=reduced.matches||t>200?1:.8+.2*(t/200)
+    const txt=(board?'':Book.colors&&room?.names?.[i]?room.names[i]+': ':'')+spec.label
+    ctx.save()
+    ctx.font='bold 12px Arial, sans-serif'
+    const pw=Math.min(148,ctx.measureText(txt).width+20),ph=26
+    const rawX=board?left+wl.offset+(i+.5)*wl.cell:safe[3]+(W-safe[1]-safe[3])*(i+.5)/game.count
+    const bx=clamp(rawX,safe[3]+pw/2+4,W-safe[1]-pw/2-4)
+    const by=board?top+wl.y+wh*.54+ph*.5+4:safe[0]+54
+    ctx.globalAlpha=Math.max(0,a)
+    ctx.translate(bx,by);ctx.scale(pop,pop)
+    Book.glass(-pw/2,-ph/2,pw,ph,ph/2,{shadow:'rgba(6,16,32,.36)',dy:2,top:spec.top,bot:spec.bot,sheen:.22,lw:1.3,rim:'rgba(12,24,42,.58)',inRim:spec.rim})
+    Book.label(txt,0,.5,12,pw-10,'white')
+    ctx.restore()
   }
 }
