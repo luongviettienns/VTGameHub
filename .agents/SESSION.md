@@ -9,9 +9,10 @@
   - District Combo (`PhoRules.hasCombo`): all 8 districts have 5 plots each; owning ≥3 plots in the same district grants `+1v` rent on all owned tiles in that district (whenever base rent > 0), golden glow + `★` pip on board, and unlock cut-in.
   - Visual & Audio Polish: upgraded `build/typhu/hero8.png` to vinyl-toy 3D portrait; offline Embree raytraced night GI (`97` architectural + two-way car spotlight/taillight emitters in `sculpt.cjs` → `light.py` → `nightColor` in `city.js`) + `uDusk` day-to-night progression + `stageMat` daytime material for isolated 3D stages (RPS, Victory podium, Portrait viewer) + 3D hero proximity bounce (`heroMat`), volumetric car beams, and active-turn overhead spotlight beam (`uTurnPos`/`uTurnOn`, day & night, `9` draw calls); dedicated Web Audio SFX (`whistle`, `rpsBeat0..2`, `combo`); compressed `extras.webp` to `1.85 MiB` (trimmed unused `round*`/`skill*` sprites, added `fee6`).
 - **Done**:
-  - All 4 games live (`games/ember/server.cjs`, `shared/rooms.cjs`) + all 8 `/ponytail-review` findings fixed.
-  - Verified green: `npm test` (`109/109`), `check_table.py`, `check_cinema.py` (incl. `uDusk=1` hero pixel check, RPS Help block, `fee6`), `tools/check_typhu.py` (19 viewports + local 2–4p incl. Hỏa Lò & RPS + online), and `verify_closeup_rigorous.py`.
-- **Next**: Review/commit/push to `main` for Render deploy when user confirms.
+  - All 4 games live (`games/ember/server.cjs`, `shared/rooms.cjs`) + all 8 `/ponytail-review` findings fixed (commit `23baefe`).
+  - Refactored `games/typhu/` into focused modules (`world3d.js`, `hud.js`, `map.js`, `lore.js`, `effects.js`) and wired `index.html` + `server.cjs` `cityFiles` allowlist.
+  - Verified green post-refactor: `npm test` (`109/109`), `check_table.py`, `check_cinema.py`, `tools/check_typhu.py`, and `verify_closeup_rigorous.py`.
+- **Next**: Push the 2 local commits (`23baefe` + refactor) to `main` for Render deploy when user confirms.
 - **Gotchas**:
   - Never call `bpy.ops.wm.read_factory_settings` in `blender-mcp` (unloads addon). Blender 5.3 GPU uses `CUDA` (not `OPTIX`).
   - Keep `'shield'` as the last item in `PhoGame` `cards` (`draw()` slices `cards.slice(0, -1)`).
