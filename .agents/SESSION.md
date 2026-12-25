@@ -8,9 +8,9 @@
   - UX & Pacing: Smart client `Auto-done` (`2000ms` countdown when empty `manage` turn, cancelled by tile inspect / Book / MatchHud) + online Emotes (`shared/rooms.cjs` `haha|salty|mercy|gg`, 2.8s server / 3s client CD, floating seat bubbles + `Live.onEmote`).
   - VND Event Tiles (`events` 7 tiles, `draws` 5 evenly spaced `[6,15,21,46]` + tile `62`, 40 buyable plots intact): Ô 10 Sầm Sơn (`±1,5tr`), Ô 17 Ga Hà Nội (`+1tr/−500k`), Ô 25 Điểm đón xe (`±500k`), Ô 37 Vé may mắn (`0/+500k/+1,5tr/+2,5tr`), Ô 45 Bưu điện (`+1tr` or COD `-500k` `-1V` CD), Ô 58 Hàng Mã (Lantern/Mask), Ô 64 Ống heo (`+500k/+1,5tr`).
 - **Done**:
-  - Modules split (`5457b4c`), VND conversion (`863faa7`), 7 VND events (`b107849`), Replayability upgrades (variants, `hero6`/`Y` balance, auto-done, online emotes).
+  - Modules split (`5457b4c`), VND conversion (`863faa7`), 7 VND events (`b107849`), Replayability upgrades (variants, `hero6`/`Y` balance, auto-done, online emotes), Book/README/picker hitbox polish (`543daed`).
   - `npm test` (115/115), `full_balance.cjs` (`2000 86420` -> `RBYF` all 9 heroes within `22%–27.3%`, `hero6` `24.95%`), `check_table.py`, `check_cinema.py`, `tools/check_typhu.py` PASS.
-- **Next**: Push local commits on `main` when user confirms (optionally run `online.py --full` against a running server first).
+- **Next**: Start next feature cleanly in a new conversation (e.g., Ty Phu solo Bot AI; optional live `online.py --full` sanity pass).
 - **Gotchas**:
   - Never call `bpy.ops.wm.read_factory_settings` in `blender-mcp`. Keep `'shield'` last in `PhoGame` `cards`. Never overwrite `hero0..hero7.png`. Keep `tools/typhu/online.py` Book Page 2 string `'Trùng số hoặc tổng từ 11'` intact.
   - `rooms.cjs` `emote` kind allowlists are mode-specific (`xao` vs `typhu`); `api.emote` only reaches clients whose WS completed ≥1 message (`ws.session` set).
