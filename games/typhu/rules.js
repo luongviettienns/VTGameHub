@@ -41,13 +41,13 @@ const PhoRules = (() => {
 
   function resolve(count,mode,a,b,start,near,bank){
     const duel=count===2
-    const steps=mode==='R'?a+3:mode==='B'?b+3:a+b+4
+    const steps=mode==='R'?a:mode==='B'?b:a+b
     const end=(start+steps)%stops.length
     const victim=mode==='R' && near.nearest<=steps ? near.victim : -1
     const stolen=victim<0?0:Math.min(bank[victim],(!duel&&near.nearest===steps?2:1)*unit)
     let bonus=0
     if(mode==='R' && victim<0 && (duel?near.distance>=10&&a>=4:a>=4))bonus=unit
-    if(mode==='Y' && (a===b||steps>=15))bonus=5*step
+    if(mode==='Y' && (a===b||steps>=11))bonus=5*step
     const lap=end<start?(count===4?2:3)*unit:0
     const price=(mode==='B'?1:2)*unit
     const landRent=(mode==='B'?0:1)*unit
@@ -58,7 +58,7 @@ const PhoRules = (() => {
 
   function preview(start,mode,random=Math.random){
     const a=1+Math.floor(random()*6),b=1+Math.floor(random()*6)
-    const steps=mode==='R'?a+3:mode==='B'?b+3:a+b+4
+    const steps=mode==='R'?a:mode==='B'?b:a+b
     return {mode,a,b,steps,end:(start+steps)%stops.length}
   }
   function roll(g,mode,random=Math.random){

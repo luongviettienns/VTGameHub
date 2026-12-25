@@ -101,7 +101,7 @@ try:
                 p.wait_for_function('!rolling && !travel && !picking')
                 p.evaluate('Math.random=window.savedRand')
                 assert p.evaluate('player===selected')
-                assert p.evaluate('player')==(63+[7,7,12][n])%64
+                assert p.evaluate('player')==(63+[4,4,8][n])%64
                 tap('close')
 
         resize(1366,768)
@@ -153,8 +153,8 @@ try:
             tap('go0')
             tap('buy')
             tap('build')
-            tap('tile4')
-            assert p.evaluate('game.bank[0]===6000 && game.house[4]')
+            tap('tile1')
+            assert p.evaluate('game.bank[0]===6000 && game.house[1]')
             tap('done')
             tap('go1')
             assert p.evaluate('game.last.rent')==(2000 if seats==2 else 1000)
@@ -202,7 +202,7 @@ try:
         def setup(js):
             p.evaluate("()=>{"+js+";localView()}")
             p.wait_for_function('!dirty')
-        setup("localGame.turn=4;localGame.pos=[7,13,9,6]")
+        setup("localGame.turn=4;localGame.pos=[11,13,9,6]")
         tap('go2')
         assert p.evaluate("cover && game.hoa.stage==='bet' && regions.some(r=>r.action==='hoaHelp')")
         tap('hoaHelp')

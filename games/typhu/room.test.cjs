@@ -74,8 +74,7 @@ test('Chiếu Hoa survives SQLite reload with sealed votes, single reveal and a 
   for(const i of [0,1]){
     roll=.999;play(i,'roll',{mode:i?'Y':'B'});play(i,'done')
   }
-  roll=.34;play(1,'roll',{mode:'Y'}) // 16 + 10 = 26 (Chiếu Hoa · Đại lộ)
-  roll=0
+  roll=0;play(1,'roll',{mode:'B'}) // 12 + 1 = 13 (Chiếu Hoa)
   assert.equal(s.hoa.stage,'shake')
   clock+=s.ms
   s=read(0)
@@ -153,8 +152,8 @@ test('Kéo Búa Bao survives SQLite reload with sealed picks and single payout',
   let s=read(0,'start',{match:0})
   const play=(i,op,fields={})=>(s=read(i,'act',{rev:s.rev,action:{op,...fields}}))
   play(0,'pick',{target:0});play(1,'pick',{target:1})
-  play(0,'roll',{mode:'B'});play(0,'done') // P0 lands on tile 4
-  play(1,'roll',{mode:'B'})                // P1 lands on tile 4 -> triggers RPS (a:1, b:0)
+  play(0,'roll',{mode:'B'});play(0,'done') // P0 lands on tile 1
+  play(1,'roll',{mode:'B'})                // P1 lands on tile 1 -> triggers RPS (a:1, b:0)
   assert.equal(s.phase,'rps');assert.equal(s.rps.stage,'wait')
   clock+=s.ms;s=read(0)
   assert.equal(s.rps.stage,'pick')
@@ -163,11 +162,11 @@ test('Kéo Búa Bao survives SQLite reload with sealed picks and single payout',
   assert.equal(s.rps.submitted,true)
   assert.equal(s.rps.picks,undefined)
   api.close();clock+=70000;api.open(file)
-  assert.deepEqual(read(0).rps,{stage:'pick',a:1,b:0,tile:4,submitted:true})
+  assert.deepEqual(read(0).rps,{stage:'pick',a:1,b:0,tile:1,submitted:true})
   s=read(1)
   assert.deepEqual(s.history,publicLog)
   assert.equal(s.ms,10000)
-  assert.deepEqual(s.rps,{stage:'pick',a:1,b:0,tile:4,submitted:false})
+  assert.deepEqual(s.rps,{stage:'pick',a:1,b:0,tile:1,submitted:false})
   play(1,'rps',{move:0,extra:1000}) // P1 picks Kéo +1tr -> P0 wins matched 1tr+1tr=2tr
   assert.equal(s.rps.stage,'result')
   assert.equal(s.rps.winner,0);assert.equal(s.rps.matched,1000)

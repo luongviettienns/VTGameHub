@@ -7,10 +7,22 @@ const TownFx=(()=>{
   const ease=v=>1-(1-norm(v))**3
   const pop=v=>{const u=norm(v)-1;return 1+2.1*u**3+1.1*u**2}
   const pulse=v=>sin(pi*norm(v))
-  let cue=null,receipt=null,rollNote=null,roundNote=null,tileCard=null,cutin=null,joltSeat=-1,joltStart=0
+  let cue=null,receipt=null,rollNote=null,roundNote=null,tileCard=null,cutin=null,pendingSold=null,joltSeat=-1,joltStart=0
   const walletPops=[],walletBump=[0,0,0,0],dusts=[],cutinQueue=[],cardFlys=[],handNew=[0,0,0,0],dealtSeen=[false,false,false,false]
   let cardSources=[[],[],[],[]]
-  const {cardShort,cutTheme,cardMeta,drawLore,variantMeta,variantLabel,seatName,rollSummary,tileInfo,skillCutin,landCutin}=TownLore
+  const {cardShort,cutTheme,cardMeta,drawLore,variantMeta,variantLabel,seatName,liquidationInfo,rollSummary,tileInfo,skillCutin,landCutin}=TownLore
+  const soldReason=m=>m?.rent>0&&m?.feast?'thiếu tiền trả phí':m?.feast?'thiếu tiền Mâm Siêu To':'thiếu tiền trả thuê'
+  const soldMessage=(seat,sold,reason)=>seatName(seat)+' '+reason+' · Tự bán '+sold.list+' (+'+PhoRules.money(sold.raised)+')'
+  function triggerLiquidation(g,seat,sold,reason,now,queue=false){
+    const sub=soldMessage(seat,sold,reason)
+    return triggerCutin('liquidate',sold.title,sub,seat,-1,now,{state:g,icon:sold.icon,queue})
+  }
+  function pushSoldToast(seat,ownerSeat,sold,reason,now){
+    const rem=cutinRemaining(now),delay=rem>0?Math.max(0,rem-160):0
+    const text=(ownerSeat===me?'':seatName(ownerSeat)+': ')+reason[0].toUpperCase()+reason.slice(1)+' · Tự bán '+sold.list+' (+'+PhoRules.money(sold.raised)+')'
+    rollNote={mode:'L',theme:{top:'#d97706',bot:'#991b1b',rim:'#fef08a'},sub:text,tone:'bad',seat,start:now+delay,dur:reduced.matches?2600:3000}
+    dirty=true
+  }
   function cardSource(seat,idx){return cardSources[seat]?.[idx]||''}
   function seenHand(seat){if(handNew[seat]){handNew[seat]=0;dirty=true}}
   function hasNewCard(seat){return !!handNew[seat]}
@@ -273,6 +285,7 @@ const TownFx=(()=>{
   }
   function change(before,g,now){
     syncCardSources(before,g)
+    if(!before||!g||before.turn!==g.turn||g.phase==='end')pendingSold=null
     if(!before||!g||before.turn!==g.turn||g.phase==='end'||g.hoa||g.rps||(['fly','swap'].includes(before.phase)&&g.phase==='manage'))rollNote=null
     if(!before||!g||before.turn!==g.turn||before.phase!==g.phase||g.phase==='end'||g.hoa||g.rps)tileCard=null
     if(!before||!g||g.phase==='end'||g.hoa||g.rps){roundNote=null}
@@ -311,9 +324,9 @@ const TownFx=(()=>{
       }
       return
     }
-    if(before.rev===g.rev)return
+    if(before.rev===g.rev)return ''
     const i=g.current
-    let kind,tile,victim,from=before.pos[i]
+    let kind,tile,victim,from=before.pos[i],soldText=''
     if(g.phase==='manage'&&before.phase==='manage'){
       tile=g.house.findIndex((built,x)=>Number(built)>Number(before.house[x]))
       kind='build'
@@ -338,7 +351,15 @@ const TownFx=(()=>{
       if(['reverse','donate','cap5'].includes(kind)||((kind==='hustle'||kind==='feast')&&victim==null))tile=from
       const gain=g.bank[i]-before.bank[i]
       const spec=skillCutin(kind,g,before,i,victim,tile,gain)
-      if(spec)triggerCutin(spec[0],spec[1],spec[2],spec[3],spec[4],now,spec[5])
+      const launched=spec?triggerCutin(spec[0],spec[1],spec[2],spec[3],spec[4],now,spec[5]):false
+      if(kind==='magnet'&&victim>=0){
+        const sold=liquidationInfo(before,g,victim)
+        if(sold){
+          triggerLiquidation(g,victim,sold,'thiếu tiền Nam châm',now,launched)
+          pushSoldToast(i,victim,sold,'thiếu tiền Nam châm',now)
+          soldText=soldMessage(victim,sold,'thiếu tiền Nam châm')+'.'
+        }
+      }
     }else if(before.phase==='swap'&&g.phase==='manage'){
       if(g.notice?.kind==='shield'){
         triggerCutin('shieldBlock','KHIÊN ĐỠ ĐÒN!',seatName(g.notice.k)+' bật Khiên trụ vững, khỏi đổi chỗ!',i,g.notice.k,now,{state:g})
@@ -352,7 +373,19 @@ const TownFx=(()=>{
     }else if(before.phase==='fly'&&g.phase==='manage'&&g.pos[i]!==before.pos[i]){
       const dest=g.pos[i],rent=g.last?.rent||0,owner=g.owner[dest]
       const note=rent>0?'Đáp Ô '+(dest+1)+' '+stops[dest].name+' · thuê −'+PhoRules.money(rent):'Đáp thẳng Ô '+(dest+1)+' '+stops[dest].name+'!'
-      triggerCutin('fly','CẤT CÁNH NỘI BÀI!',seatName(i)+' chốt vé hạng thương gia · '+note,i,rent>=2*PhoRules.unit?owner:-1,now,{state:g})
+      const launched=triggerCutin('fly','CẤT CÁNH NỘI BÀI!',seatName(i)+' chốt vé hạng thương gia · '+note,i,rent>=2*PhoRules.unit?owner:-1,now,{state:g})
+      const sold=liquidationInfo(before,g,i)
+      if(sold){
+        triggerLiquidation(g,i,sold,'thiếu tiền trả thuê',now,launched)
+        pushSoldToast(i,i,sold,'thiếu tiền trả thuê',now)
+        soldText=soldMessage(i,sold,'thiếu tiền trả thuê')+'.'
+      }
+    }else if((before.phase==='rps'||before.phase==='hoa')&&g.phase==='manage'&&pendingSold){
+      const {seat,sold,reason}=pendingSold
+      pendingSold=null
+      triggerLiquidation(g,seat,sold,reason,now,false)
+      pushSoldToast(i,seat,sold,reason,now)
+      soldText=soldMessage(seat,sold,reason)+'.'
     }
     if(tile>=0&&['buy','build','deal'].includes(kind))receipt={tile,kind,until:now+1650}
     if(tile>=0&&['buy','deal'].includes(kind)&&!PhoRules.hasCombo(before,tile)&&PhoRules.hasCombo(g,tile)){
@@ -361,12 +394,18 @@ const TownFx=(()=>{
     }
     if(before.phase!=='choose'||g.phase==='choose')walletDelta(before,g,now)
     cue=tile>=0&&!reduced.matches?{kind,tile,victim,from,i,before,start:now}:null
+    return soldText
   }
   function land(g,now,done){
-    if(!g||!g.last||g.hoa||g.rps)return
+    if(!g||!g.last)return ''
+    const m=g.last,actor=g.current
+    const sold=liquidationInfo(done?.before,g,actor)
+    if(g.hoa||g.rps){
+      if(sold)pendingSold={seat:actor,sold,reason:soldReason(m)}
+      return ''
+    }
     const late=done?.start&&now-(done.start+done.steps*190+(done.paused||0))>700
     if(!late&&done?.before)walletDelta(done.before,g,now)
-    const m=g.last,actor=g.current
     if(m.drew&&cardSources[actor]){
       const src='Ô '+(m.end+1)+' '+stops[m.end].name
       if(cardSources[actor].length<g.hand[actor].length)cardSources[actor].push(src)
@@ -376,6 +415,7 @@ const TownFx=(()=>{
     if(!late&&!reduced.matches&&(!cutin||now-cutin.start>=cutin.dur)){
       const spec=landCutin(g,m,actor,done)
       if(spec)launchedCutin=triggerCutin(spec[0],spec[1],spec[2],spec[3],spec[4],now,spec[5])
+      if(sold)launchedCutin=triggerLiquidation(g,actor,sold,soldReason(m),now,launchedCutin)||launchedCutin
       // Card draw and Ô 8 Shield always trigger (queued behind combat/trap cut-ins so they are never lost).
       if(m.drew){
         const src='Ô '+(m.end+1)+' '+stops[m.end].name+(m.lap>0?' · Lĩnh lương +'+PhoRules.money(m.lap):'')
@@ -388,12 +428,14 @@ const TownFx=(()=>{
     if(!late){
       const rem=cutinRemaining(now)
       const delay=rem>0?Math.max(0,rem-160):0
-      rollNote={...rollSummary(g,m),seat:actor,start:now+delay,dur:reduced.matches?2300:2800}
+      rollNote={...rollSummary(g,m,sold),seat:actor,start:now+delay,dur:reduced.matches?2600:sold?3200:2800}
       dirty=true
     }
-    if(reduced.matches)return
-    const kind=g.notice?.kind==='shield'?'shield':m.stopped?'bananaHit':null
-    if(kind)cue={kind,tile:m.end,from:m.end,i:actor,start:now-325}
+    if(!reduced.matches){
+      const kind=g.notice?.kind==='shield'?'shield':m.stopped?'bananaHit':null
+      if(kind)cue={kind,tile:m.end,from:m.end,i:actor,start:now-325}
+    }
+    return sold?soldMessage(actor,sold,soldReason(m))+'.':''
   }
   function toastLive(now){
     if(!rollNote)return false

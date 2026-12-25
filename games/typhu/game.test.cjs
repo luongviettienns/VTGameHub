@@ -27,7 +27,7 @@ test('unique draft, private hands, 6-round cooldown, periodic 2p cards',()=>{
 })
 test('reverse red hits behind, ignores Lv2 rent and start',()=>{
   const g=table();g.pos[0]=5;g.pos[1]=1;g.owner[1]=1;g.house[1]=2
-  assert.ok(play(g,'skill'));assert.ok(!play(g,'skill'));play(g,'roll',null,null,'R')
+  assert.ok(play(g,'skill'));assert.ok(!play(g,'skill'));play(g,'roll',null,null,'R',()=>.55)
   assert.equal(g.pos[0],1);assert.deepEqual(g.bank,[15*U,8*U,10*U,10*U]);assert.equal(g.last.lap,0)
 })
 test('donation respects shield and drains on odd uses (3-4p); robbery takes 3tr (3-4p) and skips lock when blocked',()=>{
@@ -89,7 +89,7 @@ test('banana requires clearance, chicken locks die, no airport chain',()=>{
 
 
 function hoa(n=4){
-  const g=table(n);g.pos[0]=7;play(g,'roll')
+  const g=table(n);g.pos[0]=11;play(g,'roll')
   assert.equal(g.phase,'hoa');return g
 }
 const bet=(g,i,side,n=3*U)=>G.act(g,i,{op:'bet',side,n},200,()=>0)
@@ -114,24 +114,24 @@ test('all 4 Chiếu Hoa tiles trigger from round 1 with 1-round cooldown',()=>{
     const g=G.start(4,0,0,()=>0)
     for(let i=0;i<4;i++)assert.ok(G.act(g,i,{op:'pick',target:i},0))
     assert.equal(G.round(g),1)
-    g.pos[0]=(tile-6+64)%64
+    g.pos[0]=(tile-2+64)%64
     assert.ok(play(g,'roll'))
     assert.equal(g.phase,'hoa')
     G.tick(g,g.until) // all skip -> back to manage
     assert.equal(g.phase,'manage')
     // Round 2 cooldown blocks reopening
-    g.phase='choose';g.turn=4;g.current=0;g.pos[0]=(tile-6+64)%64
+    g.phase='choose';g.turn=4;g.current=0;g.pos[0]=(tile-2+64)%64
     assert.ok(play(g,'roll'))
     assert.equal(g.phase,'manage')
     // Round 3 allows reopening again
-    g.phase='choose';g.turn=8;g.current=0;g.pos[0]=(tile-6+64)%64
+    g.phase='choose';g.turn=8;g.current=0;g.pos[0]=(tile-2+64)%64
     assert.ok(play(g,'roll'))
     assert.equal(g.phase,'hoa')
   }
 })
 test('all skip, one side, cooldown, last matched +3, cap at wallet',()=>{
   const g=hoa(2);G.tick(g,g.until);assert.equal(g.phase,'manage')
-  g.phase='choose';g.turn+=2;g.pos[0]=7;play(g,'roll');assert.equal(g.phase,'manage')
+  g.phase='choose';g.turn+=2;g.pos[0]=11;play(g,'roll');assert.equal(g.phase,'manage')
   const h=hoa(2);bet(h,0,0);bet(h,1,0);assert.deepEqual(h.bank,[13500,11*U])
   const j=hoa(2);j.bank=[6*U,6*U];bet(j,0,0);bet(j,1,1)
   for(let i=0;i<2;i++)assert.ok(G.act(j,i,{op:'add'},400,()=>0))
@@ -151,10 +151,10 @@ test('server timer alone finishes 2–4 seat matches after JSON restore',()=>{
 
 
 test('online bowl waits for travel before opening a full fifteen-second vote',()=>{
-  const g=table();g.online=true;g.pos[0]=61
-  play(g,'roll',0,0,'Y',()=>.99) // 61 + 16 = 77 % 64 = 13 (Chiếu Hoa)
+  const g=table();g.online=true;g.pos[0]=1
+  play(g,'roll',0,0,'Y',()=>.99) // 1 + 12 = 13 (Chiếu Hoa)
   assert.deepEqual(G.view(g,1).hoa,{stage:'shake'})
-  assert.equal(g.until,100+2200+190*16)
+  assert.equal(g.until,100+2200+190*12)
   assert.ok(!bet(g,1,1))
   const now=g.until
   G.tick(g,now)
@@ -169,19 +169,19 @@ test('lap bonus requires passing tile 33 forward and fly records Lv2 rent',()=>{
   const g=table(4)
   g.pos[0]=2
   assert.ok(play(g,'skill')) // Boy Phố reverse
-  assert.ok(play(g,'roll',0,0,'R',()=>.55)) // 7 steps back across 0 -> 59
-  assert.equal(g.pos[0],59);assert.equal(g.last.lap,0);assert.equal(g.lapReady[0],false)
+  assert.ok(play(g,'roll',0,0,'R',()=>.99)) // 6 steps back across 0 -> 60
+  assert.equal(g.pos[0],60);assert.equal(g.last.lap,0);assert.equal(g.lapReady[0],false)
   g.phase='choose';g.reverse=false;g.spent=false
-  assert.ok(play(g,'roll',0,0,'R',()=>.55)) // 7 steps forward across 0 -> 2 without tile 33
+  assert.ok(play(g,'roll',0,0,'R',()=>.99)) // 6 steps forward across 0 -> 2 without tile 33
   assert.equal(g.pos[0],2);assert.equal(g.last.lap,0)
   g.phase='choose';g.pos[0]=29
-  assert.ok(play(g,'roll',0,0,'R',()=>.2)) // 5 steps -> 34, passes index 32
+  assert.ok(play(g,'roll',0,0,'R',()=>.7)) // 5 steps -> 34, passes index 32
   assert.equal(g.lapReady[0],true)
   g.phase='choose';g.pos[0]=61
-  assert.ok(play(g,'roll',0,0,'R',()=>.2)) // 5 steps -> 2, earns 4p lap (+2)
+  assert.ok(play(g,'roll',0,0,'R',()=>.7)) // 5 steps -> 2, earns 4p lap (+2)
   assert.equal(g.last.lap,2*U)
   g.phase='choose';g.pos[0]=28;g.owner[5]=1;g.house[5]=2
-  assert.ok(play(g,'roll',0,0,'R',()=>0)) // 4 steps -> airport 32
+  assert.ok(play(g,'roll',0,0,'R',()=>.55)) // 4 steps -> airport 32
   assert.equal(g.phase,'fly')
   assert.equal(g.until,100+12000)
   const before=g.bank[1]
@@ -212,7 +212,8 @@ test('log keeps 32 public actions, including both assets sold to pay rent',()=>{
   const g=table()
   g.owner[5]=1;g.house[5]=1;g.bank[0]=0;g.pos=[0,20,20,21]
   g.owner[1]=0;g.house[1]=1
-  assert.ok(play(g,'roll',null,null,'R',()=>.25)) // a=2 -> 5 steps -> tile 5 (Lv1 rent 3)
+  let k=0
+  assert.ok(play(g,'roll',null,null,'Y',()=>[.25,.4][k++]??0)) // 2+3 = 5 steps -> tile 5 (Lv1 rent 3)
   assert.deepEqual(g.history.at(-1).assets,[
     {tile:1,type:'house',added:false},{tile:1,type:'land',added:false}
   ])
@@ -283,7 +284,7 @@ test('new 4 heroes (scare, cap5, hustle, feast) draft and resolve cleanly',()=>{
   j.turn=4;j.current=1;j.pos[1]=0;j.owner[6]=0;j.house[6]=2
   assert.ok(play(j,'skill'))
   assert.equal(j.bank[1],12*U);assert.equal(j.cap[1],true)
-  assert.ok(play(j,'roll',null,null,'Y',()=>0)) // 1+1+4=6 -> lands on Lv2 villa (rent 5tr -> capped to 1tr)
+  assert.ok(play(j,'roll',null,null,'Y',()=>.4)) // 3+3=6 -> lands on Lv2 villa (rent 5tr -> capped to 1tr)
   assert.equal(j.last.rent,U);assert.equal(j.last.capped,true);assert.equal(j.cap[1],false)
   assert.equal(j.bank[1],13500) // 12tr + 2,5tr(double bonus) - 1tr(capped rent)
 
@@ -310,7 +311,7 @@ test('new 4 heroes (scare, cap5, hustle, feast) draft and resolve cleanly',()=>{
   assert.ok(play(b,'skill',3))
   assert.equal(b.feast[3],3);assert.equal(b.bank[3],11*U)
   b.current=0;b.phase='choose';b.spent=false
-  assert.ok(play(b,'roll',null,null,'Y',()=>0)) // seat 0 passes tile 3 -> pays 2tr to seat 3
+  assert.ok(play(b,'roll',null,null,'Y',()=>.2)) // seat 0 passes tile 3 -> pays 2tr to seat 3
   assert.equal(b.feast[3],-1);assert.equal(b.bank[3],13*U);assert.equal(b.last.feast.paid,2*U)
 })
 
@@ -322,21 +323,21 @@ test('Chốt CSGT (tile 48), Còng Số 8 card, Hỏa Lò bail/escape, and CSGT 
   G.act(g,1,{op:'pick',target:0},0)
   G.act(g,2,{op:'pick',target:1},0)
   G.act(g,3,{op:'pick',target:2},0)
-  g.turn=4;g.current=1;g.pos[1]=44;g.owner[1]=1 // non-police lands on 48 via B (1+3=4)
+  g.turn=4;g.current=1;g.pos[1]=47;g.owner[1]=1 // non-police lands on 48 via B (1)
   assert.ok(play(g,'roll',null,null,'B',()=>0))
   assert.equal(g.pos[1],48);assert.equal(g.jail[1],1);assert.equal(g.last.jailed,true)
   assert.ok(!R.canBuild(g,1)) // cannot build while sitting in jail
   // Shield blocks tile 48 jail
-  g.current=2;g.phase='choose';g.pos[2]=44;g.guard[2]=true
+  g.current=2;g.phase='choose';g.pos[2]=47;g.guard[2]=true
   assert.ok(play(g,'roll',null,null,'B',()=>0))
   assert.equal(g.pos[2],48);assert.equal(g.jail[2],0);assert.equal(g.guard[2],false)
   assert.equal(g.notice.kind,'shield')
   // safe blocks tile 48 jail
-  g.current=3;g.phase='choose';g.pos[3]=44;g.safe[3]=true
+  g.current=3;g.phase='choose';g.pos[3]=47;g.safe[3]=true
   assert.ok(play(g,'roll',null,null,'B',()=>0))
   assert.equal(g.pos[3],48);assert.equal(g.jail[3],0)
   // CSGT landing on tile 48 stays free and gains +2tr duty bonus
-  g.current=0;g.phase='choose';g.pos[0]=44;const copBefore=g.bank[0]
+  g.current=0;g.phase='choose';g.pos[0]=47;const copBefore=g.bank[0]
   assert.ok(play(g,'roll',null,null,'B',()=>0))
   assert.equal(g.pos[0],48);assert.equal(g.jail[0],0);assert.equal(g.last.policeDuty,2*U)
   assert.equal(g.bank[0],copBefore+2*U)
@@ -383,7 +384,7 @@ test('Chốt CSGT (tile 48), Còng Số 8 card, Hỏa Lò bail/escape, and CSGT 
   p.current=2;p.phase='choose';p.spent=false;p.pos[2]=46;p.hand[2]=['swap','chicken']
   assert.ok(!G.targets(p,'swap').includes(1))
   assert.ok(!G.targets(p,'chicken').includes(1))
-  assert.ok(play(p,'roll',null,null,'R',()=>0)) // passes tile 48 where jailed seat 1 has pos=48, must NOT steal
+  assert.ok(play(p,'roll',null,null,'R',()=>.55)) // passes tile 48 where jailed seat 1 has pos=48, must NOT steal
   assert.equal(p.last.victim,-1);assert.equal(p.last.stolen,0)
   // Repeat lock in 3-4p once seat 1 is free again, then odd use (uses[0]=3) fines 1tr on seat 3
   p.current=0;p.phase='choose';p.turn=52;p.spent=false;p.jail[1]=0;p.pos[0]=46;p.pos[1]=48
@@ -425,8 +426,8 @@ test('Chốt CSGT (tile 48), Còng Số 8 card, Hỏa Lò bail/escape, and CSGT 
 test('same-tile collision triggers sealed Kéo Búa Bao duel with matched extra bet, tie +1tr, bank cheer, timeout & forfeit',()=>{
   // 1. Trigger picks richest free rival on tile; ignores jailed rival; sealed view hides picks until both submit
   const g=table(4)
-  g.pos=[1,5,5,5];g.bank=[10*U,6*U,14*U,12*U];g.jail=[0,0,1,0] // seat 2 is richest but jailed -> must duel seat 3!
-  assert.ok(play(g,'roll',null,null,'B',()=>0)) // seat 0 moves 1+3=4 -> lands on tile 5
+  g.pos=[4,5,5,5];g.bank=[10*U,6*U,14*U,12*U];g.jail=[0,0,1,0] // seat 2 is richest but jailed -> must duel seat 3!
+  assert.ok(play(g,'roll',null,null,'B',()=>0)) // seat 0 moves 1 -> lands on tile 5
   assert.equal(g.phase,'rps')
   assert.equal(g.rps.a,0);assert.equal(g.rps.b,3);assert.equal(g.rps.tile,5);assert.equal(g.rps.stage,'pick')
   // Sealed privacy & stable rev on first pick
@@ -450,14 +451,14 @@ test('same-tile collision triggers sealed Kéo Búa Bao duel with matched extra 
 
   // 2. Tie awards +1tr to both duelists; Bao beats Búa, Kéo beats Bao; 0-cash loser still gives winner +1tr cheer from bank
   const d=table(2)
-  d.pos=[1,5];d.bank=[5*U,5*U]
+  d.pos=[4,5];d.bank=[5*U,5*U]
   assert.ok(play(d,'roll',null,null,'B',()=>0)) // lands on 5 -> duel 0 vs 1
   assert.ok(G.act(d,0,{op:'rps',move:2,extra:2*U},200))
   assert.ok(G.act(d,1,{op:'rps',move:2,extra:2*U},210))
   assert.equal(d.rps.winner,-1);assert.deepEqual(d.rps.delta,[U,U]);assert.deepEqual(d.bank,[6*U,6*U])
   // 0-cash loser bank cheer (+1tr to winner) + Kéo(0) beats Bao(2)
   const z=table(2)
-  z.pos=[1,5];z.bank=[4*U,0]
+  z.pos=[4,5];z.bank=[4*U,0]
   assert.ok(play(z,'roll',null,null,'B',()=>0))
   assert.ok(!G.act(z,1,{op:'rps',move:2,extra:U},200)) // bank=0 -> extra must be 0
   assert.ok(G.act(z,0,{op:'rps',move:0,extra:2*U},200)) // Kéo
@@ -466,7 +467,7 @@ test('same-tile collision triggers sealed Kéo Búa Bao duel with matched extra 
 
   // 3. Online wait -> pick -> timeout settle -> resume via tick(), and forfeit cancels cleanly
   const o=table(3)
-  o.online=true;o.pos=[1,5,20]
+  o.online=true;o.pos=[4,5,20]
   assert.ok(play(o,'roll',null,null,'B',()=>0))
   assert.equal(o.phase,'rps');assert.equal(o.rps.stage,'wait')
   assert.ok(!G.act(o,0,{op:'rps',move:0,extra:0},100)) // cannot pick during wait
@@ -477,7 +478,7 @@ test('same-tile collision triggers sealed Kéo Búa Bao duel with matched extra 
   G.tick(o,o.until+1,()=>0)
   assert.equal(o.phase,'manage');assert.equal(o.rps,null)
   // Forfeit during RPS safely resumes to manage (or end in 2p)
-  const f=table(3);f.pos=[1,5,20]
+  const f=table(3);f.pos=[4,5,20]
   assert.ok(play(f,'roll',null,null,'B',()=>0))
   assert.equal(f.phase,'rps')
   G.forfeit(f,1,500)
@@ -488,7 +489,7 @@ test('district combo applies on fly, respects Boy Phố reverse free rent and Ja
   // 1. Fly landing on combo plot adds +1tr rent
   const g=table(3)
   g.owner[1]=1;g.owner[2]=1;g.owner[3]=1;g.house[3]=1 // seat 1 has 3 plots in district 0
-  g.pos[0]=28
+  g.pos[0]=31
   assert.ok(play(g,'roll',null,null,'B',()=>0)) // lands on 32 (Nội Bài -> fly)
   assert.equal(g.phase,'fly')
   assert.ok(play(g,'fly',3)) // Blue houseRent (3p) = 1tr + 1tr combo = 2tr
@@ -499,7 +500,7 @@ test('district combo applies on fly, respects Boy Phố reverse free rent and Ja
   r.owner[1]=1;r.owner[2]=1;r.owner[3]=1;r.house[1]=2
   r.pos[0]=5;r.pos[1]=20 // avoid RPS collision
   assert.ok(play(r,'skill')) // Boy Phố Bốc đầu (reverse)
-  assert.ok(play(r,'roll',null,null,'R',()=>0)) // moves back 4 -> tile 1
+  assert.ok(play(r,'roll',null,null,'R',()=>.55)) // moves back 4 -> tile 1
   assert.equal(r.last.rent,0);assert.equal(r.last.combo,undefined)
 
   // 3. Jack J97 cap5 still caps combo Lv2 rent (6tr -> 1tr)
@@ -507,7 +508,7 @@ test('district combo applies on fly, respects Boy Phố reverse free rent and Ja
   G.act(j,0,{op:'pick',target:5},0);G.act(j,1,{op:'pick',target:0},0);G.act(j,2,{op:'pick',target:1},0)
   j.turn=3;j.pos=[62,20,30];j.owner[1]=1;j.owner[2]=1;j.owner[4]=1;j.house[4]=2
   assert.ok(play(j,'skill')) // cap5
-  assert.ok(play(j,'roll',null,null,'Y',()=>0)) // 62+6 -> tile 4 (5tr+1tr=6tr -> capped to 1tr)
+  assert.ok(play(j,'roll',null,null,'Y',()=>.4)) // 62+6 -> tile 4 (5tr+1tr=6tr -> capped to 1tr)
   assert.equal(j.last.combo,true);assert.equal(j.last.capped,true);assert.equal(j.last.rent,U)
 })
 
@@ -522,7 +523,7 @@ test('7 VND event tiles and 5 evenly-spaced draw tiles resolve accurately across
 
   function landOn(tile,evRoll,setup){
     const g=table(4)
-    g.pos=[(tile-4+64)%64,20,20,20] // avoid RPS collisions
+    g.pos=[(tile-1+64)%64,20,20,20] // avoid RPS collisions
     if(setup)setup(g)
     assert.ok(play(g,'roll',null,null,'B',seq(0,0,evRoll)))
     assert.equal(g.pos[0],tile)
@@ -599,8 +600,8 @@ test('match variants: random resolution, gold district fly rent, and fast 4-roun
   assert.equal(rg.variant,'gold');assert.equal(rg.hot,3)
   for(let i=0;i<4;i++)assert.ok(G.act(rg,i,{op:'pick',target:i},0))
   // Fly landing onto gold district tile (tile 25 in district 3) charges +1tr gold rent
-  rg.turn=4;rg.pos=[28,0,0,0];rg.owner[25]=1;rg.house[25]=1
-  assert.ok(play(rg,'roll',null,null,'B',()=>0)) // steps=4 -> tile 32 (Nội Bài)
+  rg.turn=4;rg.pos=[31,0,0,0];rg.owner[25]=1;rg.house[25]=1
+  assert.ok(play(rg,'roll',null,null,'B',()=>0)) // steps=1 -> tile 32 (Nội Bài)
   assert.equal(rg.phase,'fly')
   assert.ok(play(rg,'fly',25))
   assert.equal(rg.last.gold,true);assert.equal(rg.last.rent,2*U) // Blue Lv1 (1tr) + gold (1tr)
@@ -616,11 +617,11 @@ test('match variants: random resolution, gold district fly rent, and fast 4-roun
   fg.turn=12;assert.equal(G.round(fg),4);assert.ok(!G.unlocked(fg,0))
   fg.turn=16;assert.equal(G.round(fg),5);assert.ok(G.unlocked(fg,0))
   // COD at round 3 when usedAt=1 (unlocks round 5 -> usedAt+4-1=4 > 3 -> pays -500k and drops usedAt to 0)
-  fg.turn=8;fg.current=0;fg.phase='choose';fg.reverse=false;fg.spent=false;fg.usedAt[0]=1;fg.pos[0]=40;fg.bank[0]=10*U
+  fg.turn=8;fg.current=0;fg.phase='choose';fg.reverse=false;fg.spent=false;fg.usedAt[0]=1;fg.pos[0]=43;fg.bank[0]=10*U
   assert.ok(play(fg,'roll',null,null,'B',seq(0,0,0.8))) // lands on 44 (COD)
   assert.equal(fg.last.ev.id,'postCod');assert.equal(fg.usedAt[0],0);assert.equal(fg.bank[0],9500)
   // At round 4 with usedAt=1 (unlocks next round 5 anyway), COD refunds 0đ
-  fg.turn=12;fg.current=0;fg.phase='choose';fg.spent=false;fg.usedAt[0]=1;fg.pos[0]=40;fg.bank[0]=10*U
+  fg.turn=12;fg.current=0;fg.phase='choose';fg.spent=false;fg.usedAt[0]=1;fg.pos[0]=43;fg.bank[0]=10*U
   assert.ok(play(fg,'roll',null,null,'B',seq(0,0,0.8)))
   assert.equal(fg.last.ev.id,'postCodFree');assert.equal(fg.usedAt[0],1);assert.equal(fg.bank[0],10*U)
 })

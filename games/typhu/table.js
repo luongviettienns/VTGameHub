@@ -239,7 +239,7 @@ function receive(snapshot){
   else if(old?.turn!==snapshot?.turn||old?.phase!==snapshot?.phase){Book.close(false);MatchHud.close()}
   Sound.change(old,snapshot)
   Show.enter(old,snapshot,now)
-  TownFx.change(old,snapshot,now)
+  const soldNote=TownFx.change(old,snapshot,now)
   game=snapshot
   if(!game||old?.turn!==game.turn||old.phase!==game.phase)gallery=-1
   if(!game){
@@ -259,7 +259,7 @@ function receive(snapshot){
     }
     if(!old||old.turn!==game.turn||rolling||old.phase==='pick')overview()
     else setCamera()
-    guide.textContent=rolling?'Đang tung xúc xắc':'P'+(game.current+1)+' · '+stops[player].name+' · '+PhoRules.money(game.bank[game.current])
+    guide.textContent=rolling?'Đang tung xúc xắc':'P'+(game.current+1)+' · '+stops[player].name+' · '+PhoRules.money(game.bank[game.current])+(soldNote?' · '+soldNote:'')
   }
   dirty=true
 }

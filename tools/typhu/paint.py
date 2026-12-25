@@ -472,7 +472,7 @@ for i,(label,hi,lo) in enumerate([('Gây sự',0xf45d6d,0xb91b39),('Làm ăn',0x
         miniDie(34,47,6,21,11,0x1577d6)
     edge=mix(lo,0x0d1626,.62)
     text(label,90,27,21.5,white,92,3.2,edge)
-    text('6–16 ô' if i==2 else '4–9 ô',90,54,18,cream,90,2.4,edge)
+    text('2–12 ô' if i==2 else '1–6 ô',90,54,18,cream,90,2.4,edge)
 for i,name in enumerate(['Đi thử','2 người','3 người','4 người'],1):
     tab('seat'+str(i),name,108,54,0xffe05a,0xe58214)
     tab('idle'+str(i),name,108,54,0x2f6387,0x142c49)

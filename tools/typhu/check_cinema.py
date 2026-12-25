@@ -78,7 +78,7 @@ def check(p):
             assert r[0]==[n,7-n] and r[1][0]==4,r
         print('dice',q,r[1])
         assert p.evaluate("rolling={mode:'P',a:5,b:4,steps:5,end:11,start:clock};step(840);faces")==[5]
-        p.evaluate("rolling=null;play(0,'roll',{mode:'Y'},[0,.2]);step(1141);step(1800)")
+        p.evaluate("rolling=null;play(0,'roll',{mode:'Y'},[.4,.55]);step(1141);step(1800)")
         assert p.evaluate("g.hoa.stage==='shake'&&faces.length===0")
         p.evaluate("clock=g.until;toBet();step(7);cast();step(220);pay();pay();step(440);stopRaising()")
         stats=p.evaluate("step(477)")
@@ -216,6 +216,75 @@ def check(p):
         if(!bookTexts.some(t=>t.includes('vòng 1')&&t.includes('4 vòng')))
           throw Error('Book.rules page 3 stale for fast: '+bookTexts.join('|'))
       }finally{ctx.fillText=origFillBook;if(Book.open)Book.handle('close')}
+      // 8b. Forced asset liquidation notifications across roll (1tr & 5tr), fly, magnet and RPS resume
+      const liqTexts=[],origFillLiq=ctx.fillText
+      try{
+        ctx.fillText=t=>{liqTexts.push(String(t))}
+        // Case A: 1tr land rent with 0 cash -> standalone liquidate cutin + roll toast + guide
+        setup();resize()
+        g.pos=[2,20,30,40];g.bank=[0,10000,10000,10000];g.owner[4]=0;g.owner[5]=1
+        sync()
+        play(0,'roll',{mode:'R'},[.4]) // R steps=3 -> tile 5 (1tr land rent), sells land tile 4 (+2tr)
+        step(1141);step(3*190+10) // finish roll & walk -> TownFx.land fires
+        if(!liqTexts.some(t=>t.includes('BÁN ĐẤT TRẢ NỢ! +2TR')))
+          throw Error('1tr rent missing liquidate cutin: '+liqTexts.join('|'))
+        if(!guide.textContent.includes('Tự bán đất Ô 5 (+2tr)'))
+          throw Error('guide missing liquidation text: '+guide.textContent)
+        liqTexts.length=0
+        TownFx.skipCutin(clock);step(50) // toast appears right after cutin
+        if(!liqTexts.some(t=>t.includes('Tự bán đất Ô 5 (+2tr)')))
+          throw Error('roll toast missing liquidation text: '+liqTexts.join('|'))
+        // Case B: 5tr Lv2 rent -> queued behind bigRent, lists both house & land sold
+        setup();resize();liqTexts.length=0
+        g.pos=[5,20,30,40];g.bank=[0,10000,10000,10000];g.owner[4]=0;g.owner[5]=0;g.house[5]=2;g.owner[8]=1;g.house[8]=2
+        sync()
+        play(0,'roll',{mode:'R'},[.4]) // R steps=3 -> tile 8 (5tr rent), sells 2lv tile 5 + land tile 4 (+6tr)
+        step(1141);step(3*190+10)
+        if(!liqTexts.some(t=>t.includes('THU TÔ NHÀ!')))
+          throw Error('5tr rent missing bigRent cutin: '+liqTexts.join('|'))
+        liqTexts.length=0
+        TownFx.skipCutin(clock);step(50) // advance queue -> liquidate cutin
+        if(!liqTexts.some(t=>t.includes('BÁN NHÀ & ĐẤT! +6TR'))||!liqTexts.some(t=>t.includes('đất Ô 5')))
+          throw Error('5tr rent missing queued liquidate cutin: '+liqTexts.join('|'))
+        TownFx.skipCutin(clock)
+        // Case C: Fly onto enemy Lv1 house with 1tr cash -> downgrade Lv2->Lv1 cutin queued behind fly
+        setup();resize();liqTexts.length=0
+        g.phase='fly';g.pos=[32,20,30,40];g.bank=[1000,10000,10000,10000]
+        g.owner[4]=0;g.house[4]=2;g.owner[10]=1;g.house[10]=1;g.last={mode:'Y',end:32,price:2000,landRent:1000,houseRent:3000,villaRent:5000}
+        sync()
+        play(0,'fly',{target:10});step(50)
+        if(!liqTexts.some(t=>t.includes('CẤT CÁNH NỘI BÀI!')))
+          throw Error('fly missing fly cutin: '+liqTexts.join('|'))
+        liqTexts.length=0
+        TownFx.skipCutin(clock);step(50)
+        if(!liqTexts.some(t=>t.includes('HẠ NHÀ TRẢ NỢ! +2TR'))||!liqTexts.some(t=>t.includes('nhà Ô 5 (C2→C1)')))
+          throw Error('fly missing queued downgrade cutin: '+liqTexts.join('|'))
+        TownFx.skipCutin(clock)
+        // Case D: Magnet card on penniless victim -> queued liquidate cutin for victim
+        setup();resize();liqTexts.length=0
+        g.pos=[2,4,30,40];g.bank=[10000,0,10000,10000];g.owner[5]=0;g.owner[12]=1;g.hand[0]=['magnet'];g.hand[1]=[]
+        sync()
+        play(0,'card',{card:'magnet',target:1});step(50)
+        if(!liqTexts.some(t=>t.includes('NAM CHÂM KÉO!')))
+          throw Error('magnet missing magnet cutin: '+liqTexts.join('|'))
+        liqTexts.length=0
+        TownFx.skipCutin(clock);step(50)
+        if(!liqTexts.some(t=>t.includes('BÁN ĐẤT TRẢ NỢ! +2TR'))||!liqTexts.some(t=>t.includes('thiếu tiền Nam châm')))
+          throw Error('magnet missing queued victim liquidate cutin: '+liqTexts.join('|'))
+        TownFx.skipCutin(clock)
+        // Case E: Liquidation on tile occupied by owner triggers RPS, then shows liquidate cutin on RPS resume
+        setup();resize();liqTexts.length=0
+        g.pos=[2,5,30,40];g.bank=[0,10000,10000,10000];g.owner[4]=0;g.owner[5]=1
+        sync()
+        play(0,'roll',{mode:'Y'},[0,.2]) // Y 1+2=3 -> lands on tile 5 where P2 stands (no steal) -> sells tile 4 AND opens RPS
+        step(1141);step(3*190+10)
+        if(g.phase!=='rps')throw Error('Expected RPS phase on shared tile')
+        g.rps.stage='result';g.rev++;sync()
+        liqTexts.length=0
+        play(0,'resume');step(50)
+        if(!liqTexts.some(t=>t.includes('BÁN ĐẤT TRẢ NỢ! +2TR')))
+          throw Error('RPS resume missing deferred liquidate cutin: '+liqTexts.join('|'))
+      }finally{ctx.fillText=origFillLiq;while(TownFx.cutinLive(clock))TownFx.skipCutin(clock)}
     }""")
     # 9. Small landscape 568x320: round & variant picker hitboxes must not overlap in local picking or online roomHud
     p.set_viewport_size(dict(width=568,height=320))
@@ -248,7 +317,7 @@ def check(p):
     for w,h in [(320,568),(640,320),(390,844),(768,1024),(890,685),(1366,768),(812,375),(500,501)]:
         p.set_viewport_size(dict(width=w,height=h))
         p.evaluate("""()=>{
-          setup();resize();play(0,'roll',{mode:'Y'},[0,.2]);step(1144);step(1760)
+          setup();resize();play(0,'roll',{mode:'Y'},[.4,.55]);step(1144);step(1760)
           clock=g.until;toBet();step(2);cast();step(212);pay();pay();stopRaising();step(400)
           openBowl();step(900);win();step(1800)
           const a=regions.find(r=>r.action==='again')
@@ -316,7 +385,7 @@ def video(p):
     p.set_viewport_size(dict(width=540,height=960))
     p.evaluate('setup();resize();window.epoch=clock;window.paint=()=>{dirty=true;tick(clock)}')
     events={
-        10:"play(0,'roll',{mode:'Y'},[0,.2])",
+        10:"play(0,'roll',{mode:'Y'},[.4,.55])",
         126:"toBet()",143:"stake=3000",165:"cast()",190:"pay()",214:"pay()",241:"stopRaising()",
         296:"openBowl()",378:"play(0,'resume')",
         390:"setup();g.owner[10]=2;g.house[10]=true;g.hand[0]=['bomb'];sync();play(0,'card',{card:'bomb',target:10})",

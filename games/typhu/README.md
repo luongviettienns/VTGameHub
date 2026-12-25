@@ -26,9 +26,9 @@ Bấm **Chọn xúc xắc**, chọn **2 người**, **3 người** hoặc **4 ng
 
 | Xúc xắc | Bàn 3–4 người | Bàn 2 người |
 | --- | --- | --- |
-| 1 · Đỏ, 4–9 ô (`1d6 + 3`) | Cướp 1tr của người đầu tiên còn tiền trước mặt (tối đa 9 ô), 2tr nếu dừng đúng vị trí đó. Ra 4–6 mà không gặp ai được 1tr | Cướp tối đa 1tr. Nếu khoảng cách ngắn nhất trước khi di chuyển từ 10 ô trở lên, ra 4–6 được 1tr |
-| 2 · Xanh, 4–9 ô (`1d6 + 3`) | Mua đất 1tr, thuê đất 0đ, thuê nhà cấp 1 là 1tr, cấp 2 là 3tr | Mua đất 1tr, thuê đất 0đ, thuê nhà cấp 1 là 2tr, cấp 2 là 4tr |
-| 3 · Vàng, 6–16 ô (`2d6 + 4`) | Đi tổng hai viên + 4 ô. Thưởng 2,5tr khi hai viên giống nhau hoặc tổng hai viên từ 11 | Giống bàn 3–4 người: thưởng 2,5tr khi trùng số hoặc tổng hai viên từ 11 |
+| 1 · Đỏ, 1–6 ô | Cướp 1tr của người đầu tiên còn tiền trước mặt (tối đa 6 ô), 2tr nếu dừng đúng vị trí đó. Ra 4–6 mà không gặp ai được 1tr | Cướp tối đa 1tr. Nếu khoảng cách ngắn nhất trước khi di chuyển từ 10 ô trở lên, ra 4–6 được 1tr |
+| 2 · Xanh, 1–6 ô | Mua đất 1tr, thuê đất 0đ, thuê nhà cấp 1 là 1tr, cấp 2 là 3tr | Mua đất 1tr, thuê đất 0đ, thuê nhà cấp 1 là 2tr, cấp 2 là 4tr |
+| 3 · Vàng, 2–12 ô | Đi bằng tổng hai viên. Thưởng 2,5tr khi hai viên giống nhau hoặc tổng hai viên từ 11 | Giống bàn 3–4 người: thưởng 2,5tr khi trùng số hoặc tổng hai viên từ 11 |
 
 Đi qua hoặc dừng tại Xuất phát được 2tr ở bàn 4 người, 3tr ở bàn khác. Ô 31 mất tối đa 2tr, ô 43 nhận 3tr. Qua đích theo chiều thuận chỉ được thưởng lại sau khi đi qua ô 33 theo chiều thuận. Dịch chuyển tức thời không kích hoạt thêm sự kiện.
 

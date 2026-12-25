@@ -14,6 +14,7 @@ const TownLore=(()=>{
     magnet:{top:'#dc2626',bot:'#1e3a8a',acc:'#93c5fd',icon:'propmagnet',shake:true,jolt:true,coins:1,sfx:'clash',dur:2550},
     swap:{top:'#0284c7',bot:'#7e22ce',acc:'#fde047',icon:'propswap',shake:false,jolt:false,sfx:'fly',dur:2500},
     bigRent:{top:'#be123c',bot:'#581c3a',acc:'#ffde59',icon:'chip',shake:true,jolt:true,coins:1,sfx:'coin',dur:2550},
+    liquidate:{top:'#d97706',bot:'#991b1b',acc:'#fef08a',icon:'chip',shake:true,jolt:false,slip:true,sfx:'slip',dur:2700},
     fly:{top:'#38bdf8',bot:'#0369a1',acc:'#ffffff',icon:'plane',shake:false,jolt:false,fly:true,sfx:'fly',dur:2050},
     luck:{top:'#f59e0b',bot:'#b45309',acc:'#fef08a',icon:'tower',shake:false,jolt:false,hype:true,sfx:'luck',dur:2100},
     lap:{top:'#10b981',bot:'#047857',acc:'#fef08a',icon:'arrow',shake:false,jolt:false,hype:true,sfx:'luck',dur:2000},
@@ -110,8 +111,30 @@ const TownLore=(()=>{
     return meta.short
   }
   const seatName=k=>room?.names?.[k]||'P'+(k+1)
-  function rollSummary(g,move){
-    const theme=modeTheme[move.mode]||modeTheme.Y
+  function liquidationInfo(before,g,seat){
+    if(!before||!g||seat<0)return null
+    const items=[]
+    let steps=0,houses=0,lands=0
+    for(let t=0;t<g.owner.length;t++){
+      if(before.owner[t]!==seat)continue
+      const bH=Number(before.house[t]),aH=Number(g.house[t])
+      const dh=Math.max(0,bH-aH),lostLand=g.owner[t]!==seat
+      if(!dh&&!lostLand)continue
+      steps+=dh+(lostLand?1:0)
+      houses+=dh;lands+=lostLand?1:0
+      const tag=lostLand?(dh===2?'nhà C2 & đất':dh?'nhà & đất':'đất'):(dh===2?'2 cấp nhà':bH===2?'nhà Ô '+(t+1)+' (C2→C1)':'nhà')
+      items.push({tile:t,dh,lostLand,downOnly:!lostLand&&dh===1&&bH===2,label:tag.includes('Ô ')?tag:tag+' Ô '+(t+1)})
+    }
+    if(!steps)return null
+    const raised=steps*2*U,amt=$(raised).toUpperCase()
+    const list=items.length<=2?items.map(x=>x.label).join(', '):
+      items.slice(0,2).map(x=>x.label).join(', ')+' (+'+(items.length-2)+' ô)'
+    const title=houses&&lands?'BÁN NHÀ & ĐẤT! +'+amt:lands?'BÁN ĐẤT TRẢ NỢ! +'+amt:
+      items.length===1&&items[0].downOnly?'HẠ NHÀ TRẢ NỢ! +'+amt:'BÁN NHÀ TRẢ NỢ! +'+amt
+    return {items,steps,houses,lands,raised,list,title,icon:(houses?'house':'plot')+seat}
+  }
+  function rollSummary(g,move,sold=null){
+    const theme=sold?{top:'#d97706',bot:'#991b1b',rim:'#fef08a'}:(modeTheme[move.mode]||modeTheme.Y)
     const parts=[]
     if(move.stopped)parts.push('Dính vỏ chuối')
     if(move.jailedTurn)parts.push('Vượt ngục trượt (ra '+move.a+') · Ở lại Hỏa Lò')
@@ -133,6 +156,7 @@ const TownLore=(()=>{
       const extra=(move.gold?' · Khu Vàng +1tr':'')+(move.combo?' · Độc quyền +'+(PhoRules.variantOf(g)==='combo'?'2tr':'1tr'):'')
       parts.push(move.rent>0?'Thuê −'+$(move.rent)+(o>=0?' ('+seatName(o)+')':'')+extra:'Miễn thuê')
     }
+    if(sold)parts.push('Tự bán '+sold.list+' (+'+$(sold.raised)+')')
     if(g.notice?.kind==='shield')
       parts.push(g.notice.k===g.current?'Khiên đỡ bẫy':seatName(g.notice.k)+' đỡ Khiên')
     if(move.end===7)parts.push('Buff rau má · +1 Khiên')
@@ -156,7 +180,7 @@ const TownLore=(()=>{
     const lastLog=g.history?.at(-1)
     const net=lastLog?.kind==='roll'&&lastLog.turn===g.turn?lastLog.delta[g.current]:
       (move.stolen||0)+(move.bonus||0)+(move.lap||0)+(move.end===42?3*U:0)+(move.event||0)-(move.end===30?2*U:0)-(move.rent||0)-(move.feast?.paid||0)
-    const tone=move.stopped||move.jailed||move.jailedTurn||move.feast?.paid>0||(net<0&&!move.ev?.cd)?'bad':net>0||move.drew||move.policeDuty||move.escaped||move.ev?.cd||move.ev?.id==='hmLantern'||move.end===7||move.end===54||g.phase==='swap'||g.phase==='fly'?'good':'neutral'
+    const tone=sold||move.stopped||move.jailed||move.jailedTurn||move.feast?.paid>0||(net<0&&!move.ev?.cd)?'bad':net>0||move.drew||move.policeDuty||move.escaped||move.ev?.cd||move.ev?.id==='hmLantern'||move.end===7||move.end===54||g.phase==='swap'||g.phase==='fly'?'good':'neutral'
     const text=parts.join(' · ')
     return {mode:move.mode,theme,sub:g.current===me?text:seatName(g.current)+': '+text,tone}
   }
@@ -296,5 +320,5 @@ const TownLore=(()=>{
     if(m.lap>0&&!m.drew)return ['lap','VỀ QUÊ LĨNH LƯƠNG! +'+$(m.lap).toUpperCase(),seatName(actor)+' lượn trọn 1 vòng phố Việt, lĩnh ngay +'+$(m.lap)+'!',actor,-1,{state:g}]
     return null
   }
-  return {cardShort,cutTheme,cardMeta,eventLore,drawLore,modeTheme,variantMeta,variantLabel,seatName,rollSummary,tileInfo,skillCutin,landCutin}
+  return {cardShort,cutTheme,cardMeta,eventLore,drawLore,modeTheme,variantMeta,variantLabel,seatName,liquidationInfo,rollSummary,tileInfo,skillCutin,landCutin}
 })()
