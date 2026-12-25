@@ -457,18 +457,18 @@ function roomHud(now=performance.now()){
   const n=room.names.length
   for(let i=0;i<n;i++){
     const x=cx+(i-(n-1)/2)*105*s
-    Book.avatar(i,x,cy-22*s,48*s)
-    Book.nick(i,x,cy+12*s,17*s,99*s)
-    put(!room.connected[i]?'offline':!room.ready[i]?'waiting':me===i?'me':'readySeat',x,cy+37*s,99*s)
+    Book.avatar(i,x,cy-30*s,46*s)
+    Book.nick(i,x,cy+4*s,16.5*s,99*s)
+    put(!room.connected[i]?'offline':!room.ready[i]?'waiting':me===i?'me':'readySeat',x,cy+33*s,88*s)
   }
-  paintRoundPicker(cx,cy+72*s,s,room.rounds??PhoRules.defaultRounds,room.host===me)
-  paintVariantPicker(cx,cy+105*s,s,room.variant??PhoRules.defaultVariant,room.host===me)
+  paintRoundPicker(cx,cy+74*s,s,room.rounds??PhoRules.defaultRounds,room.host===me)
+  paintVariantPicker(cx,cy+107*s,s,room.variant??PhoRules.defaultVariant,room.host===me)
   button('book','manual',safe[3]+29,safe[0]+29,46)
-  button('invite','invite',cx-119*s,cy+148*s,125*s)
-  button('room','room',cx,cy+148*s,105*s)
-  button('home','home',cx+106*s,cy+145*s,54*s)
-  if(room.host===me&&Live.canStart(room))button('startGame','startGame',cx,cy+200*s,158*s)
-  else put('waiting',cx,cy+198*s,201*s)
+  button('invite','invite',cx-119*s,cy+149*s,125*s)
+  button('room','room',cx,cy+149*s,105*s)
+  button('home','home',cx+106*s,cy+146*s,54*s)
+  if(room.host===me&&Live.canStart(room))button('startGame','startGame',cx,cy+201*s,158*s)
+  else put('waiting',cx,cy+199*s,201*s)
 }
 function draftHud(){
   dimTable()
