@@ -15,10 +15,15 @@ const PhoRules = (() => {
   const roundRange=[12,60],roundPresets=[20,36,48,56],defaultRounds=36
   const validRounds=n=>Number.isInteger(n)&&n>=roundRange[0]&&n<=roundRange[1]
   const rounds=g=>typeof g==='object'&&g&&validRounds(g.rounds)?g.rounds:defaultRounds
-  function create(count,first=0,totalRounds=defaultRounds){
+  const variants=['classic','gold','fast','combo'],variantPresets=[...variants,'random'],defaultVariant='classic'
+  const validVariant=(v,allowRandom=false)=>(allowRandom?variantPresets:variants).includes(v)
+  const variantOf=g=>typeof g==='object'&&g&&validVariant(g.variant)?g.variant:defaultVariant
+  function create(count,first=0,totalRounds=defaultRounds,variant=defaultVariant,hotDistrict=-1){
     if(![2,3,4].includes(count)||!Number.isInteger(first)||first<0||first>=count)throw Error('Invalid seats')
     if(!validRounds(totalRounds))throw Error('Invalid rounds')
-    return {count,first,rounds:totalRounds,turn:0,current:first,phase:'choose',last:null,built:false,
+    const v=validVariant(variant)?variant:defaultVariant
+    const hot=v==='gold'&&Number.isInteger(hotDistrict)&&hotDistrict>=0&&hotDistrict<8?hotDistrict:-1
+    return {count,first,rounds:totalRounds,variant:v,hot,turn:0,current:first,phase:'choose',last:null,built:false,
       pos:Array(count).fill(0),bank:Array(count).fill(10*unit),
       owner:Array(stops.length).fill(-1),house:Array(stops.length).fill(0)}
   }
@@ -42,7 +47,7 @@ const PhoRules = (() => {
     const stolen=victim<0?0:Math.min(bank[victim],(!duel&&near.nearest===steps?2:1)*unit)
     let bonus=0
     if(mode==='R' && victim<0 && (duel?near.distance>=10&&a>=4:a>=4))bonus=unit
-    if(mode==='Y' && (a===b||steps>=15))bonus=2*unit
+    if(mode==='Y' && (a===b||steps>=15))bonus=5*step
     const lap=end<start?(count===4?2:3)*unit:0
     const price=(mode==='B'?1:2)*unit
     const landRent=(mode==='B'?0:1)*unit
@@ -87,6 +92,18 @@ const PhoRules = (() => {
     return n
   }
   const hasCombo=(g,tile)=>g.owner[tile]>=0&&districtCount(g,g.owner[tile],tile)>=3
+  function chargeRent(g,i,tile,move){
+    const other=g.owner[tile]
+    if(other<0||other===i)return 0
+    const level=Number(g.house[tile]),v=variantOf(g)
+    let fee=level===2?move.villaRent:level?move.houseRent:move.landRent
+    if(fee>0&&v==='gold'&&districtOf(tile)===g.hot){fee+=unit;move.gold=true}
+    if(fee>0&&hasCombo(g,tile)){fee+=(v==='combo'?2:1)*unit;move.combo=true}
+    if(g.cap?.[i]&&fee>unit){g.cap[i]=false;fee=unit;move.capped=true}
+    move.rent=pay(g,i,fee)
+    g.bank[other]+=move.rent
+    return move.rent
+  }
   function arrive(g){
     if(g.phase!=='moving')return false
     const i=g.current,move=g.last,x=move.end
@@ -95,15 +112,7 @@ const PhoRules = (() => {
     g.bank[i]+=move.stolen+move.bonus+move.lap
     if(x===30)g.bank[i]=Math.max(0,g.bank[i]-2*unit)
     if(x===42)g.bank[i]+=3*unit
-    const other=g.owner[x]
-    if(other>=0&&other!==i){
-      const level=Number(g.house[x])
-      let fee=level===2?move.villaRent:level?move.houseRent:move.landRent
-      if(fee>0&&hasCombo(g,x)){fee+=unit;move.combo=true}
-      if(g.cap?.[i]&&fee>unit){g.cap[i]=false;fee=unit;move.capped=true}
-      move.rent=pay(g,i,fee)
-      g.bank[other]+=move.rent
-    }
+    chargeRent(g,i,x,move)
     g.phase='manage'
     return true
   }
@@ -159,6 +168,6 @@ const PhoRules = (() => {
     for(const row of list)row.winner=!g.out?.[row.i]&&compare(row,list[0])===0
     return list
   }
-  return {plots,modes,unit,step,money,moneySigned,rounds,roundPresets,roundRange,defaultRounds,validRounds,districtOf,districtCount,hasCombo,buyPrice,buildCost,create,preview,around,resolve,roll,pay,arrive,canBuy,buy,canBuild,build,finish,ranking}
+  return {plots,modes,unit,step,money,moneySigned,rounds,roundPresets,roundRange,defaultRounds,validRounds,variants,variantPresets,defaultVariant,validVariant,variantOf,districtOf,districtCount,hasCombo,chargeRent,buyPrice,buildCost,create,preview,around,resolve,roll,pay,arrive,canBuy,buy,canBuild,build,finish,ranking}
 })()
 if(typeof module!=='undefined')module.exports=PhoRules

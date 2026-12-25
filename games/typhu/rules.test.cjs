@@ -25,7 +25,7 @@ test('all faces, selection before RNG, yellow bonus, and lap values',()=>{
       assert.equal(m.steps,mode==='R'?a+3:mode==='B'?b+3:a+b+4)
       assert.equal(g.pos[0],m.steps-1)
       assert.equal(m.lap,(count===4?2:3)*U)
-      if(mode==='Y')assert.equal(m.bonus,(a===b||a+b>=11?2:0)*U)
+      if(mode==='Y')assert.equal(m.bonus,(a===b||a+b>=11?5:0)*rules.step)
     }
 })
 test('VND money formatter formats k, tr, half-million steps and signs cleanly',()=>{
@@ -174,4 +174,38 @@ test('district combo (>=3 plots in same district) adds +1tr rent while keeping B
   rules.pay(g,1,2*U) // sells tile 1 (first plot in board order) -> seat 1 now owns only 2 plots in district 0
   assert.equal(rules.districtCount(g,1,4),2)
   assert.equal(rules.hasCombo(g,4),false)
+})
+
+test('match variants (classic/gold/fast/combo/random) validate, boost gold & combo rents, and preserve Blue & cap rules',()=>{
+  assert.deepEqual(rules.variants,['classic','gold','fast','combo'])
+  assert.deepEqual(rules.variantPresets,['classic','gold','fast','combo','random'])
+  assert.equal(rules.defaultVariant,'classic')
+  assert.ok(rules.validVariant('gold')&&!rules.validVariant('random')&&rules.validVariant('random',true)&&!rules.validVariant('bad',true))
+
+  // Gold district (hot=1 -> tiles 8..15): +1tr rent, stacks with combo (+1tr), respects Blue free land & Jack cap
+  const g=rules.create(3,0,36,'gold',1)
+  assert.equal(g.variant,'gold');assert.equal(g.hot,1)
+  assert.equal(rules.create(3,0,36,'classic',1).hot,-1)
+  g.owner[9]=1 // tile 9 is event (non-plot), tile 10,11,12 are plots in district 1
+  g.owner[10]=1;g.house[10]=0;g.pos[0]=6
+  let m=play(g,'R',1,1) // steps=4 -> tile 10 (landRent 1tr + gold 1tr = 2tr)
+  assert.equal(m.gold,true);assert.equal(m.rent,2*U)
+  // Blue unbuilt in gold district stays 0đ
+  g.phase='choose';g.pos[0]=6
+  m=play(g,'B',1,1)
+  assert.equal(m.gold,undefined);assert.equal(m.rent,0)
+  // Stack gold (+1tr) + combo (+1tr) on Lv1 house (houseRent 3tr -> 5tr)
+  g.phase='choose';g.pos[0]=6;g.owner[11]=1;g.owner[12]=1;g.house[10]=1
+  m=play(g,'R',1,1)
+  assert.equal(m.gold,true);assert.equal(m.combo,true);assert.equal(m.rent,5*U)
+  // Jack cap5 caps stacked gold+combo Lv2 rent (7tr -> 1tr)
+  g.phase='choose';g.pos[0]=6;g.house[10]=2;g.cap=[true,false,false]
+  m=play(g,'R',1,1)
+  assert.equal(m.gold,true);assert.equal(m.combo,true);assert.equal(m.capped,true);assert.equal(m.rent,U)
+
+  // Săn Combo variant adds +2tr instead of +1tr on combo tiles (and drops on liquidation)
+  const c=rules.create(3,0,36,'combo')
+  c.owner[1]=1;c.owner[2]=1;c.owner[4]=1;c.house[4]=1;c.pos[0]=0
+  m=play(c,'R',1,1) // 3tr houseRent + 2tr combo = 5tr
+  assert.equal(m.combo,true);assert.equal(m.rent,5*U)
 })
