@@ -2,20 +2,20 @@
 // Server snapshots and same-device play use the same view, including sealed votes.
 let gallery=-1,displayStage,heading=0,draftFocus=0
 let room=null,localGame=null,me=0,busy='',request=0,closeAt=0,lastSecond=-1
-let menu='',menuAt=0,aim=null,cover=false,stake=1,rpsExtra=0,problem=0
+let menu='',menuAt=0,aim=null,cover=false,stake=PhoRules.unit,rpsExtra=0,problem=0
 const extras=new Image()
 extras.src='extras.webp'
 const HeroArt=(()=>{
   const list=[
-    {id:0,power:'reverse',name:'Boy Phố',short:'Boy Phố',role:'Tốc độ',tag:'BP',icon:'🏍',skill:'Bốc đầu',hint:'Đi lùi · miễn thuê (kể cả Lv2)',tip:'Thêm luân phiên 3v và 2v',hi:'#ff7040',lo:'#c32546',tint:0xff9f6e,roleCol:'#f97316'},
-    {id:1,power:'donate',name:'Streamer Khô Gà',short:'Khô Gà',role:'Kinh tế',tag:'KG',icon:'🎙',skill:'Livestream xin donate',hint:'Nhận 2 vàng · lượt lẻ lấy 1v',tip:'Từ người giàu nhất (Khiên chặn)',hi:'#f974d4',lo:'#753ac4',tint:0xf8a3ff,roleCol:'#d946ef'},
-    {id:2,power:'rob',name:'Tên Cướp 36',short:'Cướp 36',role:'Phá đám',tag:'36',icon:'💰',skill:'Việc nhẹ lương cao',hint:'Cướp 3v (2p: 2v) trong 12 ô',tip:'Bàn 3–4p phải đổi mục tiêu',hi:'#ffc22e',lo:'#e35b24',tint:0xffce66,roleCol:'#ef4444'},
+    {id:0,power:'reverse',name:'Boy Phố',short:'Boy Phố',role:'Tốc độ',tag:'BP',icon:'🏍',skill:'Bốc đầu',hint:'Đi lùi · miễn thuê (kể cả Lv2)',tip:'Thêm luân phiên 3tr và 2tr',hi:'#ff7040',lo:'#c32546',tint:0xff9f6e,roleCol:'#f97316'},
+    {id:1,power:'donate',name:'Streamer Khô Gà',short:'Khô Gà',role:'Kinh tế',tag:'KG',icon:'🎙',skill:'Livestream xin donate',hint:'Nhận 2tr · lượt lẻ lấy 1tr',tip:'Từ người giàu nhất (Khiên chặn)',hi:'#f974d4',lo:'#753ac4',tint:0xf8a3ff,roleCol:'#d946ef'},
+    {id:2,power:'rob',name:'Tên Cướp 36',short:'Cướp 36',role:'Phá đám',tag:'36',icon:'💰',skill:'Việc nhẹ lương cao',hint:'Cướp 3tr (2p: 2tr) trong 12 ô',tip:'Bàn 3–4p phải đổi mục tiêu',hi:'#ffc22e',lo:'#e35b24',tint:0xffce66,roleCol:'#ef4444'},
     {id:3,power:'deal',name:'Shark Water',short:'Shark Water',role:'Bất động sản',tag:'SW',icon:'🦈',skill:'Chốt deal',hint:'Lấy đất 9 ô tới · hết đất nâng nhà',tip:'Xây tiếp từ lượt sau',hi:'#49daff',lo:'#1764c0',tint:0x78daff,roleCol:'#0ea5e9'},
-    {id:4,power:'scare',name:'Trần Tiger',short:'Trần Tiger',role:'Khống chế',tag:'TT',icon:'🐯',skill:'Đứng Lại!',hint:'Hù ≤12 ô: đẩy lùi 3 ô + rơi 2v (2p: 1v)',tip:'Thêm +1v tiên tri · Khiên chặn được',hi:'#ff982e',lo:'#b9380c',tint:0xffae52,roleCol:'#ef4444'},
-    {id:5,power:'cap5',name:'Jack J97',short:'Jack J97',role:'Phòng thủ',tag:'J97',icon:'✨',skill:'Định Mức 5 Củ',hint:'Nhận +2 vàng quỹ Đom Đóm',tip:'Khóa trần 1 lần tiền thuê tối đa 1v',hi:'#2dd4bf',lo:'#0f766e',tint:0x6ef2df,roleCol:'#14b8a6'},
-    {id:6,power:'hustle',name:'Huấn Hoa Hồng',short:'Thầy Huấn',role:'Bất động sản',tag:'HH',icon:'📕',skill:'Có Làm Mới Có Ăn',hint:'Giảm 2v xây/nâng hoặc 1v mua đất',tip:'Lượt lẻ thu 1v người ít tài sản hơn',hi:'#f43f5e',lo:'#881337',tint:0xff7aa2,roleCol:'#eab308'},
-    {id:7,power:'feast',name:'Bà Tân Vlog',short:'Bà Tân',role:'Bẫy địa hình',tag:'BT',icon:'🍜',skill:'Mâm Siêu To',hint:'Bày mâm 1 vòng trên đất mình (+1v)',tip:'Đối thủ đi ngang nộp 2v (2p: 1v+1v)',hi:'#fb7185',lo:'#c2410c',tint:0xff9c7d,roleCol:'#ec4899'},
-    {id:8,power:'police',name:'Cảnh Sát GT',short:'CSGT',role:'Khống chế',tag:'GT',icon:'👮',skill:'Thổi Nồng Độ',hint:'Nhốt Hỏa Lò ≤12 ô (+1v lượt lẻ)',tip:'Miễn chốt +2v · +1v tiền phạt tù',hi:'#facc15',lo:'#1d4ed8',tint:0xffe066,roleCol:'#eab308'},
+    {id:4,power:'scare',name:'Trần Tiger',short:'Trần Tiger',role:'Khống chế',tag:'TT',icon:'🐯',skill:'Đứng Lại!',hint:'Hù ≤12 ô: đẩy lùi 3 ô + rơi 2tr (2p: 1tr)',tip:'Thêm +1tr tiên tri · Khiên chặn được',hi:'#ff982e',lo:'#b9380c',tint:0xffae52,roleCol:'#ef4444'},
+    {id:5,power:'cap5',name:'Jack J97',short:'Jack J97',role:'Phòng thủ',tag:'J97',icon:'✨',skill:'Định Mức 5 Củ',hint:'Nhận +2tr quỹ Đom Đóm',tip:'Khóa trần 1 lần tiền thuê tối đa 1tr',hi:'#2dd4bf',lo:'#0f766e',tint:0x6ef2df,roleCol:'#14b8a6'},
+    {id:6,power:'hustle',name:'Huấn Hoa Hồng',short:'Thầy Huấn',role:'Bất động sản',tag:'HH',icon:'📕',skill:'Có Làm Mới Có Ăn',hint:'Giảm 2tr xây/nâng hoặc 1tr mua đất',tip:'Lượt lẻ thu 1tr người ít tài sản hơn',hi:'#f43f5e',lo:'#881337',tint:0xff7aa2,roleCol:'#eab308'},
+    {id:7,power:'feast',name:'Bà Tân Vlog',short:'Bà Tân',role:'Bẫy địa hình',tag:'BT',icon:'🍜',skill:'Mâm Siêu To',hint:'Bày mâm 1 vòng trên đất mình (+1tr)',tip:'Đối thủ đi ngang nộp 2tr (2p: 1tr+1tr)',hi:'#fb7185',lo:'#c2410c',tint:0xff9c7d,roleCol:'#ec4899'},
+    {id:8,power:'police',name:'Cảnh Sát GT',short:'CSGT',role:'Khống chế',tag:'GT',icon:'👮',skill:'Thổi Nồng Độ',hint:'Nhốt Hỏa Lò ≤12 ô (+1tr lượt lẻ)',tip:'Miễn chốt +2tr · +1tr tiền phạt tù',hi:'#facc15',lo:'#1d4ed8',tint:0xffe066,roleCol:'#eab308'},
   ]
   const get=id=>list[id]||list[0]
   const face=(id,x,y,w)=>put('face'+get(id).id,x,y,w)
@@ -202,7 +202,7 @@ function localView(){
   if(h?.stage==='raise')me=h.actor
   if(r?.stage==='pick')me=r.picks[0]===null?r.a:r.b
   cover=h?.stage==='bet'||h?.stage==='peek'||r?.stage==='pick'
-  stake=1;rpsExtra=0
+  stake=PhoRules.unit;rpsExtra=0
   receive(structuredClone(PhoGame.view(g,me)))
 }
 function receive(snapshot){
@@ -221,7 +221,7 @@ function receive(snapshot){
   closeAt=now+game.ms
   const same=old&&old.rev===game.rev&&old.turn===game.turn
   if(!same){
-    aim=null;menu='';building=false;stake=1;rpsExtra=0
+    aim=null;menu='';building=false;stake=PhoRules.unit;rpsExtra=0
     picking=game.phase==='choose'
     rolling=travel=null
     player=game.pos[game.current]
@@ -231,7 +231,7 @@ function receive(snapshot){
     }
     if(!old||old.turn!==game.turn||rolling||old.phase==='pick')overview()
     else setCamera()
-    guide.textContent=rolling?'Đang tung xúc xắc':'P'+(game.current+1)+' · '+stops[player].name+' · '+game.bank[game.current]+' vàng'
+    guide.textContent=rolling?'Đang tung xúc xắc':'P'+(game.current+1)+' · '+stops[player].name+' · '+PhoRules.money(game.bank[game.current])
   }
   dirty=true
 }
@@ -279,13 +279,13 @@ function playAction(key){
   }
   if(cover){if(key==='show')cover=false;return}
   if(game.phase==='hoa'){
-    if(key.startsWith('stake'))stake=Number(key.slice(5))
+    if(key.startsWith('stake'))stake=Number(key.slice(5))*PhoRules.unit
     if(['tai','xiu','skip'].includes(key))submit('bet',{side:key==='skip'?-1:Number(key==='tai'),n:key==='skip'?0:stake})
     if(['keep','fold','stop','add','resume'].includes(key))submit(key)
     return
   }
   if(game.phase==='rps'){
-    if(/^rpsExtra[0-2]$/.test(key)){rpsExtra=Number(key.slice(8));dirty=true;return}
+    if(/^rpsExtra[0-2]$/.test(key)){rpsExtra=Number(key.slice(8))*PhoRules.unit;dirty=true;return}
     if(/^rps[0-2]$/.test(key))submit('rps',{move:Number(key.slice(3)),extra:rpsExtra})
     if(key==='resume')submit('resume')
     return

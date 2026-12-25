@@ -2,11 +2,12 @@
 const PhoGame=(()=>{
   const R=typeof module==='undefined'?PhoRules:require('./rules.js')
   const H=typeof module==='undefined'?PhoHoa:require('./hoa.js')
+  const U=R.unit
   const cards=['bomb','chicken','banana','swap','magnet','cuff','shield']
   const draws=[6,15,21,36,44,46,57,63],events=[9,16,24],hoaTiles=[13,26,39,53],jailTile=48
   const isPolice=(g,i)=>g.hero[i]===8
   const policeOf=(g,skip)=>seats(g).find(k=>k!==skip&&isPolice(g,k))??-1
-  const bailCost=(g,i)=>isPolice(g,i)?0:2
+  const bailCost=(g,i)=>isPolice(g,i)?0:2*U
   const round=g=>1+Math.floor(g.turn/g.count)
   const distance=(x,y)=>Math.min((x-y+64)%64,(y-x+64)%64)
   const seats=g=>g.bank.map((_,i)=>i).filter(i=>!g.out[i])
@@ -101,49 +102,49 @@ const PhoGame=(()=>{
     g.spent=true
     g.notice={kind,k:i}
     if(!selfOk)g.notice.target=t
-    if(kind==='reverse'){g.reverse=true;g.bank[i]+=g.uses[i]%2?3:2}
+    if(kind==='reverse'){g.reverse=true;g.bank[i]+=(g.uses[i]%2?3:2)*U}
     if(kind==='deal'){
       if(g.owner[t]===-1)g.owner[g.deal=t]=i
       else g.house[g.deal=t]=Number(g.house[t])+1
     }
     if(kind==='donate'){
       const rich=seats(g).filter(k=>k!==i&&g.bank[k]>0).sort((a,b)=>g.bank[b]-g.bank[a])
-      if(rich.length&&(g.count>2?g.uses[i]%2===1:g.uses[i]===1)&&hit(g,rich[0]))g.bank[rich[0]]--
-      g.bank[i]+=2
+      if(rich.length&&(g.count>2?g.uses[i]%2===1:g.uses[i]===1)&&hit(g,rich[0]))g.bank[rich[0]]-=Math.min(U,g.bank[rich[0]])
+      g.bank[i]+=2*U
     }
     if(kind==='rob'){
       if(hit(g,t)){
         g.robbed[i]=t
-        const amount=Math.min(g.count===2?2:3,g.bank[t])
+        const amount=Math.min((g.count===2?2:3)*U,g.bank[t])
         g.bank[t]-=amount;g.bank[i]+=amount;g.took=t
       }
     }
     if(kind==='scare'){
-      if(g.count===2)g.bank[i]++
+      if(g.count===2)g.bank[i]+=U
       if(hit(g,t)){
         g.robbed[i]=t
         g.pos[t]=(g.pos[t]-3+64)%64
-        const amount=Math.min(g.count===2?1:2,g.bank[t])
-        g.bank[t]-=amount;g.bank[i]+=amount+(g.count>2?1:0);g.took=t
+        const amount=Math.min((g.count===2?1:2)*U,g.bank[t])
+        g.bank[t]-=amount;g.bank[i]+=amount+(g.count>2?U:0);g.took=t
       }
     }
-    if(kind==='cap5'){g.bank[i]+=2;g.cap[i]=true}
+    if(kind==='cap5'){g.bank[i]+=2*U;g.cap[i]=true}
     if(kind==='hustle'){
       g.discount[i]=true
       if(!selfOk){
-        if(hit(g,t)){const amount=Math.min(1,g.bank[t]);g.bank[t]-=amount;g.bank[i]+=amount}
+        if(hit(g,t)){const amount=Math.min(U,g.bank[t]);g.bank[t]-=amount;g.bank[i]+=amount}
       }else if(!g.owner.some((o,x)=>o===i&&Number(g.house[x])<2)){
-        g.bank[i]++
+        g.bank[i]+=U
       }
     }
     if(kind==='feast'){
-      if(!selfOk){g.feast[i]=t;g.bank[i]++}
-      else g.bank[i]+=2
+      if(!selfOk){g.feast[i]=t;g.bank[i]+=U}
+      else g.bank[i]+=2*U
     }
     if(kind==='police'&&hit(g,t)){
       g.robbed[i]=t
       g.pos[t]=jailTile;g.jail[t]=1
-      const fine=(g.count>2?g.uses[i]%2===1:g.uses[i]===1)?Math.min(1,g.bank[t]):0
+      const fine=(g.count>2?g.uses[i]%2===1:g.uses[i]===1)?Math.min(U,g.bank[t]):0
       g.bank[t]-=fine;g.bank[i]+=fine;g.took=t
     }
     if(kind==='bomb'&&hit(g,g.owner[t]))g.house[t]=Math.max(0,Number(g.house[t])-1)
@@ -153,7 +154,7 @@ const PhoGame=(()=>{
     if(kind==='cuff'&&hit(g,t)){g.pos[t]=jailTile;g.jail[t]=1}
     if(kind==='magnet'&&hit(g,t)){
       g.pos[t]=nearestLot(g,t)
-      g.bank[i]+=R.pay(g,t,1)
+      g.bank[i]+=R.pay(g,t,U)
     }
     return true
   }
@@ -167,9 +168,9 @@ const PhoGame=(()=>{
           g.feast[o]=-1
           if(hit(g,i)){
             const landingHouse=j===m.steps&&g.owner[m.end]===o&&Number(g.house[m.end])>0
-            const fee=landingHouse?1:g.count===2?1:2
+            const fee=(landingHouse?1:g.count===2?1:2)*U
             const paid=R.pay(g,i,fee)
-            g.bank[o]+=paid+(g.count===2?1:0)
+            g.bank[o]+=paid+(g.count===2?U:0)
             m.feast={owner:o,tile:m.end,paid}
           }
         }
@@ -181,12 +182,12 @@ const PhoGame=(()=>{
       }
       if(dir===1&&m.end===32)g.lapReady[i]=true
       if(dir===1&&m.end===0&&g.lapReady[i]){
-        m.lap=g.count===4?2:3;g.lapReady[i]=false
+        m.lap=(g.count===4?2:3)*U;g.lapReady[i]=false
       }
     }
     if(m.victim!==-1&&near&&cash){
       if(near.nearest>m.steps||!hit(g,m.victim)){m.victim=-1;m.stolen=0}
-      else if(g.count>2&&near.nearest===m.steps)m.stolen=Math.min(2,cash[m.victim])
+      else if(g.count>2&&near.nearest===m.steps)m.stolen=Math.min(2*U,cash[m.victim])
     }
     if(g.reverse)m.landRent=m.houseRent=m.villaRent=0
     g.phase='moving'
@@ -194,11 +195,11 @@ const PhoGame=(()=>{
     const end=m.end
     if(end===62||draws.includes(end))m.drew=draw(g,i,rng)
     if(events.includes(end)){
-      m.event=rng()<.5?-1:1
+      m.event=rng()<.5?-U:U
       g.bank[i]=Math.max(0,g.bank[i]+m.event)
     }
     if(end===jailTile){
-      if(isPolice(g,i)){g.bank[i]+=2;m.policeDuty=2}
+      if(isPolice(g,i)){g.bank[i]+=2*U;m.policeDuty=2*U}
       else if(hit(g,i)){g.jail[i]=1;m.jailed=true}
     }
     if(end===7&&!shield(g,i))g.guard[i]=true
@@ -237,7 +238,7 @@ const PhoGame=(()=>{
     if(g.bank[i]<cost)return false
     g.bank[i]-=cost
     const cop=cost>0?policeOf(g,i):-1
-    const copGain=cop>=0?1:0
+    const copGain=cop>=0?U:0
     if(cop>=0)g.bank[cop]+=copGain
     g.jail[i]=0
     g.notice={kind:'bail',k:i,cost,cop,copGain}
@@ -251,12 +252,12 @@ const PhoGame=(()=>{
     if(a>=5){
       g.jail[i]=0
       const m=g.last={mode:'E',a,b:0,steps:a,end:(x+a)%64,victim:-1,stolen:0,bonus:0,lap:0,
-        price:2,landRent:1,houseRent:3,villaRent:5,at:now,dir:1,start:x,seq:g.turn,stopped:false,escaped:true}
+        price:2*U,landRent:U,houseRent:3*U,villaRent:5*U,at:now,dir:1,start:x,seq:g.turn,stopped:false,escaped:true}
       stepWalk(g,m,i,x,1,now,rng)
       return true
     }
     const cop=policeOf(g,i)
-    if(cop>=0)g.bank[cop]+=1
+    if(cop>=0)g.bank[cop]+=U
     g.last={mode:'E',a,b:0,steps:0,start:x,end:x,dir:1,at:now,seq:g.turn,lap:0,stopped:false,escaped:false,jailedTurn:true,cop}
     g.notice=null;g.phase='manage';g.until=now+10000
     return true
@@ -301,14 +302,14 @@ const PhoGame=(()=>{
       const diff=(m0-m1+3)%3
       if(diff===0){
         r.winner=-1
-        g.bank[r.a]+=1;g.bank[r.b]+=1
-        r.delta[r.a]=1;r.delta[r.b]=1
+        g.bank[r.a]+=U;g.bank[r.b]+=U
+        r.delta[r.a]=U;r.delta[r.b]=U
       }else{
         const win=diff===1?r.a:r.b,lose=diff===1?r.b:r.a
         r.winner=win
-        const stake=1+r.matched
+        const stake=U+r.matched
         const paid=Math.min(g.bank[lose],stake)
-        const reward=Math.max(1,paid)
+        const reward=Math.max(U,paid)
         g.bank[lose]-=paid;g.bank[win]+=reward
         r.delta[lose]=paid?-paid:0;r.delta[win]=reward
       }
@@ -321,8 +322,8 @@ const PhoGame=(()=>{
         if(a.op!=='rps'||(i!==r.a&&i!==r.b))return false
         const s=i===r.a?0:1
         if(r.picks[s]!==null||![0,1,2].includes(a.move))return false
-        const extra=a.extra??0,maxExtra=Math.min(2,Math.max(0,g.bank[i]-1))
-        if(!Number.isInteger(extra)||extra<0||extra>maxExtra)return false
+        const extra=a.extra??0,maxExtra=Math.min(2*U,Math.max(0,g.bank[i]-U))
+        if(!Number.isInteger(extra)||extra<0||extra%U!==0||extra>maxExtra)return false
         r.picks[s]=a.move;r.extra[s]=extra
         if(r.picks.includes(null))return true // keep rev stable for concurrent sealed picks
         settle(g,now,rng)
@@ -384,7 +385,7 @@ const PhoGame=(()=>{
         if(lots.owner[t]!==g.owner[t])assets.push({tile:t,type:'land',added:g.owner[t]!==-1})
       }
       record(g,i,a.op,before,tile,assets,a.card)
-      if(a.op==='card'&&g.notice?.kind==='magnet'&&g.bank[i]>before[i])g.stats[i].fees++
+      if(a.op==='card'&&g.notice?.kind==='magnet'&&g.bank[i]>before[i])g.stats[i].fees+=g.bank[i]-before[i]
     }
     return true
   }
@@ -419,8 +420,8 @@ const PhoGame=(()=>{
             if(other>=0&&other!==i){
               const lv=Number(g.house[t])
               let fee=lv===2?g.last.villaRent:lv?g.last.houseRent:g.last.landRent
-              if(fee>0&&R.hasCombo(g,t)){fee+=1;g.last.combo=true}
-              if(g.cap[i]&&fee>1){g.cap[i]=false;fee=1;g.last.capped=true}
+              if(fee>0&&R.hasCombo(g,t)){fee+=U;g.last.combo=true}
+              if(g.cap[i]&&fee>U){g.cap[i]=false;fee=U;g.last.capped=true}
               g.last.rent=R.pay(g,i,fee)
               g.bank[other]+=g.last.rent
             }

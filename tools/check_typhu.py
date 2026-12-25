@@ -154,10 +154,10 @@ try:
             tap('buy')
             tap('build')
             tap('tile4')
-            assert p.evaluate('game.bank[0]===6 && game.house[4]')
+            assert p.evaluate('game.bank[0]===6000 && game.house[4]')
             tap('done')
             tap('go1')
-            assert p.evaluate('game.last.rent')==(2 if seats==2 else 1)
+            assert p.evaluate('game.last.rent')==(2000 if seats==2 else 1000)
             assert p.evaluate("game.phase==='rps'")
             for mv in ['rps0','rps1']:
                 if p.evaluate('cover'):tap('show')
@@ -216,7 +216,7 @@ try:
         for i in range(4):
             tap('show')
             tap('keep' if i!=2 else 'fold')
-        assert p.evaluate('game.hoa.delta')==[6,-6,-1,-3]
+        assert p.evaluate('game.hoa.delta')==[6000,-6000,-1500,-3000]
         p.screenshot(path=out/'hoa.jpg',quality=94)
         tap('resume')
         tap('done')
@@ -241,7 +241,7 @@ try:
         tap('helpTab1')
         tap('close')
         assert p.evaluate('!Book.open')
-        setup("localGame=PhoGame.start(4,0,0);localGame.hero=[0,1,2,3];localGame.phase='manage';localGame.turn=4;localGame.pos=[5,7,10,0];localGame.last={steps:2,price:2,end:5}")
+        setup("localGame=PhoGame.start(4,0,0);localGame.hero=[0,1,2,3];localGame.phase='manage';localGame.turn=4;localGame.pos=[5,7,10,0];localGame.last={steps:2,price:2000,end:5}")
         done_pt=p.evaluate("(()=>{const r=regions.find(r=>r.action==='done');return [r.x,r.y]})()")
         p.emulate_media(reduced_motion='no-preference')
         p.evaluate("TownFx.triggerCutin('luck','TEST','Sub',0,-1,performance.now())")

@@ -1,18 +1,20 @@
 // Only the server (or the local hot-seat controller) owns the complete bowl.
 const PhoHoa=(()=>{
+  const U=1000,S=500
   const sum=a=>a.reduce((x,y)=>x+y,0)
   function split(offers,money){
     const n=offers.length
     if(!n)return []
-    const room=sum(offers)-n
-    if(room===0 || money<=n)return offers.map(()=>1)
+    const room=sum(offers)-n*U
+    if(room<=0 || money<=n*U)return offers.map(()=>U)
     if(money>=sum(offers))return offers.slice()
-    const products=offers.map(x=>(x-1)*(money-n))
-    let values=products.map(x=>1+Math.floor(x/room))
+    const extraQ=Math.floor((money-n*U)/S)
+    const products=offers.map(x=>(x-U)*extraQ)
+    const q=products.map(x=>Math.floor(x/room))
     const order=products.map((v,i)=>[i,v%room]).sort((a,b)=>b[1]-a[1])
-    const left=money-sum(values)
-    for(let i=0;i<left;i++)values[order[i][0]]++
-    return values
+    const left=extraQ-sum(q)
+    for(let i=0;i<left;i++)q[order[i][0]]++
+    return q.map(v=>U+v*S)
   }
   function open(g,now,rng){
     const order=g.bank.map((_,i)=>i)
@@ -21,7 +23,7 @@ const PhoHoa=(()=>{
       ;[order[j],order[k]]=[order[k],order[j]]
     }
     g.phase='hoa'
-    g.hoa={stage:'bet',order,bets:g.bank.map((v,i)=>g.out[i]||!v?{side:-1,n:0}:null),
+    g.hoa={stage:'bet',order,bets:g.bank.map((v,i)=>g.out[i]||v<U?{side:-1,n:0}:null),
       paid:g.bank.map(()=>0),pending:-1,actor:-1,dice:[],fold:[],delta:[]}
     g.until=now+15000
     if(g.online){
@@ -46,7 +48,7 @@ const PhoHoa=(()=>{
       const costs=split(players.map(i=>h.bets[i].n),totals[1-d])
       players.forEach((i,j)=>{h.paid[i]=costs[j];g.bank[i]-=costs[j]})
     })
-    h.queue=[0,1].map(d=>g.bank.map((_,i)=>i).filter(i=>h.bets[i].side===d&&g.bank[i]>=3&&!g.out[i]))
+    h.queue=[0,1].map(d=>g.bank.map((_,i)=>i).filter(i=>h.bets[i].side===d&&g.bank[i]>=3*U&&!g.out[i]))
     h.side=totals[0]===totals[1]?Math.floor(rng()*2):Number(totals[1]<totals[0])
     h.stage='raise';g.until=now+20000
     advance(g,now,rng)
@@ -60,10 +62,10 @@ const PhoHoa=(()=>{
   }
   function peek(g,now,rng){
     const h=g.hoa
-    if(h.pending>=0)g.bank[h.pending]+=3
+    if(h.pending>=0)g.bank[h.pending]+=3*U
     h.pending=h.actor=-1
     h.dice=Array.from({length:3},()=>1+Math.floor(rng()*6))
-    h.fold=h.paid.map((n,i)=>n<=1||g.out[i]?false:null)
+    h.fold=h.paid.map((n,i)=>n<=U||g.out[i]?false:null)
     h.stage='peek';g.until=now+12000
     if(!h.fold.includes(null))settle(g,now)
   }
@@ -73,7 +75,7 @@ const PhoHoa=(()=>{
     h.win=Number(sum(h.dice)>10)
     h.fold=h.fold.map(Boolean)
     const winners=h.order.filter(i=>!h.fold[i]&&h.bets[i].side===h.win)
-    h.delta=h.paid.map((n,i)=>h.fold[i]?-Math.floor(n/2):winners.includes(i)?0:-n)
+    h.delta=h.paid.map((n,i)=>h.fold[i]?-Math.floor(n/2/S)*S:winners.includes(i)?0:-n)
     const profits=split(winners.map(i=>h.paid[i]),-sum(h.delta))
     winners.forEach((i,j)=>h.delta[i]=profits[j])
     h.delta.forEach((d,i)=>g.bank[i]+=h.paid[i]+d)
@@ -83,7 +85,7 @@ const PhoHoa=(()=>{
     if(h.stage==='shake')return false
     if(h.stage==='bet'){
       if(a.op!=='bet'||h.bets[i]||![-1,0,1].includes(a.side)||!Number.isInteger(a.n)||
-        (a.side<0?a.n!==0:a.n<1||a.n>3||a.n>g.bank[i]))return false
+        (a.side<0?a.n!==0:a.n<U||a.n>3*U||a.n%U!==0||a.n>g.bank[i]))return false
       h.bets[i]={side:a.side,n:a.n}
       if(h.bets.includes(null))return true // keep rev stable for concurrent sealed submissions
       match(g,now,rng)
@@ -92,10 +94,10 @@ const PhoHoa=(()=>{
       const q=h.queue[h.side]
       q.shift()
       if(a.op==='add'){
-        g.bank[i]-=3
-        if(g.bank[i]>=3)q.push(i)
+        g.bank[i]-=3*U
+        if(g.bank[i]>=3*U)q.push(i)
         if(h.pending<0)h.pending=i
-        else {h.paid[h.pending]+=3;h.paid[i]+=3;h.pending=-1}
+        else {h.paid[h.pending]+=3*U;h.paid[i]+=3*U;h.pending=-1}
         h.side=1-h.side
       }
       advance(g,now,rng)

@@ -2,6 +2,7 @@
 // Pure content & copy layer for TownFx: cut-in themes, card/tile lore, roll summaries, event descriptions.
 const TownLore=(()=>{
   const {stops}=PhoViet
+  const U=PhoRules.unit,$=PhoRules.money,$s=PhoRules.moneySigned
   const cardShort={shield:'Khiên',bomb:'Bom',chicken:'Hóa gà',banana:'Vỏ chuối',swap:'Đổi chỗ',magnet:'Nam châm',cuff:'Còng Số 8'}
   const cutTheme={
     redSteal:{top:'#e11d48',bot:'#7f1028',acc:'#ffde59',icon:'impact',shake:true,jolt:true,coins:1,sfx:'clash',dur:2550},
@@ -42,37 +43,37 @@ const TownLore=(()=>{
     chicken:{kind:'cardDraw',title:'BỐC THẺ HÓA GÀ!',sub:'Ép đối thủ đi 1 viên & khóa chiêu lượt tới',icon:'propchicken'},
     banana:{kind:'cardDraw',title:'BỐC VỎ CHUỐI!',sub:'Đặt bẫy chặn bước người đi qua đầu tiên',icon:'propbanana'},
     swap:{kind:'cardDraw',title:'BỐC THẺ ĐỔI CHỖ!',sub:'Đổi vị trí với 1 đối thủ bất kỳ',icon:'propswap'},
-    magnet:{kind:'cardDraw',title:'BỐC NAM CHÂM!',sub:'Kéo đối thủ về đất mình gần nhất · thu 1v',icon:'propmagnet'},
+    magnet:{kind:'cardDraw',title:'BỐC NAM CHÂM!',sub:'Kéo đối thủ về đất mình gần nhất · thu 1tr',icon:'propmagnet'},
     cuff:{kind:'cardDraw',title:'BỐC CÒNG SỐ 8!',sub:'Áp giải 1 đối thủ vào Nhà tù Hỏa Lò',icon:'propcuff'},
   }
   // Short, punchy Vietnamese meme stories tied to each real landmark event tile.
   const eventLore={
     9:{
-      goodTitle:'SẦM SƠN ĐƯỢC MÙA! +1V',
-      good:who=>who+' tắm biển Sầm Sơn gặp quán quen, ăn ngon lại nhặt được +1 đồng!',
-      badTitle:'CHẶT CHÉM SẦM SƠN! -1V',
-      bad:who=>who+' ăn hải sản Sầm Sơn quên hỏi giá, bị chặt đẹp mất 1 đồng!',
-      toastGood:'Gặp quán quen Sầm Sơn · +1v',toastBad:'Ăn hải sản Sầm Sơn quên hỏi giá · -1v',
-      badge:'Biển Sầm Sơn ±1v',
-      rule:'Ăn hải sản Sầm Sơn: gặp quán quen +1 đồng, quên hỏi giá bị chặt -1 đồng!',
+      goodTitle:'SẦM SƠN ĐƯỢC MÙA! +1TR',
+      good:who=>who+' tắm biển Sầm Sơn gặp quán quen, ăn ngon lại nhặt được +1tr!',
+      badTitle:'CHẶT CHÉM SẦM SƠN! -1TR',
+      bad:who=>who+' ăn hải sản Sầm Sơn quên hỏi giá, bị chặt đẹp mất 1tr!',
+      toastGood:'Gặp quán quen Sầm Sơn · +1tr',toastBad:'Ăn hải sản Sầm Sơn quên hỏi giá · −1tr',
+      badge:'Biển Sầm Sơn ±1tr',
+      rule:'Ăn hải sản Sầm Sơn: gặp quán quen +1tr, quên hỏi giá bị chặt −1tr!',
     },
     16:{
-      goodTitle:'VỀ GA GẶP BẠN! +1V',
-      good:who=>who+' ghé Ga Hà Nội gặp bạn cũ mời trà đá, lì xì luôn +1 đồng!',
-      badTitle:'TRỄ TÀU GA HÀ NỘI! -1V',
-      bad:who=>who+' mải check-in đường tàu nên lỡ chuyến, tốn 1 đồng mua vé mới!',
-      toastGood:'Gặp bạn cũ ở Ga Hà Nội · +1v',toastBad:'Mải chụp ảnh lỡ tàu Ga Hà Nội · -1v',
-      badge:'Ga Hà Nội ±1v',
-      rule:'Chờ tàu ở Ga Hà Nội: gặp đồng hương +1 đồng, mải sống ảo lỡ tàu -1 đồng!',
+      goodTitle:'VỀ GA GẶP BẠN! +1TR',
+      good:who=>who+' ghé Ga Hà Nội gặp bạn cũ mời trà đá, lì xì luôn +1tr!',
+      badTitle:'TRỄ TÀU GA HÀ NỘI! -1TR',
+      bad:who=>who+' mải check-in đường tàu nên lỡ chuyến, tốn 1tr mua vé mới!',
+      toastGood:'Gặp bạn cũ ở Ga Hà Nội · +1tr',toastBad:'Mải chụp ảnh lỡ tàu Ga Hà Nội · −1tr',
+      badge:'Ga Hà Nội ±1tr',
+      rule:'Chờ tàu ở Ga Hà Nội: gặp đồng hương +1tr, mải sống ảo lỡ tàu −1tr!',
     },
     24:{
-      goodTitle:'XE BUÝT VIP! +1V',
-      good:who=>who+' bắt trúng chuyến xe buýt máy lạnh có ghế, nhặt lộc +1 đồng!',
-      badTitle:'TẮC ĐƯỜNG HÀ NỘI! -1V',
-      bad:who=>who+' đợi xe buýt 45 phút tắc cứng, cay quá đặt xe ôm mất 1 đồng!',
-      toastGood:'Bắt trúng xe buýt VIP · +1v',toastBad:'Tắc đường gọi xe ôm gấp · -1v',
-      badge:'Trạm xe buýt ±1v',
-      rule:'Đứng trạm giờ tan tầm: hên bắt xe VIP +1 đồng, xui tắc đường gọi xe ôm -1 đồng!',
+      goodTitle:'XE BUÝT VIP! +1TR',
+      good:who=>who+' bắt trúng chuyến xe buýt máy lạnh có ghế, nhặt lộc +1tr!',
+      badTitle:'TẮC ĐƯỜNG HÀ NỘI! -1TR',
+      bad:who=>who+' đợi xe buýt 45 phút tắc cứng, cay quá đặt xe ôm mất 1tr!',
+      toastGood:'Bắt trúng xe buýt VIP · +1tr',toastBad:'Tắc đường gọi xe ôm gấp · −1tr',
+      badge:'Trạm xe buýt ±1tr',
+      rule:'Đứng trạm giờ tan tầm: hên bắt xe VIP +1tr, xui tắc đường gọi xe ôm −1tr!',
     },
   }
   const drawLore={
@@ -100,21 +101,21 @@ const TownLore=(()=>{
     if(move.stopped)parts.push('Dính vỏ chuối')
     if(move.jailedTurn)parts.push('Vượt ngục trượt (ra '+move.a+') · Ở lại Hỏa Lò')
     if(move.escaped)parts.push('Vượt ngục thành công (+'+move.steps+' ô)')
-    if(move.policeDuty)parts.push('CSGT trực chốt · +'+move.policeDuty+'v')
+    if(move.policeDuty)parts.push('CSGT trực chốt · +'+$(move.policeDuty))
     if(move.jailed)parts.push('Dính Chốt CSGT · Vào Hỏa Lò!')
-    if(move.stolen>0)parts.push('Cướp +'+move.stolen+'v'+(move.victim>=0?' '+seatName(move.victim):''))
-    if(move.bonus>0)parts.push('Thưởng +'+move.bonus+'v')
-    if(move.lap>0)parts.push('Lĩnh lương qua Xuất phát +'+move.lap+'v')
-    if(move.end===42)parts.push('Cụ Rùa ban lộc Tháp Rùa +3v')
-    if(move.end===30)parts.push('Lạc động bàn tơ Trần Duy Hưng -2v')
+    if(move.stolen>0)parts.push('Cướp +'+$(move.stolen)+(move.victim>=0?' '+seatName(move.victim):''))
+    if(move.bonus>0)parts.push('Thưởng +'+$(move.bonus))
+    if(move.lap>0)parts.push('Lĩnh lương qua Xuất phát +'+$(move.lap))
+    if(move.end===42)parts.push('Cụ Rùa ban lộc Tháp Rùa +3tr')
+    if(move.end===30)parts.push('Lạc động bàn tơ Trần Duy Hưng −2tr')
     if(move.event){
       const ev=eventLore[move.end]
-      parts.push(ev?(move.event>0?ev.toastGood:ev.toastBad):(move.event>0?'Sự kiện +1v':'Sự kiện -1v'))
+      parts.push(ev?(move.event>0?ev.toastGood:ev.toastBad):'Sự kiện '+$s(move.event))
     }
-    if(move.feast)parts.push('Mâm Siêu To -'+move.feast.paid+'v'+(move.feast.owner>=0?' ('+seatName(move.feast.owner)+')':''))
+    if(move.feast)parts.push('Mâm Siêu To −'+$(move.feast.paid)+(move.feast.owner>=0?' ('+seatName(move.feast.owner)+')':''))
     if(move.rent!==undefined){
       const o=g.owner[move.end]
-      parts.push(move.rent>0?'Thuê -'+move.rent+'v'+(o>=0?' ('+seatName(o)+')':'')+(move.combo?' · Độc quyền +1v':''):'Miễn thuê')
+      parts.push(move.rent>0?'Thuê −'+$(move.rent)+(o>=0?' ('+seatName(o)+')':'')+(move.combo?' · Độc quyền +1tr':''):'Miễn thuê')
     }
     if(g.notice?.kind==='shield')
       parts.push(g.notice.k===g.current?'Khiên đỡ bẫy':seatName(g.notice.k)+' đỡ Khiên')
@@ -131,14 +132,14 @@ const TownLore=(()=>{
     if(PhoGame.hoaTiles.includes(move.end)&&!g.hoa)parts.push('Chiếu Hoa đang nghỉ 1 vòng')
     if(!parts.length){
       const bp=PhoRules.buyPrice(g)
-      if(PhoRules.canBuy(g))parts.push('Đất trống · Mua '+bp+'v')
+      if(PhoRules.canBuy(g))parts.push('Đất trống · Mua '+$(bp))
       else if(g.owner[move.end]===g.current)parts.push(g.current===me?'Đất của bạn':'Đất của '+seatName(g.current))
-      else if(PhoRules.plots[move.end]&&g.owner[move.end]===-1)parts.push('Đất trống (cần '+bp+'v)')
-      else parts.push('An toàn · Còn '+g.bank[g.current]+'v')
+      else if(PhoRules.plots[move.end]&&g.owner[move.end]===-1)parts.push('Đất trống (cần '+$(bp)+')')
+      else parts.push('An toàn · Còn '+$(g.bank[g.current]))
     }
     const lastLog=g.history?.at(-1)
     const net=lastLog?.kind==='roll'&&lastLog.turn===g.turn?lastLog.delta[g.current]:
-      (move.stolen||0)+(move.bonus||0)+(move.lap||0)+(move.end===42?3:0)+(move.event||0)-(move.end===30?2:0)-(move.rent||0)-(move.feast?.paid||0)
+      (move.stolen||0)+(move.bonus||0)+(move.lap||0)+(move.end===42?3*U:0)+(move.event||0)-(move.end===30?2*U:0)-(move.rent||0)-(move.feast?.paid||0)
     const tone=move.stopped||move.jailed||move.jailedTurn||move.feast?.paid>0||net<0?'bad':net>0||move.drew||move.policeDuty||move.escaped||move.end===7||move.end===54||g.phase==='swap'||g.phase==='fly'?'good':'neutral'
     const text=parts.join(' · ')
     return {mode:move.mode,theme,sub:g.current===me?text:seatName(g.current)+': '+text,tone}
@@ -154,14 +155,14 @@ const TownLore=(()=>{
         const cnt=PhoRules.districtCount(g,o,tile),combo=cnt>=3
         badge=(combo?'★ ':'')+(built===2?'Nhà cấp 2 · ':built?'Nhà của ':'Đất của ')+seatName(o)
         badgeCol=Book.colors[o]||'#1b6b94'
-        const baseRule=built===2?'Thuê 5v (tung Xanh còn '+(duel?4:3)+'v) · Giá trị +6 điểm':
-          built?'Thuê 3v (tung Xanh còn '+(duel?2:1)+'v) · Nâng cấp 2 tốn 3v · +4 điểm':
-          'Thuê 1v (tung Xanh miễn thuê) · Xây nhà 2v · +2 điểm'
-        rule=baseRule+' · Khu '+stop.district+' ('+cnt+'/5'+(combo?' · Độc quyền +1v thuê!':', đủ 3 ô +1v thuê')+')'
+        const baseRule=built===2?'Thuê 5tr (tung Xanh còn '+(duel?'4tr':'3tr')+') · Tài sản +6tr':
+          built?'Thuê 3tr (tung Xanh còn '+(duel?'2tr':'1tr')+') · Nâng cấp 2 tốn 3tr · +4tr':
+          'Thuê 1tr (tung Xanh miễn thuê) · Xây nhà 2tr · +2tr'
+        rule=baseRule+' · Khu '+stop.district+' ('+cnt+'/5'+(combo?' · Độc quyền +1tr thuê!':', đủ 3 ô +1tr thuê')+')'
       }else{
         badge='Đất trống'
         badgeCol='#15803d'
-        rule='Mua 2v (tung Xanh chỉ 1v) · Xây 2v / Cấp 2: 3v · Đủ 3 ô khu '+stop.district+' +1v thuê'
+        rule='Mua 2tr (tung Xanh chỉ 1tr) · Xây 2tr / Cấp 2: 3tr · Đủ 3 ô khu '+stop.district+' +1tr thuê'
       }
     }else if(PhoGame.hoaTiles.includes(tile)){
       const ready=PhoGame.round(g)>g.lastHoa+1
@@ -169,9 +170,9 @@ const TownLore=(()=>{
       badgeCol=ready?'#cf1e44':'#5b6f87'
       rule='Trải chiếu hoa hô cả bàn lắc bát Tài/Xỉu · 4 bước · Nghỉ 1 vòng giữa 2 sới'
     }else if(tile===0){
-      const lap=g.count===4?2:3
-      badge='Lĩnh lương +'+lap+'v';badgeCol='#d97706'
-      rule='Đi trọn 1 vòng phố Việt (qua Ô 33 Sân bay) về tới đây lĩnh ngay +'+lap+' đồng'
+      const lap=$(g.count===4?2*U:3*U)
+      badge='Lĩnh lương +'+lap;badgeCol='#d97706'
+      rule='Đi trọn 1 vòng phố Việt (qua Ô 33 Sân bay) về tới đây lĩnh ngay +'+lap
     }else if(tile===7){
       badge='Buff Khiên 36';badgeCol='#0284c7'
       rule='Uống ly rau má giải nhiệt, nhận ngay 1 Khiên tự đỡ đòn phá đám & vỏ chuối'
@@ -179,14 +180,14 @@ const TownLore=(()=>{
       badge='Chạy tàu đổi chỗ';badgeCol='#1d4ed8'
       rule='Còi tàu hú tới nơi! Nhanh chân đổi vị trí với 1 đối thủ bất kỳ (Khiên đỡ được)'
     }else if(tile===30){
-      badge='Động bàn tơ −2v';badgeCol='#be123c'
-      rule='Lạc vào phố đèn hồng Trần Duy Hưng, rút ví bay 2 đồng (không phải bán nhà)'
+      badge='Động bàn tơ −2tr';badgeCol='#be123c'
+      rule='Lạc vào phố đèn hồng Trần Duy Hưng, rút ví bay 2tr (không phải bán nhà)'
     }else if(tile===32){
       badge='Bay thương gia';badgeCol='#0369a1'
       rule='Ra Nội Bài bay thẳng tới ô bất kỳ · Mở khóa thưởng lĩnh lương qua Xuất phát'
     }else if(tile===42){
-      badge='Cụ Rùa độ +3v';badgeCol='#ca8a04'
-      rule='Ghé Tháp Rùa xin vía, Cụ Rùa ban ngay +3 đồng lộc trời cho từ ngân hàng'
+      badge='Cụ Rùa độ +3tr';badgeCol='#ca8a04'
+      rule='Ghé Tháp Rùa xin vía, Cụ Rùa ban ngay +3tr lộc trời cho từ ngân hàng'
     }else if(tile===54){
       badge='Vùng an toàn';badgeCol='#b45309'
       rule='Vào Lăng Bác nghiêm trang, đố ai dám cướp hay quăng thẻ phá tới lượt sau'
@@ -195,10 +196,10 @@ const TownLore=(()=>{
       rule=drawLore[tile]?.rule||'Rút ngẫu nhiên 1 thẻ phá đám (giữ tối đa 2 thẻ trên tay)'
     }else if(tile===PhoGame.jailTile){
       badge='Chốt CSGT · Hỏa Lò';badgeCol='#b91c1c'
-      rule='Dừng đây bị áp giải vào Hỏa Lò (Khiên đỡ được) · Ra tù: nộp 2v hoặc tung 5–6 · CSGT trực chốt nhận +2v!'
+      rule='Dừng đây bị áp giải vào Hỏa Lò (Khiên đỡ được) · Ra tù: nộp 2tr hoặc tung 5–6 · CSGT trực chốt nhận +2tr!'
     }else if(PhoGame.events.includes(tile)){
-      badge=eventLore[tile]?.badge||'Sự kiện ±1v';badgeCol='#d97706'
-      rule=eventLore[tile]?.rule||'Ngẫu nhiên nhận +1 đồng hoặc mất 1 đồng khi dừng chân'
+      badge=eventLore[tile]?.badge||'Sự kiện ±1tr';badgeCol='#d97706'
+      rule=eventLore[tile]?.rule||'Ngẫu nhiên nhận +1tr hoặc mất 1tr khi dừng chân'
     }
     const here=[]
     for(let k=0;k<g.count;k++)if(!g.out[k]&&g.pos[k]===tile)here.push(seatName(k))
@@ -207,31 +208,31 @@ const TownLore=(()=>{
   }
   function skillCutin(kind,g,before,i,victim,tile,gain){
     if(kind==='shield')return ['shieldBlock','KHIÊN ĐỠ ĐÒN!',seatName(victim)+' bật Khiên chặn đòn của '+seatName(i)+'!',i,victim,{state:g}]
-    if(kind==='reverse')return ['reverse','BỐC ĐẦU! +'+gain+'V',seatName(i)+' đi lùi miễn thuê · nhận +'+gain+' vàng',i,-1,{state:g,silent:true}]
+    if(kind==='reverse')return ['reverse','BỐC ĐẦU! +'+$(gain).toUpperCase(),seatName(i)+' đi lùi miễn thuê · nhận +'+$(gain),i,-1,{state:g,silent:true}]
     if(kind==='donate'){
       const drained=before.bank.findIndex((v,k)=>k!==i&&g.bank[k]<v)
-      return ['donate','XIN DONATE! +'+gain+'V',
-        drained>=0?seatName(i)+' nhận +2v · lấy 1v từ '+seatName(drained):seatName(i)+' livestream nhận +2 vàng từ fan!',
-        i,drained,{state:g,amount:drained>=0?1:2,silent:true}]
+      return ['donate','XIN DONATE! +'+$(gain).toUpperCase(),
+        drained>=0?seatName(i)+' nhận +2tr · lấy 1tr từ '+seatName(drained):seatName(i)+' livestream nhận +2tr từ fan!',
+        i,drained,{state:g,amount:drained>=0?U:2*U,silent:true}]
     }
-    if(kind==='rob')return ['rob','CƯỚP NÓNG! +'+gain+'V',seatName(i)+' cướp '+gain+' vàng của '+seatName(victim),i,victim,{state:g,amount:gain,silent:true}]
+    if(kind==='rob')return ['rob','CƯỚP NÓNG! +'+$(gain).toUpperCase(),seatName(i)+' cướp '+$(gain)+' của '+seatName(victim),i,victim,{state:g,amount:gain,silent:true}]
     if(kind==='deal'){
       const lv=Number(g.house[tile])
       return ['deal',lv?'CHỐT DEAL! NÂNG NHÀ':'CHỐT DEAL! +1 ĐẤT',
         lv?seatName(i)+' nâng miễn phí nhà cấp '+lv+' tại Ô '+(tile+1):seatName(i)+' chốt miễn phí Ô '+(tile+1)+' '+stops[tile].name,i,-1,{state:g,silent:true}]
     }
-    if(kind==='scare')return ['scare','ĐỨNG LẠI! LÙI 3 Ô!',seatName(i)+' hù '+seatName(victim)+' giật lùi 3 ô'+(gain>0?' · thu +'+gain+' vàng':''),i,victim,{state:g,amount:gain,silent:true}]
-    if(kind==='cap5')return ['cap5','ĐỊNH MỨC 5 CỦ! +2V',seatName(i)+' nhận +2v · lần trả thuê nhà tới khóa trần tối đa 1v',i,-1,{state:g,amount:2,silent:true}]
+    if(kind==='scare')return ['scare','ĐỨNG LẠI! LÙI 3 Ô!',seatName(i)+' hù '+seatName(victim)+' giật lùi 3 ô'+(gain>0?' · thu +'+$(gain):''),i,victim,{state:g,amount:gain,silent:true}]
+    if(kind==='cap5')return ['cap5','ĐỊNH MỨC 5 CỦ! +2TR',seatName(i)+' nhận +2tr · lần trả thuê nhà tới khóa trần tối đa 1tr',i,-1,{state:g,amount:2*U,silent:true}]
     if(kind==='hustle'){
-      const sub=victim!=null?seatName(i)+' thu 1v từ '+seatName(victim)+' · giảm 2v xây / 1v mua đất':seatName(i)+' giảm 2v xây/nâng nhà hoặc 1v mua đất lượt này'+(gain>0?' · +1v khởi nghiệp':'')
-      return ['hustle','CÓ LÀM MỚI CÓ ĂN!',sub,i,victim??-1,{state:g,amount:Math.max(1,gain),silent:true}]
+      const sub=victim!=null?seatName(i)+' thu 1tr từ '+seatName(victim)+' · giảm 2tr xây / 1tr mua đất':seatName(i)+' giảm 2tr xây/nâng nhà hoặc 1tr mua đất lượt này'+(gain>0?' · +'+$(gain)+' khởi nghiệp':'')
+      return ['hustle','CÓ LÀM MỚI CÓ ĂN!',sub,i,victim??-1,{state:g,amount:Math.max(U,gain),silent:true}]
     }
     if(kind==='feast'){
-      const sub=victim!=null?seatName(i)+' bày Mâm Siêu To tại Ô '+(victim+1)+' (+1v) · đi ngang nộp vàng!':seatName(i)+' quay clip siêu to tại nhà · nhận +2 vàng!'
+      const sub=victim!=null?seatName(i)+' bày Mâm Siêu To tại Ô '+(victim+1)+' (+1tr) · đi ngang nộp tiền!':seatName(i)+' quay clip siêu to tại nhà · nhận +2tr!'
       return ['feast','MÂM SIÊU TO KHỔNG LỒ!',sub,i,-1,{state:g,amount:gain,silent:true}]
     }
     if(kind==='police'){
-      const sub=seatName(i)+' thổi nồng độ tống '+seatName(victim)+' vào Nhà tù Hỏa Lò'+(gain>0?' · phạt nóng +'+gain+'v':'')+'!'
+      const sub=seatName(i)+' thổi nồng độ tống '+seatName(victim)+' vào Nhà tù Hỏa Lò'+(gain>0?' · phạt nóng +'+$(gain):'')+'!'
       return ['police','THỔI NỒNG ĐỘ! VÀO HỎA LÒ!',sub,i,victim,{state:g,amount:gain,silent:true}]
     }
     if(kind==='cuff')return ['cuff','CÒNG SỐ 8! VÀO HỎA LÒ!',seatName(i)+' áp giải '+seatName(victim)+' thẳng vào Nhà tù Hỏa Lò!',i,victim,{state:g}]
@@ -241,17 +242,17 @@ const TownLore=(()=>{
         seatName(i)+' đánh bom '+(left?'hạ nhà cấp 2 xuống cấp 1 của ':'sập nhà ')+seatName(owner)+' tại Ô '+(tile+1),i,owner,{state:g,silent:true}]
     }
     if(kind==='chicken')return ['chicken','DÍNH HÓA GÀ!',seatName(victim)+' bị ép đi 1 viên & khóa chiêu lượt tới',i,victim,{state:g}]
-    if(kind==='magnet')return ['magnet','NAM CHÂM KÉO!',seatName(i)+' hút '+seatName(victim)+' về đất mình · thu 1v',i,victim,{state:g,amount:1}]
+    if(kind==='magnet')return ['magnet','NAM CHÂM KÉO!',seatName(i)+' hút '+seatName(victim)+' về đất mình · thu 1tr',i,victim,{state:g,amount:U}]
     if(kind==='swap')return ['swap','ĐỔI CHỖ THẦN TỐC!',seatName(i)+' và '+seatName(victim)+' hoán đổi vị trí!',i,victim,{state:g}]
     return null
   }
   function landCutin(g,m,actor,done){
     if(m.jailedTurn){
-      const copSub=m.cop>=0?' · '+seatName(m.cop)+' nhận +1v công tác phí':''
+      const copSub=m.cop>=0?' · '+seatName(m.cop)+' nhận +1tr công tác phí':''
       return ['escapeFail','VƯỢT NGỤC TRƯỢT! (RA '+m.a+')',seatName(actor)+' ở lại Hỏa Lò hết lượt này'+copSub,actor,m.cop>=0?m.cop:-1,{state:g}]
     }
     if(m.escaped)return ['escapeOk','VƯỢT NGỤC THÀNH CÔNG! (+'+m.steps+' Ô)',seatName(actor)+' tung ra '+m.a+', thoát Hỏa Lò đến Ô '+(m.end+1)+' '+stops[m.end].name+'!',actor,-1,{state:g}]
-    if(m.policeDuty)return ['policeDuty','CSGT TRỰC CHỐT! +2V',seatName(actor)+' người trong ngành ghé Chốt CSGT, lĩnh ngay +2 vàng!',actor,-1,{state:g,amount:2}]
+    if(m.policeDuty)return ['policeDuty','CSGT TRỰC CHỐT! +2TR',seatName(actor)+' người trong ngành ghé Chốt CSGT, lĩnh ngay +2tr!',actor,-1,{state:g,amount:2*U}]
     if(m.jailed)return ['jail','CHỐT CSGT! VÀO HỎA LÒ!',seatName(actor)+' dừng ngay Chốt CSGT, bị áp giải thẳng vào Nhà tù Hỏa Lò!',actor,-1,{state:g}]
     if(m.stopped)return ['bananaHit','TRƯỢT VỎ CHUỐI!',seatName(actor)+' dính bẫy, dừng gấp tại Ô '+(m.end+1)+' '+stops[m.end].name,actor,-1,{state:g}]
     if(g.notice?.kind==='shield'){
@@ -260,20 +261,20 @@ const TownLore=(()=>{
         def===actor?(m.end===PhoGame.jailTile?seatName(actor)+' bật Khiên né Chốt CSGT!':seatName(actor)+' bật Khiên né gọn bẫy!'):seatName(def)+' bật Khiên chặn pha cướp của '+seatName(actor)+'!',
         actor,def===actor?-1:def,{state:g}]
     }
-    if(m.feast)return ['feast','DÍNH MÂM SIÊU TO! -'+m.feast.paid+'V',seatName(actor)+' đi ngang mâm của '+seatName(m.feast.owner)+', nộp '+m.feast.paid+' vàng!',m.feast.owner,actor,{state:g,amount:m.feast.paid}]
-    if(m.stolen>0&&m.victim>=0&&!done?._robFx)return ['redSteal',(m.stolen>=2?'TÔNG THẲNG! +':'LƯỚT CƯỚP! +')+m.stolen+'V',seatName(actor)+' cướp '+m.stolen+' vàng của '+seatName(m.victim),actor,m.victim,{state:g,amount:m.stolen}]
-    if(m.rent>=2){
+    if(m.feast)return ['feast','DÍNH MÂM SIÊU TO! -'+$(m.feast.paid).toUpperCase(),seatName(actor)+' đi ngang mâm của '+seatName(m.feast.owner)+', nộp '+$(m.feast.paid)+'!',m.feast.owner,actor,{state:g,amount:m.feast.paid}]
+    if(m.stolen>0&&m.victim>=0&&!done?._robFx)return ['redSteal',(m.stolen>=2*U?'TÔNG THẲNG! +':'LƯỚT CƯỚP! +')+$(m.stolen).toUpperCase(),seatName(actor)+' cướp '+$(m.stolen)+' của '+seatName(m.victim),actor,m.victim,{state:g,amount:m.stolen}]
+    if(m.rent>=2*U){
       const owner=g.owner[m.end]
-      return ['bigRent','THU TÔ NHÀ! -'+m.rent+'V',seatName(actor)+' trả '+m.rent+' vàng cho '+seatName(owner)+' tại Ô '+(m.end+1)+(m.combo?' (Độc quyền +1v)':''),owner,actor,{state:g,amount:m.rent}]
+      return ['bigRent','THU TÔ NHÀ! -'+$(m.rent).toUpperCase(),seatName(actor)+' trả '+$(m.rent)+' cho '+seatName(owner)+' tại Ô '+(m.end+1)+(m.combo?' (Độc quyền +1tr)':''),owner,actor,{state:g,amount:m.rent}]
     }
-    if(m.end===42)return ['luck','CỤ RÙA ĐỘ! +3V',seatName(actor)+' ghé Tháp Rùa xin vía, Cụ Rùa ban ngay +3 đồng!',actor,-1,{state:g}]
-    if(m.end===30)return ['loss','ĐỘNG BÀN TƠ! -2V',seatName(actor)+' lạc vào động bàn tơ Trần Duy Hưng, ví bay 2 đồng!',actor,-1,{state:g}]
+    if(m.end===42)return ['luck','CỤ RÙA ĐỘ! +3TR',seatName(actor)+' ghé Tháp Rùa xin vía, Cụ Rùa ban ngay +3tr!',actor,-1,{state:g}]
+    if(m.end===30)return ['loss','ĐỘNG BÀN TƠ! -2TR',seatName(actor)+' lạc vào động bàn tơ Trần Duy Hưng, ví bay 2tr!',actor,-1,{state:g}]
     if(m.event&&eventLore[m.end]){
       const ev=eventLore[m.end],good=m.event>0
       return [good?'luck':'loss',good?ev.goodTitle:ev.badTitle,(good?ev.good:ev.bad)(seatName(actor)),actor,-1,{state:g,icon:stops[m.end].icon}]
     }
     if(m.end===54)return ['immuneGain','VÙNG BẤT KHẢ XÂM PHẠM!',seatName(actor)+' vào Lăng Bác nghiêm trang chào cờ, miễn bị phá 1 vòng!',actor,-1,{state:g}]
-    if(m.lap>0&&!m.drew)return ['lap','VỀ QUÊ LĨNH LƯƠNG! +'+m.lap+'V',seatName(actor)+' lượn trọn 1 vòng phố Việt, lĩnh ngay +'+m.lap+' đồng!',actor,-1,{state:g}]
+    if(m.lap>0&&!m.drew)return ['lap','VỀ QUÊ LĨNH LƯƠNG! +'+$(m.lap).toUpperCase(),seatName(actor)+' lượn trọn 1 vòng phố Việt, lĩnh ngay +'+$(m.lap)+'!',actor,-1,{state:g}]
     return null
   }
   return {cardShort,cutTheme,cardMeta,eventLore,drawLore,modeTheme,seatName,rollSummary,tileInfo,skillCutin,landCutin}

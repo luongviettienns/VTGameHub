@@ -593,7 +593,7 @@ function moveToken(now){
         if(game.hoa)Sound.play('bowl')
         else if(game.rps)Sound.play('clash')
         else if(game.history?.at(-1)?.delta.some(Boolean))Sound.play('coin')
-        guide.textContent='P'+(game.current+1)+' đến '+stops[player].name+'. Còn '+game.bank[game.current]+' vàng.'
+        guide.textContent='P'+(game.current+1)+' đến '+stops[player].name+'. Còn '+PhoRules.money(game.bank[game.current])+'.'
       }else locate(player,false)
       setCamera()
     }

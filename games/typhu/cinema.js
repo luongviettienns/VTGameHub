@@ -328,7 +328,7 @@ const Show=(()=>{
     renderer.render(r.scene,r.camera)
   }
   function coinStream(from,to,t,n,scale){
-    const count=Math.min(n,[2,5,8][quality])
+    const count=Math.min(Math.max(1,Math.round(n/PhoRules.unit)),[2,5,8][quality])
     for(let j=0;j<count;j++){
       const k=unit((t-j*144/Math.max(count-1,1))/465)
       if(!k||k===1)continue
@@ -341,7 +341,7 @@ const Show=(()=>{
   }
   function drawHoaSteps(cx,y,maxW,s,stage){
     const idx={shake:0,bet:0,raise:1,peek:2,result:3}[stage]??0
-    const labels=['1. Chọn cửa','2. Tăng +3v','3. Hé 1 viên','4. Mở bát']
+    const labels=['1. Chọn cửa','2. Tăng +3tr','3. Hé 1 viên','4. Mở bát']
     const totalW=Math.min(maxW,406*s),gap=4.5*s,pw=(totalW-gap*3)/4,ph=22*s
     ctx.save()
     for(let k=0;k<4;k++){
@@ -387,9 +387,9 @@ const Show=(()=>{
       pill(cx-24*u,cy-12*u,42*u,21*u,'#46dfff','#1865c4','XỈU',11.5)
       pill(cx+24*u,cy-12*u,42*u,21*u,'#ff8c66','#d92638','TÀI',11.5)
       for(let j=-1;j<=1;j++)put('chip',cx+j*16*u,cy+15*u,18*u)
-      Book.label('1–3v',cx,cy+15*u,10.5*u,40*u,'white')
+      Book.label('1–3tr',cx,cy+15*u,10.5*u,40*u,'white')
     }else if(step===1){
-      // Two alternating curved arrows around a glowing +3v gold chip
+      // Two alternating curved arrows around a glowing +3tr chip
       ctx.strokeStyle='#ffdf59';ctx.lineWidth=2.6*u;ctx.lineCap='round'
       ctx.beginPath();ctx.arc(cx,cy,21*u,PI*1.12,PI*1.88);ctx.stroke()
       ctx.beginPath();ctx.arc(cx,cy,21*u,PI*.12,PI*.88);ctx.stroke()
@@ -397,7 +397,7 @@ const Show=(()=>{
       ctx.beginPath();ctx.moveTo(cx+22*u,cy-7*u);ctx.lineTo(cx+14*u,cy-11*u);ctx.lineTo(cx+19*u,cy-17*u);ctx.fill()
       ctx.beginPath();ctx.moveTo(cx-22*u,cy+7*u);ctx.lineTo(cx-14*u,cy+11*u);ctx.lineTo(cx-19*u,cy+17*u);ctx.fill()
       put('chip',cx-12*u,cy,23*u)
-      pill(cx+11*u,cy,34*u,20*u,'#83ee6a','#169960','+3v',12)
+      pill(cx+11*u,cy,36*u,20*u,'#83ee6a','#169960','+3tr',11)
     }else if(step===2){
       // Porcelain plate + tilted bowl revealing 1 die + Giữ/Rút badges
       ctx.fillStyle='#eef6ff';ctx.strokeStyle='#1d68b8';ctx.lineWidth=2*u
@@ -434,10 +434,10 @@ const Show=(()=>{
     const cx=safe[3]+w/2,cy=safe[0]+h/2
     const left=cx-pw*s/2,top=cy-ph*s/2,W0=pw*s,H0=ph*s
     const steps=[
-      ['Bước 1 · Chọn Xỉu hoặc Tài','Đặt 1–3 vàng vào Xỉu (3–10) hoặc Tài (11–18)','Không chơi ván này thì bấm Bỏ qua'],
-      ['Bước 2 · Cược thêm +3 vàng','Hai bên lần lượt chọn thêm +3 vàng','Thấy đủ rồi thì bấm Dừng'],
+      ['Bước 1 · Chọn Xỉu hoặc Tài','Đặt 1–3tr vào Xỉu (3–10) hoặc Tài (11–18)','Không chơi ván này thì bấm Bỏ qua'],
+      ['Bước 2 · Cược thêm +3tr','Hai bên lần lượt chọn thêm +3tr','Thấy đủ rồi thì bấm Dừng'],
       ['Bước 3 · Mở hé 1 viên','Xem trước 1 viên trong bát rồi quyết định','Chọn Giữ để theo tiếp, hoặc Rút (mất nửa cược)'],
-      ['Bước 4 · Mở bát chia vàng','Cộng 3 viên: 3–10 là Xỉu · 11–18 là Tài','Bên thắng ăn hết tiền thua và tiền rút'],
+      ['Bước 4 · Mở bát chia tiền','Cộng 3 viên: 3–10 là Xỉu · 11–18 là Tài','Bên thắng ăn hết tiền thua và tiền rút'],
     ]
     ctx.save()
     // Warm parchment card frame
@@ -528,7 +528,7 @@ const Show=(()=>{
     if(stage==='shake'){art('shake',0,-18,171);return}
     if(cover){
       art('private',0,-78,224)
-      Book.label(peek?'Xem 1 viên đã hé rồi chọn Giữ hay Rút':'Chọn cửa Xỉu / Tài và số vàng muốn đặt',cx,cy-46*s,13.5*s,340*s,'#ffe9b8')
+      Book.label(peek?'Xem 1 viên đã hé rồi chọn Giữ hay Rút':'Chọn cửa Xỉu / Tài và mức cược muốn đặt',cx,cy-46*s,13.5*s,340*s,'#ffe9b8')
       Book.badge(me,cx,cy-4*s,18*s,190*s,true)
       tap('show',0,68,166)
       return
@@ -556,8 +556,10 @@ const Show=(()=>{
         if(h.sides[k]<0){art('absent',u,6,96);return}
         art('door'+h.sides[k],u,-26,55)
         const v=open?h.delta[k]:h.paid[k]
-        art('chip',u-22,5,23)
-        stripNumber(v>0&&open?'+'+v:v,cx+(u+9)*s,cy+5*s,21*s)
+        art('chip',u-26,5,21)
+        const vTxt=open?PhoRules.moneySigned(v):PhoRules.money(v)
+        const vCol=open?(v>0?'#86efac':v<0?'#fca5a5':'#fff4bd'):'white'
+        Book.label(vTxt,cx+(u+11)*s,cy+5*s,14*s,62*s,vCol)
         if(k===h.pending)art('pending',u,34,78)
         if(open&&h.fold[k])art('passed',u,34,68)
         if(open&&v>0&&t<1820){
@@ -573,17 +575,18 @@ const Show=(()=>{
       if(me===game.current)tap('resume',0,82,149)
     }else if(h.submitted)art('chose',0,73,142)
     else if(bet){
-      const max=Math.min(game.bank[me],3)
+      const max=Math.min(Math.floor(game.bank[me]/PhoRules.unit),3)
       for(let n=1;n<=max;n++){
-        ctx.globalAlpha=stake===n?1:.58
-        tap('stake'+n,(n-(max+1)/2)*106,-15,stake===n?106:95)
+        ctx.globalAlpha=stake===n*PhoRules.unit?1:.58
+        tap('stake'+n,(n-(max+1)/2)*106,-15,stake===n*PhoRules.unit?106:95)
         ctx.globalAlpha=1
       }
       tap('xiu',-133,61,149);tap('skip',0,61,105);tap('tai',133,61,149)
-      art('chip',-15,107,23)
-      stripNumber(game.bank[me],cx+14*s,cy+107*s,18*s)
+      art('chip',-22,107,22)
+      Book.label(PhoRules.money(game.bank[me]),cx+18*s,cy+107*s,15.5*s,82*s,'#fff6d6')
     }else if(peek){
-      art('fee',-144,78,82);stripNumber(Math.floor(h.paid[me]/2),cx-82*s,cy+78*s,20*s)
+      art('fee',-144,78,82)
+      Book.label(PhoRules.money(Math.floor(h.paid[me]/2/PhoRules.step)*PhoRules.step),cx-76*s,cy+78*s,15.5*s,68*s,'#ffe885')
       tap('fold',5,78,113);tap('keep',125,78,118)
     }else{
       if(room?.names)Book.turnTag(h.actor,cx-127*s,cy+78*s,13*s,108*s)
@@ -675,7 +678,7 @@ const Show=(()=>{
       const seat=duelists[j],px=j?rx:lx,won=revealed&&d.winner===seat
       Book.badge(seat,px,tagY,13*s,Math.min(126*s,w*.34),won)
       const val=revealed?d.delta[seat]:game.bank[seat]
-      const txt=revealed?(val>0?'+'+val+'v':val<0?val+'v':'0v'):val+' vàng'
+      const txt=revealed?PhoRules.moneySigned(val):PhoRules.money(val)
       const col=revealed?(val>0?'#86efac':val<0?'#fca5a5':'#fff4bd'):'#ffe9a6'
       Book.label(txt,px,tagY+21*s,13*s,104*s,col)
     }
@@ -747,12 +750,12 @@ const Show=(()=>{
         Book.label(msg,cx,panelY+.5,14.5*s,bw-20,'#fff6d6')
         return
       }
-      // Extra bet selector pills (+0v / +1v / +2v)
-      const maxExtra=Math.min(2,Math.max(0,game.bank[me]-1))
-      const extraY=panelY-50*s,pillW=56*s,pillH=28*s,gap=8*s
-      Book.label('Cược thêm (tối thiểu 1v):',cx-108*s,extraY+.5,12.5*s,156*s,'#ffe9b8')
+      // Extra bet selector pills (+0đ / +1tr / +2tr)
+      const maxExtra=Math.min(2*PhoRules.unit,Math.max(0,game.bank[me]-PhoRules.unit))
+      const extraY=panelY-50*s,pillW=58*s,pillH=28*s,gap=8*s
+      Book.label('Cược thêm (cơ bản 1tr):',cx-110*s,extraY+.5,12.5*s,158*s,'#ffe9b8')
       for(let ex=0;ex<=2;ex++){
-        const px=cx+(ex-1)*(pillW+gap)+76*s,ok=ex<=maxExtra,sel=rpsExtra===ex
+        const px=cx+(ex-1)*(pillW+gap)+76*s,val=ex*PhoRules.unit,ok=val<=maxExtra,sel=rpsExtra===val
         const act='rpsExtra'+ex,hot=ok&&hover===act
         ctx.save()
         if(!ok)ctx.globalAlpha=.4
@@ -761,7 +764,7 @@ const Show=(()=>{
           bot:sel?'#b45309':hot?'rgba(14,52,92,.96)':'rgba(9,28,52,.95)',
           sheen:sel?.28:.16,lw:sel?1.8:1.2,rim:sel?'#ffdf5e':'rgba(218,244,255,.5)'
         })
-        Book.label('+'+ex+'v',px,extraY+.5,13*s,pillW-8,'white')
+        Book.label(ex?'+'+ex+'tr':'+0đ',px,extraY+.5,13*s,pillW-8,'white')
         ctx.restore()
         if(ok)regions.push({action:act,x:px,y:extraY,w:Math.max(pillW,40),h:Math.max(pillH,36)})
       }
@@ -791,9 +794,9 @@ const Show=(()=>{
         sheen:.24,lw:1.8,rim:'#ffdf5e',inRim:'rgba(255,255,255,.5)'
       })
       const wName=tie?'':(room?.names?.[d.winner]||'P'+(d.winner+1))
-      const head=tie?'HÒA VUI VẺ! CẢ HAI +1V':wName+' THẮNG! +'+d.delta[d.winner]+'V'
-      const sub=tie?'Hòa tay ngoài phố · Ngân hàng thưởng mỗi bên +1 vàng':
-        d.matched>0?'Cược khớp: 1v cơ bản + '+d.matched+'v thêm = '+(1+d.matched)+'v':'Mức cược cơ bản 1 vàng'
+      const head=tie?'HÒA VUI VẺ! CẢ HAI +1TR':wName+' THẮNG! +'+PhoRules.money(d.delta[d.winner]).toUpperCase()
+      const sub=tie?'Hòa tay ngoài phố · Ngân hàng thưởng mỗi bên +1tr':
+        d.matched>0?'Cược khớp: 1tr cơ bản + '+PhoRules.money(d.matched)+' thêm = '+PhoRules.money(PhoRules.unit+d.matched):'Mức cược cơ bản 1tr'
       Book.label(head,cx,by-9*s,16*s,bw-20,'white')
       Book.label(sub,cx,by+12*s,11.5*s,bw-20,'#fff6d6')
       if(me===game.current)button('resume','resume',cx,panelY+28*s,146*s)

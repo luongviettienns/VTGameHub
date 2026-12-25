@@ -13,7 +13,7 @@ def check_tile_actions(p):
               game=PhoGame.start(4,0,0)
               game.hero=[3,1,2,0];game.turn=4;game.online=true
               game.phase=kind==='fly'?'fly':kind==='build'?'manage':'choose'
-              game.pos=[32,1,2,3];game.last={price:2}
+              game.pos=[32,1,2,3];game.last={price:2000}
               picking=game.phase==='choose'
               building=kind==='build'
               aim=picking?{kind,op:kind==='deal'?'skill':'card'}:null
@@ -103,10 +103,10 @@ def run(browser,url,full=False):
               return lines.join(' ')
             }""")
             assert f'Ba cách tung · {n+1} người' in lines,lines
-            assert ('Lấy 1 ·' if n==1 else 'Trúng lấy 2') in lines,lines
-            assert ('Thuê nhà 2 vàng' if n==1 else 'Thuê nhà 1 vàng') in lines,lines
+            assert ('Lấy 1tr ·' if n==1 else 'Trúng lấy 2tr') in lines,lines
+            assert ('Thuê nhà 2tr' if n==1 else 'Thuê nhà 1tr') in lines,lines
             assert 'Trùng số hoặc tổng từ 11' in lines,lines
-            assert ('Nhận 2 vàng' if n==3 else 'Nhận 3 vàng') in lines,lines
+            assert ('Nhận 2tr' if n==3 else 'Nhận 3tr') in lines,lines
     host,guest=players[:2]
     if full:
         host.wait_for_function('room.names.length===4')
@@ -182,7 +182,7 @@ def run(browser,url,full=False):
                     if p.evaluate("regions.some(r=>r.action==='hoaGo')"):
                         tap(p,'hoaGo')
                 balances=actor.evaluate('game.bank')
-                if min(balances)<6:
+                if min(balances)<6000:
                     for i,p in enumerate(players):
                         if balances[i]:tap(p,'skip')
                 else:

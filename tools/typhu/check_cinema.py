@@ -53,7 +53,7 @@ fixture="""()=>{
   }
   window.toBet=()=>{PhoGame.tick(g,clock);sync()}
   window.cast=()=>{
-    for(let i=0;i<4;i++)play(i,'bet',{side:i%2,n:3})
+    for(let i=0;i<4;i++)play(i,'bet',{side:i%2,n:3000})
   }
   window.pay=()=>play(g.hoa.actor,'add')
   window.stopRaising=()=>{
@@ -62,7 +62,7 @@ fixture="""()=>{
   }
   window.openBowl=()=>{for(let i=0;i<4;i++)play(i,i===1?'fold':'keep')}
   window.win=()=>{
-    g.phase='manage';g.turn=PhoRules.rounds(g)*g.count-1;g.current=0;g.bank=[42,26,13,19]
+    g.phase='manage';g.turn=PhoRules.rounds(g)*g.count-1;g.current=0;g.bank=[42000,26000,13000,19000]
     g.hoa=null;play(0,'done')
   }
 }"""
@@ -120,10 +120,11 @@ def check(p):
       if(rpsBlack>.01)throw Error('RPS hero pitch-black at dusk: '+rpsBlack)
       Book.handle('help');Book.handle('book')
       if(Book.open)throw Error('Help/Book opened invisibly during RPS')
-      // 3. 6v combo rent (Lv2 5v + Combo +1v) must render cleanly with fee6 sticker
+      // 3. Dynamic VND rent tags (6tr combo rent & 1,5tr fractional) must render cleanly without sprite lookup crashes
       setup();resize()
-      if(!stickers.fee6)throw Error('Missing fee6 sticker')
-      g.phase='manage';g.last={end:g.pos[0],rent:6,combo:true,price:2};g.rev++;sync();step()
+      for(const r of [6000,1500,500]){
+        g.phase='manage';g.last={end:g.pos[0],rent:r,combo:r===6000,price:2000};g.rev++;sync();step()
+      }
     }""")
     for w,h in [(320,568),(640,320),(390,844),(768,1024),(890,685),(1366,768),(812,375),(500,501)]:
         p.set_viewport_size(dict(width=w,height=h))
@@ -133,7 +134,7 @@ def check(p):
           openBowl();step(900);win();step(1800)
           const a=regions.find(r=>r.action==='again')
           if(a.y+a.h/2>H)throw Error('clipped replay button at '+W+'x'+H)
-          g.bank.fill(24);sync();step(5)
+          g.bank.fill(24000);sync();step(5)
         }""")
     p.set_viewport_size(dict(width=390,height=844))
     p.evaluate("""()=>{
@@ -150,11 +151,11 @@ def check(p):
         if(TownFx.live(clock))throw Error('Effect leaked beyond one second')
       }
       setup()
-      g.bank[0]=20;sync()
+      g.bank[0]=20000;sync()
       play(0,'roll',{mode:'Y'},[.99,.99])
-      if(rolling.before.bank[0]!==20||game.bank[0]!==22)throw Error('Wallet changed too early')
+      if(rolling.before.bank[0]!==20000||game.bank[0]!==22000)throw Error('Wallet changed too early')
       step(1180)
-      if(travel.before.bank[0]!==20)throw Error('Travel lost the previous balance')
+      if(travel.before.bank[0]!==20000)throw Error('Travel lost the previous balance')
       step(3200)
     }""")
     # Compare actual HUD pixels with and without a house. No neighbouring cell may change.
@@ -166,7 +167,7 @@ def check(p):
             p.evaluate("""occupied=>{
             setup();resize()
             const tile=9
-            g.phase='manage';g.last={price:2,end:g.pos[0]}
+            g.phase='manage';g.last={price:2000,end:g.pos[0]}
             g.owner[tile]=0
             if(!occupied)g.pos[2]=12
             g.rev++;sync();step()
@@ -197,10 +198,10 @@ def video(p):
     p.evaluate('setup();resize();window.epoch=clock;window.paint=()=>{dirty=true;tick(clock)}')
     events={
         10:"play(0,'roll',{mode:'Y'},[0,.2])",
-        126:"toBet()",143:"stake=3",165:"cast()",190:"pay()",214:"pay()",241:"stopRaising()",
+        126:"toBet()",143:"stake=3000",165:"cast()",190:"pay()",214:"pay()",241:"stopRaising()",
         296:"openBowl()",378:"play(0,'resume')",
         390:"setup();g.owner[10]=2;g.house[10]=true;g.hand[0]=['bomb'];sync();play(0,'card',{card:'bomb',target:10})",
-        425:"setup();g.pos[0]=10;g.phase='manage';g.last={price:2};g.rev++;sync();play(0,'buy')",
+        425:"setup();g.pos[0]=10;g.phase='manage';g.last={price:2000};g.rev++;sync();play(0,'buy')",
         459:"play(0,'build',{target:10})",495:"win()"
     }
     path=out/'pho-viet-cinema.mp4'

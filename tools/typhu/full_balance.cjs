@@ -1,5 +1,5 @@
 // Deterministic simulation of the production rules. Not imported by either client or server.
-const G=require('../../games/typhu/game.js'),R=require('../../games/typhu/rules.js')
+const G=require('../../games/typhu/game.js'),R=require('../../games/typhu/rules.js'),U=R.unit
 const runs=Number(process.argv[2]||5000)
 let seed=Number(process.argv[3]||5738921)
 const rand=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296)
@@ -23,7 +23,7 @@ for(const line of ['FF','FFF','FFFF','RBYF']){
     const i=g.current
     if(g.jail[i]>0){
       const cost=G.bailCost(g,i)
-      if(cost===0||g.bank[i]>=4)act('bail')
+      if(cost===0||g.bank[i]>=4*U)act('bail')
       else{
         act('escape')
         if(g.phase==='hoa')counts.bowls++
@@ -31,7 +31,8 @@ for(const line of ['FF','FFF','FFFF','RBYF']){
           const h=g.hoa
           if(h.stage==='bet'){
             const k=h.bets.indexOf(null)
-            act('bet',{n:Math.min(3,g.bank[k]),side:pick([0,1])},k)
+            const cap=Math.min(3,Math.floor(g.bank[k]/U))*U
+            act('bet',{n:cap,side:cap?pick([0,1]):-1},k)
           }else if(h.stage==='raise')act(rand()<.45?'add':'stop',{},h.actor)
           else if(h.stage==='peek'){
             const k=h.fold.indexOf(null)
@@ -42,8 +43,8 @@ for(const line of ['FF','FFF','FFFF','RBYF']){
           const r=g.rps
           if(r.stage==='pick'){
             const k=r.picks[0]===null?r.a:r.b
-            const maxEx=Math.min(2,Math.max(0,g.bank[k]-1))
-            act('rps',{move:Math.floor(rand()*3),extra:Math.min(maxEx,rand()<.4?1:0)},k)
+            const maxEx=Math.min(2,Math.max(0,Math.floor((g.bank[k]-U)/U)))*U
+            act('rps',{move:Math.floor(rand()*3),extra:Math.min(maxEx,rand()<.4?U:0)},k)
           }else act('resume')
         }
         if(g.phase==='fly')act('fly',{target:Math.max(0,g.owner.findIndex((o,t)=>o<0&&R.plots[t]))})
@@ -52,8 +53,8 @@ for(const line of ['FF','FFF','FFFF','RBYF']){
           const hasBuild=g.owner.some((_,x)=>R.canBuild(g,x))
           if(R.canBuy(g)&&(!g.discount[i]||!hasBuild))act('buy')
           let t=g.owner.findIndex((_,x)=>!g.house[x]&&R.canBuild(g,x))
-          if(t<0&&g.bank[i]>=(g.discount[i]?3:5))t=g.owner.findIndex((_,x)=>g.house[x]===1&&R.canBuild(g,x))
-          if(t>=0&&(g.discount[i]||g.bank[i]>=(g.house[t]?5:4)))act('build',{target:t})
+          if(t<0&&g.bank[i]>=(g.discount[i]?3:5)*U)t=g.owner.findIndex((_,x)=>g.house[x]===1&&R.canBuild(g,x))
+          if(t>=0&&(g.discount[i]||g.bank[i]>=(g.house[t]?5:4)*U))act('build',{target:t})
         }
         act('done')
         continue
@@ -91,7 +92,8 @@ for(const line of ['FF','FFF','FFFF','RBYF']){
       const h=g.hoa
       if(h.stage==='bet'){
         const k=h.bets.indexOf(null)
-        act('bet',{n:Math.min(3,g.bank[k]),side:pick([0,1])},k)
+        const cap=Math.min(3,Math.floor(g.bank[k]/U))*U
+        act('bet',{n:cap,side:cap?pick([0,1]):-1},k)
       }else if(h.stage==='raise')act(rand()<.45?'add':'stop',{},h.actor)
       else if(h.stage==='peek'){
         const k=h.fold.indexOf(null)
@@ -102,8 +104,8 @@ for(const line of ['FF','FFF','FFFF','RBYF']){
       const r=g.rps
       if(r.stage==='pick'){
         const k=r.picks[0]===null?r.a:r.b
-        const maxEx=Math.min(2,Math.max(0,g.bank[k]-1))
-        act('rps',{move:Math.floor(rand()*3),extra:Math.min(maxEx,rand()<.4?1:0)},k)
+        const maxEx=Math.min(2,Math.max(0,Math.floor((g.bank[k]-U)/U)))*U
+        act('rps',{move:Math.floor(rand()*3),extra:Math.min(maxEx,rand()<.4?U:0)},k)
       }else act('resume')
     }
     if(g.phase==='fly')act('fly',{target:Math.max(0,g.owner.findIndex((o,t)=>o<0&&R.plots[t]))})
@@ -111,8 +113,8 @@ for(const line of ['FF','FFF','FFFF','RBYF']){
     const hasBuild=g.owner.some((_,x)=>R.canBuild(g,x))
     if(R.canBuy(g)&&(!g.discount[i]||!hasBuild))act('buy')
     let t=g.owner.findIndex((_,x)=>!g.house[x]&&R.canBuild(g,x))
-    if(t<0&&g.bank[i]>=(g.discount[i]?3:5))t=g.owner.findIndex((_,x)=>g.house[x]===1&&R.canBuild(g,x))
-    if(t>=0&&(g.discount[i]||g.bank[i]>=(g.house[t]?5:4)))act('build',{target:t})
+    if(t<0&&g.bank[i]>=(g.discount[i]?3:5)*U)t=g.owner.findIndex((_,x)=>g.house[x]===1&&R.canBuild(g,x))
+    if(t>=0&&(g.discount[i]||g.bank[i]>=(g.house[t]?5:4)*U))act('build',{target:t})
     act('done')
   }
   for(let i=0;i<n;i++)counts.steps+=g.stats[i].steps

@@ -215,11 +215,11 @@ const TownFx=(()=>{
   }
   function passBy(g,tr,now){
     if(!g||!tr||!tr.stolen||tr.victim<0)return false
-    const actor=g.current,victim=tr.victim,exact=tr.stolen>=2
+    const actor=g.current,victim=tr.victim,exact=tr.stolen>=2*PhoRules.unit
     joltSeat=victim;joltStart=now
     return triggerCutin('redSteal',
-      (exact?'TÔNG THẲNG! +':'LƯỚT CƯỚP! +')+tr.stolen+'V',
-      seatName(actor)+' cướp '+tr.stolen+' vàng của '+seatName(victim),
+      (exact?'TÔNG THẲNG! +':'LƯỚT CƯỚP! +')+PhoRules.money(tr.stolen).toUpperCase(),
+      seatName(actor)+' cướp '+PhoRules.money(tr.stolen)+' của '+seatName(victim),
       actor,victim,now,{amount:tr.stolen})
   }
   function inspect(tile,kind=''){
@@ -320,9 +320,9 @@ const TownFx=(()=>{
     }else if(before.phase==='choose'&&g.phase==='choose'&&before.jail?.[i]>0&&!g.jail[i]){
       const n=g.notice||{}
       const sub=n.cost===0?seatName(i)+' trình thẻ ngành, tự mở cổng Hỏa Lò miễn phí!':
-        n.cop>=0?seatName(i)+' nộp phạt 2v ra khỏi Hỏa Lò · '+seatName(n.cop)+' hưởng +1v!':
-        seatName(i)+' nộp phạt 2v ra khỏi Hỏa Lò và đi tiếp bình thường'
-      triggerCutin('bail',n.cost===0?'THẺ NGÀNH! RA MIỄN PHÍ!':'NỘP PHẠT RA TÙ! -2V',sub,i,n.cop>=0?n.cop:-1,now,{state:g,amount:n.cost||0})
+        n.cop>=0?seatName(i)+' nộp phạt '+PhoRules.money(n.cost)+' ra khỏi Hỏa Lò · '+seatName(n.cop)+' hưởng +1tr!':
+        seatName(i)+' nộp phạt '+PhoRules.money(n.cost)+' ra khỏi Hỏa Lò và đi tiếp bình thường'
+      triggerCutin('bail',n.cost===0?'THẺ NGÀNH! RA MIỄN PHÍ!':'NỘP PHẠT RA TÙ! -'+PhoRules.money(n.cost).toUpperCase(),sub,i,n.cop>=0?n.cop:-1,now,{state:g,amount:n.cost||0})
       walletDelta(before,g,now)
       return
     }else if(before.phase==='choose'&&g.phase==='choose'&&!before.spent&&g.spent){
@@ -347,13 +347,13 @@ const TownFx=(()=>{
       }
     }else if(before.phase==='fly'&&g.phase==='manage'&&g.pos[i]!==before.pos[i]){
       const dest=g.pos[i],rent=g.last?.rent||0,owner=g.owner[dest]
-      const note=rent>0?'Đáp Ô '+(dest+1)+' '+stops[dest].name+' · thuê -'+rent+' đồng':'Đáp thẳng Ô '+(dest+1)+' '+stops[dest].name+'!'
-      triggerCutin('fly','CẤT CÁNH NỘI BÀI!',seatName(i)+' chốt vé hạng thương gia · '+note,i,rent>=2?owner:-1,now,{state:g})
+      const note=rent>0?'Đáp Ô '+(dest+1)+' '+stops[dest].name+' · thuê −'+PhoRules.money(rent):'Đáp thẳng Ô '+(dest+1)+' '+stops[dest].name+'!'
+      triggerCutin('fly','CẤT CÁNH NỘI BÀI!',seatName(i)+' chốt vé hạng thương gia · '+note,i,rent>=2*PhoRules.unit?owner:-1,now,{state:g})
     }
     if(tile>=0&&['buy','build','deal'].includes(kind))receipt={tile,kind,until:now+1650}
     if(tile>=0&&['buy','deal'].includes(kind)&&!PhoRules.hasCombo(before,tile)&&PhoRules.hasCombo(g,tile)){
       triggerCutin('combo','ĐỘC QUYỀN '+stops[tile].district.toUpperCase()+'!',
-        seatName(i)+' gom đủ 3 ô '+stops[tile].district+' · Tiền thuê toàn khu +1 vàng!',i,-1,now,{state:g,queue:kind==='deal'})
+        seatName(i)+' gom đủ 3 ô '+stops[tile].district+' · Tiền thuê toàn khu +1tr!',i,-1,now,{state:g,queue:kind==='deal'})
     }
     if(before.phase!=='choose'||g.phase==='choose')walletDelta(before,g,now)
     cue=tile>=0&&!reduced.matches?{kind,tile,victim,from,i,before,start:now}:null
@@ -374,7 +374,7 @@ const TownFx=(()=>{
       if(spec)launchedCutin=triggerCutin(spec[0],spec[1],spec[2],spec[3],spec[4],now,spec[5])
       // Card draw and Ô 8 Shield always trigger (queued behind combat/trap cut-ins so they are never lost).
       if(m.drew){
-        const src='Ô '+(m.end+1)+' '+stops[m.end].name+(m.lap>0?' · Lĩnh lương +'+m.lap+'v':'')
+        const src='Ô '+(m.end+1)+' '+stops[m.end].name+(m.lap>0?' · Lĩnh lương +'+PhoRules.money(m.lap):'')
         launchedCutin=triggerCardDraw(g,actor,now,src,launchedCutin,m.end)||launchedCutin
       }else if(m.end===7&&!done?.before?.guard?.[actor]&&g.guard[actor]){
         launchedCutin=triggerCutin('shieldGain','BUFF RAU MÁ! +1 KHIÊN',seatName(actor)+' làm ly rau má Thanh Hóa full topping, bật Khiên chống phá!',
@@ -555,7 +555,7 @@ const TownFx=(()=>{
       }
       if(theme.coins&&t>240&&t<dur-420){
         const k=norm((t-240)/Math.min(1300,dur-760))
-        const cnt=Math.max(2,Math.min(5,(amount||1)+1))
+        const cnt=Math.max(2,Math.min(5,Math.round((amount||PhoRules.unit)/PhoRules.unit)+1))
         for(let c=0;c<cnt;c++){
           const p=norm((k*1.35-c*.14)/.72)
           if(p<=0||p>=1)continue
@@ -884,12 +884,12 @@ const TownFx=(()=>{
       const alpha=u<.18?u/.18:u>.72?(1-u)/.28:1
       const sc=u<.22?.65+.42*pop(u/.22):1
       const dy=18*s+ease(u)*24*s
-      const txt=(p.delta>0?'+':'')+p.delta+'v'
+      const txt=PhoRules.moneySigned(p.delta)
       ctx.save()
       ctx.globalAlpha=alpha
       ctx.translate(fx,fy+dy)
       ctx.scale(sc,sc)
-      const pw=46*s,ph=21*s
+      const pw=Math.max(48,txt.length*8.2+14)*s,ph=21*s
       ctx.fillStyle=p.delta>0?'rgba(16,158,92,.94)':'rgba(218,42,68,.94)'
       ctx.beginPath();ctx.roundRect(-pw/2,-ph/2,pw,ph,ph/2);ctx.fill()
       ctx.lineWidth=1.3;ctx.strokeStyle='rgba(255,255,255,.78)';ctx.stroke()

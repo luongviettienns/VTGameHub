@@ -130,50 +130,49 @@ const Book=(()=>{
     ['Vòng đua phố Việt',
       ['Giàu nhất khi hết vòng là thắng','Mặc định 36 vòng · Chủ phòng chọn số vòng ở sảnh'],
       ['Chọn màu trước khi tung','Đỏ hoặc xanh đi 4–9 ô · Vàng cộng hai viên đi 6–16 ô'],
-      ['Mua đất 2v · Xây nhà 2v · Nâng cấp 2 tốn 3v','Thuê đất 1, nhà 3, cấp 2 là 5 · Đủ 3 ô cùng khu +1v thuê'],
-      ['Điểm = vàng + 2 mỗi đất + 2 mỗi cấp nhà','Hòa điểm xét số đất rồi tổng cấp nhà · Bấm › để đọc tiếp']],
+      ['Mua đất 2tr · Xây nhà 2tr · Nâng cấp 2 tốn 3tr','Thuê đất 1tr, nhà 3tr, cấp 2 là 5tr · Đủ 3 ô cùng khu +1tr thuê'],
+      ['Tài sản = tiền mặt + 2tr mỗi đất + 2tr mỗi cấp nhà','Hòa tài sản xét số đất rồi tổng cấp nhà · Bấm › để đọc tiếp']],
     ['Ba cách tung · '+count+' người',
-      ['Đỏ · Vượt mặt để lấy vàng',count===2?'Lấy 1 · Cách ≥10 ô, ra 4–6 được 1':'Trúng lấy 2, qua lấy 1 · Trượt ra 4–6 được 1'],
-      ['Xanh · Mua đất chỉ 1 vàng','Miễn thuê đất · Thuê nhà '+(count===2?2:1)+' vàng · Cấp 2: '+(count===2?4:3)+'v'],
-      ['Vàng · Cộng hai viên (+4 ô)','Trùng số hoặc tổng từ 11 được 2 vàng'],
-      ['Qua Xuất phát theo chiều thuận','Nhận '+(count===4?2:3)+' vàng · Đi qua ô 33 để mở lại thưởng']],
+      ['Đỏ · Vượt mặt để lấy tiền',count===2?'Lấy 1tr · Cách ≥10 ô, ra 4–6 được 1tr':'Trúng lấy 2tr, qua lấy 1tr · Trượt ra 4–6 được 1tr'],
+      ['Xanh · Mua đất chỉ 1tr','Miễn thuê đất · Thuê nhà '+(count===2?'2tr':'1tr')+' · Cấp 2: '+(count===2?'4tr':'3tr')],
+      ['Vàng · Cộng hai viên (+4 ô)','Trùng số hoặc tổng từ 11 được 2tr'],
+      ['Qua Xuất phát theo chiều thuận','Nhận '+(count===4?'2tr':'3tr')+' · Đi qua ô 33 để mở lại thưởng']],
     ['Phá đám',
       ['Trước khi tung, chọn thẻ hoặc kỹ năng','Kỹ năng mở từ vòng 2 · Hồi sau mỗi 6 vòng'],
       ['Bom hạ 1 cấp nhà · Hóa gà ép đi một viên','Vỏ chuối chặn bước người đầu tiên đi qua'],
       ['Đổi chỗ · Nam châm kéo về đất mình · Còng số 8 vào Hỏa Lò','Khiên tự đỡ một đòn · Giữ tối đa 2 thẻ'],
-      ['Chiếu Hoa (14, 27, 40, 54) · Chốt CSGT (49) · Đụng độ Kéo Búa Bao','Đứng chung ô đấu Kéo Búa Bao (tối thiểu 1v, cược thêm ≤2v, hòa +1v)']],
+      ['Chiếu Hoa (14, 27, 40, 54) · Chốt CSGT (49) · Đụng độ Kéo Búa Bao','Đứng chung ô đấu Kéo Búa Bao (cơ bản 1tr, cược thêm ≤2tr, hòa +1tr)']],
     ['Chiếu Hoa · 4 bước',
-      ['1. Chọn cửa bí mật (1–3 vàng hoặc bỏ qua)','Xỉu 3–10 · Tài 11–18 · Tính cả bộ ba'],
-      ['2. Hai cửa luân phiên tăng thêm +3 vàng','Không muốn tăng thì bấm Dừng · Một cửa thì cược 1'],
-      ['3. Hé 1 viên xúc xắc — Giữ cược hoặc Rút lui','Rút mất nửa cược làm tròn xuống · Cược 1 tự giữ'],
-      ['4. Mở bát 3 viên · Bên thắng chia vàng','Lãi ít nhất 1 và tối đa bằng phần cược đã khớp']]
+      ['1. Chọn cửa bí mật (1–3tr hoặc bỏ qua)','Xỉu 3–10 · Tài 11–18 · Tính cả bộ ba'],
+      ['2. Hai cửa luân phiên tăng thêm +3tr','Không muốn tăng thì bấm Dừng · Một cửa thì cược 1tr'],
+      ['3. Hé 1 viên xúc xắc — Giữ cược hoặc Rút lui','Rút mất nửa cược (bội 500k) · Cược 1tr tự giữ'],
+      ['4. Mở bát 3 viên · Bên thắng chia tiền','Lãi ít nhất 1tr và tối đa bằng phần cược đã khớp']]
   ]
   const verbs={roll:'Đi',card:'Thẻ',skill:'Chiêu',hoa:'Chiếu Hoa',rps:'Kéo Búa Bao',buy:'Mua đất',build:'Xây nhà',fly:'Bay',swap:'Đổi chỗ',bail:'Nộp phạt',escape:'Vượt ngục',leave:'Rời bàn'}
   const details={R:'đỏ',B:'xanh',Y:'vàng',P:'một viên',E:'vượt ngục',bail:'ra Hỏa Lò',reverse:'Bốc đầu',donate:'Donate',rob:'Cướp',deal:'Chốt đất',scare:'Đứng Lại!',cap5:'Định mức 5 củ',hustle:'Có làm mới có ăn',feast:'Mâm siêu to',police:'Thổi nồng độ',shield:'Khiên',bomb:'Bom',banana:'Chuối',magnet:'Nam châm',chicken:'Hóa gà',swap:'Đổi chỗ',cuff:'Còng số 8'}
-  const signed=n=>n>0?'+'+n:String(n)
   function stats(){
     return ['Tài sản · '+(game.phase==='end'?'Chung cuộc':'Vòng '+(1+Math.floor(game.turn/game.count))),...PhoRules.ranking(game).map(r=>{
       const {i,land,houses,cash,total}=r
-      return [name(i)+' · '+(game.out[i]?'Rời bàn':total+' điểm'),cash+' vàng     '+land+' đất     '+houses+' nhà']
+      return [name(i)+' · '+(game.out[i]?'Rời bàn':PhoRules.money(total)),PhoRules.money(cash)+'     '+land+' đất     '+houses+' nhà']
     })]
   }
   function titles(){
     return ['Bảng phong thần',...game.stats.map(({steps,fees,cards,profit},i)=>{
-      const title=profit>0?'Thần tài úp bát':fees>=4?'Trùm thu tô':cards>=2?'Thánh phá đám':steps>=60?'Phượt thủ':'Tay chơi phố nhỏ'
-      return [name(i)+' · '+title,steps+' ô · '+fees+' tô · '+cards+' thẻ · Chiếu '+signed(profit)+'v']
+      const title=profit>0?'Thần tài úp bát':fees>=4*PhoRules.unit?'Trùm thu tô':cards>=2?'Thánh phá đám':steps>=60?'Phượt thủ':'Tay chơi phố nhỏ'
+      return [name(i)+' · '+title,steps+' ô · '+PhoRules.money(fees)+' tô · '+cards+' thẻ · Chiếu '+PhoRules.moneySigned(profit)]
     })]
   }
   function history(n){
     return ['Nhật ký · '+(n+1),...game.history.slice().reverse().slice(4*n,4*n+4).map(e=>{
       const event=[verbs[e.kind],details[e.detail],e.tile==null?'':'ô '+(e.tile+1)].filter(Boolean).join(' ')
-      const changes=e.delta.map((v,i)=>v?name(i)+' '+signed(v)+'v':'').filter(Boolean)
+      const changes=e.delta.map((v,i)=>v?name(i)+' '+PhoRules.moneySigned(v):'').filter(Boolean)
       if(e.blockedBy!=null)changes.push(name(e.blockedBy)+' dùng Khiên')
-      if(e.blockedBy==null&&changes.join(' ').length>36)changes.splice(0,changes.length,...e.delta.map((v,i)=>v?'P'+(i+1)+' '+signed(v)+'v':'').filter(Boolean))
+      if(e.blockedBy==null&&changes.join(' ').length>36)changes.splice(0,changes.length,...e.delta.map((v,i)=>v?'P'+(i+1)+' '+PhoRules.moneySigned(v):'').filter(Boolean))
       if(e.kind==='leave'&&e.assets?.length){
         const plots=e.assets.filter(a=>a.type==='land').length
         changes.push('Thu hồi '+plots+' đất · '+(e.assets.length-plots)+' nhà')
       }else for(const a of e.assets||[])changes.push((a.added?'+':'−')+(a.type==='land'?'đất ':'nhà ')+(a.tile+1))
-      return ['L'+(e.turn+1)+' · '+name(e.i)+' · '+event,changes.join('   ')||'Vàng không đổi']
+      return ['L'+(e.turn+1)+' · '+name(e.i)+' · '+event,changes.join('   ')||'Tiền không đổi']
     })]
   }
   function pages(){
@@ -192,13 +191,13 @@ const Book=(()=>{
         'Hướng dẫn · Cách chơi',
         [
           {title:'Mục tiêu · Giàu nhất là thắng',
-            body:(game?PhoRules.rounds(game):room?.rounds??PhoRules.defaultRounds)+' vòng · Điểm = Vàng + 2×Đất + 2×Cấp nhà · Đủ 3 ô cùng khu +1v tiền thuê',dot:'#168851'},
+            body:(game?PhoRules.rounds(game):room?.rounds??PhoRules.defaultRounds)+' vòng · Tài sản = Tiền + 2tr×Đất + 2tr×Cấp nhà · Đủ 3 ô cùng khu +1tr thuê',dot:'#168851'},
           {title:'Đỏ · Gây sự (4–9 ô)',
-            body:(duel?'Qua đối thủ cướp 1v · Cách ≥10 ô, ra 4–6 +1v':'Qua cướp 1v, trúng ô cướp 2v · Không gặp ai, ra 4–6 +1v'),dot:'#dd394c'},
+            body:(duel?'Qua đối thủ cướp 1tr · Cách ≥10 ô, ra 4–6 +1tr':'Qua cướp 1tr, trúng ô cướp 2tr · Không gặp ai, ra 4–6 +1tr'),dot:'#dd394c'},
           {title:'Xanh · Làm ăn (4–9 ô)',
-            body:'Mua đất 1v (thường 2v) · Miễn thuê đất · Thuê nhà '+(duel?'2v / cấp 2: 4v':'1v / cấp 2: 3v')+' (thường 3v / 5v)',dot:'#1778df'},
+            body:'Mua đất 1tr (thường 2tr) · Miễn thuê đất · Thuê nhà '+(duel?'2tr / cấp 2: 4tr':'1tr / cấp 2: 3tr')+' (thường 3tr / 5tr)',dot:'#1778df'},
           {title:'Vàng · Vít ga (6–16 ô)',
-            body:'Đi tổng 2 viên + 4 ô · Ra đôi hoặc tổng 2 viên ≥ 11 được +2v',dot:'#ef9a15'},
+            body:'Đi tổng 2 viên + 4 ô · Ra đôi hoặc tổng 2 viên ≥ 11 được +2tr',dot:'#ef9a15'},
         ],
       ],
       [
@@ -209,9 +208,9 @@ const Book=(()=>{
           {title:'Thẻ phá đám (dùng trước khi tung · giữ tối đa 2)',
             body:'Bom · Hóa gà · Chuối · Đổi chỗ · Nam châm · Còng số 8 (vào Hỏa Lò) · Khiên tự đỡ',dot:'#e85d35'},
           {title:'Chiếu Hoa (14, 27, 40, 54) · Hỏa Lò (49) · Kéo Búa Bao',
-            body:'Hỏa Lò: nộp 2v hoặc tung 5–6 · Chung ô: đấu Kéo Búa Bao (1v + cược khớp, hòa +1v)',dot:'#d71e44'},
+            body:'Hỏa Lò: nộp 2tr hoặc tung 5–6 · Chung ô: đấu Kéo Búa Bao (1tr + cược khớp, hòa +1tr)',dot:'#d71e44'},
           {title:'Ô đặc biệt trên bàn',
-            body:'Qua Xuất phát +'+(count===4?'2v':'3v')+' · Ô 8 Khiên · Ô 20 Đổi chỗ · Ô 31 −2v · Ô 33 Bay · Ô 43 +3v · Ô 49 Tù · Ô 55 Bảo vệ',dot:'#147ec9'},
+            body:'Qua Xuất phát +'+(count===4?'2tr':'3tr')+' · Ô 8 Khiên · Ô 20 Đổi chỗ · Ô 31 −2tr · Ô 33 Bay · Ô 43 +3tr · Ô 49 Tù · Ô 55 Bảo vệ',dot:'#147ec9'},
         ],
       ],
     ]
@@ -446,7 +445,7 @@ const MatchHud=(()=>{
     // 2. Leader chip (center flexible area)
     const midL=innerL+roundW+5,midR=hoaL-5,midW=Math.max(24,midR-midL)
     const crownSz=Math.max(10,fs*.92)
-    const leadRaw=tied?('Đồng #1 '+topRow.total+'đ'):(name(topRow.i)+' '+topRow.total+'đ')
+    const leadRaw=tied?('Đồng #1 '+PhoRules.money(topRow.total)):(name(topRow.i)+' '+PhoRules.money(topRow.total))
     const {text:leadTxt,width:leadTW}=Book.fitText(leadRaw,fs,Math.max(20,midW-crownSz-12))
     const dotSz=tied?0:Math.max(6,fs*.52)
     const totalW=crownSz+4+(dotSz?dotSz+4:0)+leadTW
@@ -583,8 +582,8 @@ const MatchHud=(()=>{
       ctx.fillStyle=board.out[i]?'#8c7a62':'#123651'
       ctx.fillText(tag,hdrL+34,topLineY,hdrW-132)
 
-      // Right: Total score + Cash / Land / House breakdown
-      const scoreTxt=board.out[i]?'Rời bàn':row.total+' điểm'
+      // Right: Total net worth + Cash / Land / House breakdown
+      const scoreTxt=board.out[i]?'Rời bàn':PhoRules.money(row.total)
       ctx.textAlign='right'
       ctx.font='900 '+(compact?11.5:13)+'px Arial, sans-serif'
       ctx.fillStyle=idx===0?'#b45309':'#123651'
@@ -594,7 +593,7 @@ const MatchHud=(()=>{
       ctx.textAlign='left'
       ctx.font='600 '+(compact?9.6:11)+'px Arial, sans-serif'
       ctx.fillStyle='#5c4527'
-      const assetTxt=row.cash+'v · '+row.land+' đất · '+row.houses+' nhà · '+board.hand[i].length+' thẻ'
+      const assetTxt=PhoRules.money(row.cash)+' · '+row.land+' đất · '+row.houses+' nhà · '+board.hand[i].length+' thẻ'
       ctx.fillText(assetTxt,hdrL+15,botLineY,hdrW*.56)
 
       // Public status badges (never leak opponent private shield cards in hand)
@@ -629,7 +628,7 @@ const MatchHud=(()=>{
     ctx.textAlign='center';ctx.textBaseline='middle'
     ctx.font='600 '+(compact?9.2:10.5)+'px Arial, sans-serif'
     ctx.fillStyle='#6c5230'
-    ctx.fillText('Điểm = Vàng + 2×Đất + 2×Nhà · Chạm ngoài để đóng',cardX,cardTop+cardH-footH/2-1.5,hdrW)
+    ctx.fillText('Tài sản = Tiền + 2tr×Đất + 2tr×Nhà · Chạm ngoài để đóng',cardX,cardTop+cardH-footH/2-1.5,hdrW)
     ctx.restore()
 
     // While popover is open, suspend background hit regions so outside taps cleanly dismiss it

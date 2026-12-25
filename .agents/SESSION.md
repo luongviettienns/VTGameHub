@@ -3,7 +3,7 @@
 - **Goal**: VTGameHub — multiplayer web mini board game hub for 2–4 friends (Node.js + `ws`, SQLite rooms, Render auto-deploy from `main`): Guess Who (`games/guess`), Bom Nổ (`games/ember`), XẠO! (`games/xao`), Tỷ Phú Phố Việt (`games/typhu`).
 - **Decisions**:
   - Flow: Hub (`/`) -> Game page -> Create/Join room (`?room=CODE`), host-controlled game switching, `vt.gfx` quality tiers (`low`/`medium`/`high`).
-  - Tỷ Phú Phố Việt: default `36` rounds (`roundRange = [12, 60]`, presets `[20, 36, 48, 56]`), Lv2 houses (`house` `0|1|2`), 6-round skill cooldown, Chiếu Hoa `15s/20s/12s/8s`, 9-hero `3×3` grid `draftHud`.
+  - Tỷ Phú Phố Việt: default `36` rounds (`roundRange = [12, 60]`, presets `[20, 36, 48, 56]`), VND currency (`PhoRules.unit = 1000` = `1tr`, `step = 500` = `500k`, starting `10tr`, formatted via `PhoRules.money`), Lv2 houses (`house` `0|1|2`), 6-round skill cooldown, Chiếu Hoa `15s/20s/12s/8s`, 9-hero `3×3` grid `draftHud`.
   - Hỏa Lò & CSGT: 3D Nhà tù Hỏa Lò landmark at board center (`-2.30, -0.15`), tile #49 (`index 48`) = Chốt CSGT, card #7 = Còng Số 8 (`cuff`, before `shield`), bail `2v` / escape roll `5–6`; Hero #9 Cảnh Sát GT (`hero8`, `police` skill jails ≤12 tiles +1v fine on odd uses / 1st use in 2p, immune to tile #49 +2v duty, 0v free bail, +1v commission on rivals' bail or failed escape).
   - Same-Tile RPS Duel (`phase: 'rps'`, `Show.rps`): landing on an occupied non-jailed tile opens a 10s sealed 3D chibi Kéo Búa Bao clash with optional extra bet (`+0/+1/+2v`), matched stake `1v + min(extraA, extraB)` (0-cash loser gives winner +1v bank cheer), tie awards `+1v` to both.
   - District Combo (`PhoRules.hasCombo`): all 8 districts have 5 plots each; owning ≥3 plots in the same district grants `+1v` rent on all owned tiles in that district (whenever base rent > 0), golden glow + `★` pip on board, and unlock cut-in.
@@ -11,8 +11,8 @@
 - **Done**:
   - All 4 games live (`games/ember/server.cjs`, `shared/rooms.cjs`) + all 8 `/ponytail-review` findings fixed (commit `23baefe`).
   - Refactored `games/typhu/` into focused modules (`world3d.js`, `hud.js`, `map.js`, `lore.js`, `effects.js`) and wired `index.html` + `server.cjs` `cityFiles` allowlist.
-  - Verified green post-refactor: `npm test` (`109/109`), `check_table.py`, `check_cinema.py`, `tools/check_typhu.py`, and `verify_closeup_rigorous.py`.
-- **Next**: Push the 2 local commits (`23baefe` + refactor) to `main` for Render deploy when user confirms.
+  - Converted Tỷ Phú currency to VND (`1v = 1tr`, integer `k`, `500k` step, `PhoRules.money`, dynamic HUD money buttons/tags) with `110/110` `npm test`, `full_balance.cjs` (8k games), `check_table.py`, `check_cinema.py`, `tools/check_typhu.py`, and visual checks passing.
+- **Next**: Design & implement new VND-tuned event tiles (Ô 37 Vé may mắn + user-selected tiles), then push local commits to `main` when user confirms.
 - **Gotchas**:
   - Never call `bpy.ops.wm.read_factory_settings` in `blender-mcp` (unloads addon). Blender 5.3 GPU uses `CUDA` (not `OPTIX`).
   - Keep `'shield'` as the last item in `PhoGame` `cards` (`draw()` slices `cards.slice(0, -1)`).

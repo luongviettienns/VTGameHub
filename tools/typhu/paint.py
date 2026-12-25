@@ -557,17 +557,11 @@ for i,color in enumerate([0xdd394c,0x1778df,0x1c9762,0x8944c6]):
     tag('win'+str(i),'P'+str(i+1)+' thắng!',138)
 for i in range(10):
     sprite('digit'+str(i),18,30);text(str(i),9,15,23,white,15,2.6,0x101c30)
-for key,name in [('buy1','Mua · 1'),('buy2','Mua · 2'),('build','Xây nhà'),('cancel','Hủy'),('again','Chơi lại')]:
+for key,name in [('build','Xây nhà'),('cancel','Hủy'),('again','Chơi lại')]:
     tab(key,name)
 tab('done','Xong',126,58,0x4ee07a,0x12955e)
 for key,name,w in [('site','Chạm đất sáng để xây',270),('draw','Đồng hạng',155),
-                   ('total','Điểm',83),('wallet','Vàng',83),('empty','Đất trống',131),
-                   ('fee0','Miễn thuê',135),('fee1','Thuê −1',120),('fee2','Thuê −2',120),
-                   ('fee3','Thuê −3',120),('fee4','Thuê −4',120),('fee5','Thuê −5',120),
-                   ('fee6','Thuê −6',120),
-                   ('gain1','Thưởng +1',146),('gain2','Thưởng +2',146),('take1','Cướp +1',125),
-                   ('take2','Cướp +2',125),('start2','Qua đích +2',148),('start3','Qua đích +3',148),
-                   ('loss','Phố đêm −2',145),('luck','Xin lộc +3',145)]:
+                   ('total','Tài sản',95),('wallet','Tiền',83),('empty','Đất trống',131)]:
     tag(key,name,w)
 for k,s,w,hi,lo in [
  ('createRoom','Tạo phòng',178,0xffca3a,0xe36614),
@@ -605,15 +599,15 @@ box(13,13,382,45,19,0x11617e,3,ink)
 for j in range(4):
     box(17,70+49*j,374,46,12,0xfff8dc if j%2 else 0xffedb7)
 heroes=[
- ('Boy Phố','Bốc đầu','Đi lùi · miễn thuê','Thêm 2–3 vàng',0xff7040,0xc32546),
- ('Streamer Khô Gà','Livestream xin donate','Nhận 2 vàng · lượt lẻ lấy 1v','Khiên đỡ được · ngân hàng bù',0xf974d4,0x753ac4),
- ('Tên Cướp 36','Việc nhẹ lương cao','Cướp 3v (bàn 2: 2v)','Trong phạm vi 12 ô',0xffc22e,0xe35b24),
+ ('Boy Phố','Bốc đầu','Đi lùi · miễn thuê','Thêm 2–3tr',0xff7040,0xc32546),
+ ('Streamer Khô Gà','Livestream xin donate','Nhận 2tr · lượt lẻ lấy 1tr','Khiên đỡ được · ngân hàng bù',0xf974d4,0x753ac4),
+ ('Tên Cướp 36','Việc nhẹ lương cao','Cướp 3tr (bàn 2: 2tr)','Trong phạm vi 12 ô',0xffc22e,0xe35b24),
  ('Shark Water','Chốt deal','Lấy đất 9 ô tới · hết đất nâng nhà','Xây từ lượt sau',0x49daff,0x1764c0),
- ('Trần Tiger','Đứng Lại!','Hù ≤12 ô: lùi 3 ô + rơi 2v (2p: 1v)','Thêm +1v tiên tri · Khiên chặn',0xff982e,0xb9380c),
- ('Jack J97','Định Mức 5 Củ','Nhận +2 vàng quỹ Đom Đóm','Thuê nhà tới khóa trần tối đa 1v',0x2dd4bf,0x0f766e),
- ('Huấn Hoa Hồng','Có Làm Mới Có Ăn','Giảm 2v xây nhà / 1v mua đất','Lượt lẻ thu 1v người ít tài sản',0xf43f5e,0x881337),
- ('Bà Tân Vlog','Mâm Siêu To','Bày mâm 1 vòng trên đất mình (+1v)','Đi ngang nộp 2v (2p: 1v+1v)',0xfb7185,0xc2410c),
- ('Cảnh Sát GT','Thổi Nồng Độ','Nhốt Hỏa Lò ≤12 ô (+1v lượt lẻ)','Miễn chốt +2v · +1v tiền phạt tù',0xfacc15,0x1d4ed8)]
+ ('Trần Tiger','Đứng Lại!','Hù ≤12 ô: lùi 3 ô + rơi 2tr (2p: 1tr)','Thêm +1tr tiên tri · Khiên chặn',0xff982e,0xb9380c),
+ ('Jack J97','Định Mức 5 Củ','Nhận +2tr quỹ Đom Đóm','Thuê nhà tới khóa trần tối đa 1tr',0x2dd4bf,0x0f766e),
+ ('Huấn Hoa Hồng','Có Làm Mới Có Ăn','Giảm 2tr xây nhà / 1tr mua đất','Lượt lẻ thu 1tr người ít tài sản',0xf43f5e,0x881337),
+ ('Bà Tân Vlog','Mâm Siêu To','Bày mâm 1 vòng trên đất mình (+1tr)','Đi ngang nộp 2tr (2p: 1tr+1tr)',0xfb7185,0xc2410c),
+ ('Cảnh Sát GT','Thổi Nồng Độ','Nhốt Hỏa Lò ≤12 ô (+1tr lượt lẻ)','Miễn chốt +2tr · +1tr tiền phạt tù',0xfacc15,0x1d4ed8)]
 for i,(name,power,hint,tip,hi,lo) in enumerate(heroes):
     art=sk.Image.open('build/typhu/hero%d.png'%i)
     sprite('hero'+str(i),220,326)
@@ -672,8 +666,8 @@ for name,label,line1,line2 in [
     ('chicken','Hóa gà','Buộc đối thủ đi 1 viên thường','Khóa thẻ và kỹ năng lượt tới'),
     ('banana','Vỏ chuối','Dừng người đi qua đầu tiên','Đặt cách mọi người ít nhất 2 ô'),
     ('swap','Đổi chỗ','Đổi vị trí với một người','Không kích hoạt ô đến'),
-    ('magnet','Nam châm','Kéo về đất bạn gần nhất ≤ 6 ô','Thu tối đa 1 vàng'),
-    ('cuff','Còng Số 8','Áp giải 1 đối thủ vào Hỏa Lò','Nộp phạt 2v hoặc tung 5–6 thoát'),
+    ('magnet','Nam châm','Kéo về đất bạn gần nhất ≤ 6 ô','Thu tối đa 1tr'),
+    ('cuff','Còng Số 8','Áp giải 1 đối thủ vào Hỏa Lò','Nộp phạt 2tr hoặc tung 5–6 thoát'),
     ('shield','Khiên','Tự chặn một lần bị phá','Không tốn lượt dùng thẻ')]:
     sprite('card'+name,192,222)
     button(5,5,182,209,18,0xffe169,0xfd9243)
@@ -714,29 +708,29 @@ star(54,54,24,white,0,ink,10)
 for i in range(1,7):
     sprite('die'+str(i),70,70);die(35,34,i,51)
 for i in range(1,4):
-    tab('stake'+str(i),str(i)+' vàng',98,52,0xffea69,orange)
+    tab('stake'+str(i),str(i)+'tr',98,52,0xffea69,orange)
 for key,label,w in [
  ('startGame','Bắt đầu',148),('draft','Chọn nhân vật',200),('hand','Thẻ phá đám',154),
  ('pass','Đổi lượt',148),('show','Bắt đầu chọn',164),('skip','Bỏ qua',108),('plain','Hóa gà · 1 viên',198),
- ('use','Sử dụng',124),('stop','Dừng',105),('add','+3 vàng',131),('keep','Giữ cược',120),('fold','Rút lui',112),
+ ('use','Sử dụng',124),('stop','Dừng',105),('add','+3tr',131),('keep','Giữ cược',120),('fold','Rút lui',112),
  ('resume','Tiếp tục',143),('invite','Mời bạn',123),('lobby','Về phòng',143),('room','Phòng',98),
  ('xiu','Xỉu · 3–10',148),('tai','Tài · 11–18',148),('locked','Kỹ năng',120),
  ('status','Xem thẻ',122),('retry','Thử lại',121),('useSkill','Kỹ năng',120),
- ('bail','Nộp phạt · 2v',168),('bailFree','Ra miễn phí',160),('escape','Vượt ngục · 5–6',178)]:
+ ('bail','Nộp phạt · 2tr',168),('bailFree','Ra miễn phí',160),('escape','Vượt ngục · 5–6',178)]:
     hi,lo=(0xff9570,0xe83847) if key in ['tai','fold','stop'] else (0xffd54f,0xd97706) if key=='bail' else (0x83ee6a,0x169960) if key in ['startGame','show','add','resume','use','useSkill','bailFree'] else (0x46dfff,0x1f68c4)
     tab(key,label,w,56,hi,lo)
 for key,label,w in [
  ('selectHero','Chọn nhân vật',203),('hintHero','Mở kỹ năng từ vòng 2 · Hồi sau mỗi 6 vòng',465),
- ('occupied','Đã chọn',119),('secret','Đặt cược Xỉu hoặc Tài',244),('waiting','Chờ người chơi khác',227),('plus3','Có muốn thêm +3 vàng không?',296),
+ ('occupied','Đã chọn',119),('secret','Đặt cược Xỉu hoặc Tài',244),('waiting','Chờ người chơi khác',227),('plus3','Có muốn thêm +3tr không?',296),
  ('peek','Đã hé 1 viên · Giữ hay Rút?',286),('result0','Xỉu thắng!',139),('result1','Tài thắng!',139),('door0','Xỉu',74),('door1','Tài',74),
  ('fee','Rút mất',98),('absent','Không cược',122),('private','Đến lượt bạn chọn',220),('noTarget','Không có mục tiêu hợp lệ',259),
  ('chooseSeat','Chọn đối thủ',160),('choosePlot','Chạm ô sáng trên bản đồ',259),('immune','Được bảo vệ',165),('blocked','Khiên đã chặn',176),
- ('offline','Mất kết nối',144),('yourRoom','Mã phòng',128),('newCard','Bốc thẻ',100),('plusGold','+1 vàng',118),('minusGold','−1 vàng',118),
+ ('offline','Mất kết nối',144),('yourRoom','Mã phòng',128),('newCard','Bốc thẻ',100),
  ('reverse','Đi lùi · miễn thuê',199),('fly','Sân bay · chọn điểm đến',263),('swap','Cà phê · đổi chỗ',200),
  ('readySeat','Sẵn sàng',117),('pending','Chờ đối thủ',124),('taken','Đã dùng',117),('unlock','Mở từ vòng 2',194),('join','Đang vào phòng',185),
  ('error','Lượt đã đổi · đang đồng bộ',294),('passed','Đã rút',95),('cool','Đang hồi',126),('shielded','Có khiên',129),
  ('emptyHand','Chưa có thẻ',164),('won','Lãi',66),('lost','Mất',70),('chose','Đã chọn xong',142),('me','Bạn',79),('suspended','Đã rời',96),
- ('rollE','Vượt ngục · Ra 5–6 thoát',248),('jailed','Đang ở Hỏa Lò',160),('policeDuty','Trực chốt · +2v',168),('escaped','Vượt ngục thành công!',224),('stayJail','Trượt! Ở lại Hỏa Lò',208)]:
+ ('rollE','Vượt ngục · Ra 5–6 thoát',248),('jailed','Đang ở Hỏa Lò',160),('escaped','Vượt ngục thành công!',224),('stayJail','Trượt! Ở lại Hỏa Lò',208)]:
     tag(key,label,w)
 for ch in 'ABCDEF+-':
     sprite('digit'+ch,20,30);text(ch,10,15,22,white,17,3,ink)

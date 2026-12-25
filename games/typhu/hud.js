@@ -78,7 +78,7 @@ function drawFunds(x,y,step,now){
 function drawFund(i,cx,y,step,scores,now=performance.now()){
   const over=!!scores
   const active=!over&&game.current===i
-  const amount=String(over?scores.find(row=>row.i===i).total:(travel?.before||game).bank[i])
+  const amount=PhoRules.money(over?scores.find(row=>row.i===i).total:(travel?.before||game).bank[i])
   const bump=TownFx.walletScale(i,now)
   const k=step/112
   const wh=walletHeight(step)
@@ -97,7 +97,7 @@ function drawFund(i,cx,y,step,scores,now=performance.now()){
     put((active?'active':'wallet')+i,cx,y,step)
     Book.avatar(i,cx-32*k,y,30*k)
     Book.nick(i,cx+15*k,y-9*k,16*k,66*k)
-    Book.label(amount,cx+21*k,y+10*k,17*k,38*k,'white')
+    Book.label(amount,cx+20*k,y+10*k,15.5*k,48*k,'white')
     if(game.hero[i]>=0)regions.push({action:'inspect'+i,x:cx,y,w:step,h:wh})
     if(game.out[i]||!room.connected[i])put(game.out[i]?'suspended':'offline',cx,y+19*k,78*k)
   }else{
@@ -107,8 +107,7 @@ function drawFund(i,cx,y,step,scores,now=performance.now()){
       regions.push({action:'inspect'+i,x:cx,y,w:step,h:wh})
     }
     if(game.out[i]||room&&!room.connected[i])put(game.out[i]?'suspended':'offline',cx,y+21*k,82*k)
-    for(let j=0;j<amount.length;j++)
-      put('digit'+amount[j],cx+(28+14*(j-(amount.length-1)/2))*k,y,17*k)
+    Book.label(amount,cx+27*k,y+.5,15*k,43*k,'white')
   }
   // High-tier sleek diagonal glass sheen glint across the active wallet
   if(active&&quality>=2&&!reduced.matches){
@@ -224,42 +223,51 @@ function tableHud(left,right,top,bottom,s,now){
     return
   }
   const slots=[]
-  if(PhoRules.canBuy(game)){
-    const bp=PhoRules.buyPrice(game)
-    slots.push(['buy',bp>0?'buy'+bp:'buy0'])
-  }
+  if(PhoRules.canBuy(game))slots.push(['buy','buy'])
   if(game.owner.some((_,x)=>PhoRules.canBuild(game,x)))slots.push(['build','build'])
   slots.push(['done','done'])
   const dx=Math.min(127*s,width/slots.length)
   slots.forEach(([action,key],i)=>{
     const bx=mid+(i-(slots.length-1)/2)*dx
-    if(key==='buy0'){
-      const bh=dx*(112/244)
-      Book.glass(bx-dx*.47,cy-bh*.47,dx*.94,bh*.94,bh*.45,{top:'#4ade80',bot:'#168049',sheen:.26,lw:1.6,rim:'rgba(12,24,42,.58)',inRim:'#dcfce7'})
-      Book.label('Mua · 0',bx,cy+.5,17*s,dx*.82,'white')
+    if(key==='buy'){
+      const bp=PhoRules.buyPrice(game),bh=dx*(112/244)
+      const pressed=downAction==='buy',sc=pressed?.955:hover==='buy'?1.045:1,by=cy+(pressed?1.5:0)
+      Book.glass(bx-dx*.47*sc,by-bh*.47*sc,dx*.94*sc,bh*.94*sc,bh*.45*sc,{top:'#46d8f8',bot:'#126ec4',sheen:.28,lw:1.6,rim:'rgba(12,24,42,.58)',inRim:'#dff6ff'})
+      Book.label('Mua · '+PhoRules.money(bp),bx,by+.5,16*s*sc,dx*.82*sc,'white')
       regions.push({action:'buy',x:bx,y:cy,w:Math.max(dx,44),h:Math.max(bh,44)})
     }else button(action,key,bx,cy,dx)
   })
   if(TownFx.caption(mid,cy-52*s))return
-  const move=game.last,tags=['your'+game.current]
-  if(move.stolen)tags.push('take'+move.stolen)
-  if(move.bonus)tags.push('gain'+move.bonus)
-  if(move.lap)tags.push('start'+move.lap)
-  if(move.rent!==undefined)tags.push('fee'+move.rent)
-  if(move.end===30)tags.push('loss')
-  if(move.end===42)tags.push('luck')
-  if(move.event)tags.push(move.event>0?'plusGold':'minusGold')
-  if(move.stopped)tags.push('tagbanana')
-  if(game.notice?.kind==='shield')tags.push('blocked')
-  if(move.end===7)tags.push('shielded')
-  if(move.end===54)tags.push('immune')
-  if(move.policeDuty)tags.push('policeDuty')
-  if(move.jailed)tags.push('jailed')
-  if(move.escaped)tags.push('escaped')
-  if(move.jailedTurn)tags.push('stayJail')
-  if(move.drew)tags.push('newCard')
+  const move=game.last,tags=[['art','your'+game.current]]
+  if(move.stolen)tags.push(['pill','Cướp +'+PhoRules.money(move.stolen),'good'])
+  if(move.bonus)tags.push(['pill','Thưởng +'+PhoRules.money(move.bonus),'good'])
+  if(move.lap)tags.push(['pill','Qua đích +'+PhoRules.money(move.lap),'good'])
+  if(move.rent!==undefined)tags.push(['pill',move.rent>0?'Thuê −'+PhoRules.money(move.rent):'Miễn thuê',move.rent>0?'bad':'good'])
+  if(move.end===30)tags.push(['pill','Phố đêm −2tr','bad'])
+  if(move.end===42)tags.push(['pill','Xin lộc +3tr','good'])
+  if(move.event)tags.push(['pill',PhoRules.moneySigned(move.event),move.event>0?'good':'bad'])
+  if(move.stopped)tags.push(['art','tagbanana'])
+  if(game.notice?.kind==='shield')tags.push(['art','blocked'])
+  if(move.end===7)tags.push(['art','shielded'])
+  if(move.end===54)tags.push(['art','immune'])
+  if(move.policeDuty)tags.push(['pill','Trực chốt +'+PhoRules.money(move.policeDuty),'good'])
+  if(move.jailed)tags.push(['art','jailed'])
+  if(move.escaped)tags.push(['art','escaped'])
+  if(move.jailedTurn)tags.push(['art','stayJail'])
+  if(move.drew)tags.push(['art','newCard'])
   const gap=Math.min(135*s,width/tags.length)
-  tags.forEach((key,i)=>{if(stickers[key])put(key,mid+(i-(tags.length-1)/2)*gap,cy-52*s,Math.min(gap,stickers[key][2]*s/2))})
+  tags.forEach(([kind,val,tone],i)=>{
+    const tx=mid+(i-(tags.length-1)/2)*gap,ty=cy-52*s
+    if(kind==='art'){
+      if(stickers[val])put(val,tx,ty,Math.min(gap,stickers[val][2]*s/2))
+    }else{
+      const pw=Math.min(gap-4,Math.max(84*s,val.length*7.8*s+22*s)),ph=28*s
+      const topC=tone==='bad'?'rgba(190,28,58,.92)':'rgba(16,84,116,.92)'
+      const botC=tone==='bad'?'rgba(116,14,38,.95)':'rgba(10,44,72,.95)'
+      Book.glass(tx-pw/2,ty-ph/2,pw,ph,ph/2,{shadow:'rgba(6,16,32,.34)',dy:2,top:topC,bot:botC,sheen:.2,lw:1.3,rim:'rgba(12,24,42,.56)',inRim:tone==='bad'?'#fecdd3':'#d9f2ff'})
+      Book.label(val,tx,ty+.5,13*s,pw-12,'white')
+    }
+  })
 }
 function paintQualityToast(x,y,s,now){
   const tiers=[

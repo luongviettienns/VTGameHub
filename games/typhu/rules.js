@@ -4,6 +4,14 @@ const PhoRules = (() => {
   const special=new Set([1,7,8,10,14,16,17,20,22,25,27,31,33,37,40,43,45,47,49,54,55,58,63,64])
   const plots=stops.map((_,i)=>!special.has(i+1))
   const modes=['R','B','Y']
+  const unit=1000,step=500
+  function money(n){
+    const neg=n<0,a=Math.abs(Math.round(n||0))
+    if(!a)return '0đ'
+    const txt=a>=unit?String(+(a/unit).toFixed(2)).replace('.',',')+'tr':a+'k'
+    return neg?'−'+txt:txt
+  }
+  const moneySigned=n=>n>0?'+'+money(n):money(n)
   const roundRange=[12,60],roundPresets=[20,36,48,56],defaultRounds=36
   const validRounds=n=>Number.isInteger(n)&&n>=roundRange[0]&&n<=roundRange[1]
   const rounds=g=>typeof g==='object'&&g&&validRounds(g.rounds)?g.rounds:defaultRounds
@@ -11,7 +19,7 @@ const PhoRules = (() => {
     if(![2,3,4].includes(count)||!Number.isInteger(first)||first<0||first>=count)throw Error('Invalid seats')
     if(!validRounds(totalRounds))throw Error('Invalid rounds')
     return {count,first,rounds:totalRounds,turn:0,current:first,phase:'choose',last:null,built:false,
-      pos:Array(count).fill(0),bank:Array(count).fill(10),
+      pos:Array(count).fill(0),bank:Array(count).fill(10*unit),
       owner:Array(stops.length).fill(-1),house:Array(stops.length).fill(0)}
   }
 
@@ -31,15 +39,15 @@ const PhoRules = (() => {
     const steps=mode==='R'?a+3:mode==='B'?b+3:a+b+4
     const end=(start+steps)%stops.length
     const victim=mode==='R' && near.nearest<=steps ? near.victim : -1
-    const stolen=victim<0?0:Math.min(bank[victim],!duel&&near.nearest===steps?2:1)
+    const stolen=victim<0?0:Math.min(bank[victim],(!duel&&near.nearest===steps?2:1)*unit)
     let bonus=0
-    if(mode==='R' && victim<0 && (duel?near.distance>=10&&a>=4:a>=4))bonus=1
-    if(mode==='Y' && (a===b||steps>=15))bonus=2
-    const lap=end<start?(count===4?2:3):0
-    const price=mode==='B'?1:2
-    const landRent=mode==='B'?0:1
-    const houseRent=mode==='B'?(duel?2:1):3
-    const villaRent=mode==='B'?(duel?4:3):5
+    if(mode==='R' && victim<0 && (duel?near.distance>=10&&a>=4:a>=4))bonus=unit
+    if(mode==='Y' && (a===b||steps>=15))bonus=2*unit
+    const lap=end<start?(count===4?2:3)*unit:0
+    const price=(mode==='B'?1:2)*unit
+    const landRent=(mode==='B'?0:1)*unit
+    const houseRent=(mode==='B'?(duel?2:1):3)*unit
+    const villaRent=(mode==='B'?(duel?4:3):5)*unit
     return {mode,a,b,steps,end,victim,stolen,bonus,lap,price,landRent,houseRent,villaRent}
   }
 
@@ -63,7 +71,7 @@ const PhoRules = (() => {
         if(g.owner[k]!==i || (tier&&Number(g.house[k])!==tier))continue
         if(tier)g.house[k]=tier-1
         else g.owner[k]=-1
-        g.bank[i]+=2
+        g.bank[i]+=2*unit
       }
     }
     const paid=Math.min(g.bank[i],fee)
@@ -85,22 +93,22 @@ const PhoRules = (() => {
     g.pos[i]=x
     if(move.stolen)g.bank[move.victim]-=move.stolen
     g.bank[i]+=move.stolen+move.bonus+move.lap
-    if(x===30)g.bank[i]=Math.max(0,g.bank[i]-2)
-    if(x===42)g.bank[i]+=3
+    if(x===30)g.bank[i]=Math.max(0,g.bank[i]-2*unit)
+    if(x===42)g.bank[i]+=3*unit
     const other=g.owner[x]
     if(other>=0&&other!==i){
       const level=Number(g.house[x])
       let fee=level===2?move.villaRent:level?move.houseRent:move.landRent
-      if(fee>0&&hasCombo(g,x)){fee+=1;move.combo=true}
-      if(g.cap?.[i]&&fee>1){g.cap[i]=false;fee=1;move.capped=true}
+      if(fee>0&&hasCombo(g,x)){fee+=unit;move.combo=true}
+      if(g.cap?.[i]&&fee>unit){g.cap[i]=false;fee=unit;move.capped=true}
       move.rent=pay(g,i,fee)
       g.bank[other]+=move.rent
     }
     g.phase='manage'
     return true
   }
-  const buyPrice=g=>Math.max(0,(g.last?.price??2)-(g.discount?.[g.current]?1:0))
-  const buildCost=(g,x)=>Math.max(0,(Number(g.house[x])?3:2)-(g.discount?.[g.current]?2:0))
+  const buyPrice=g=>Math.max(0,(g.last?.price??2*unit)-(g.discount?.[g.current]?unit:0))
+  const buildCost=(g,x)=>Math.max(0,(Number(g.house[x])?3:2)*unit-(g.discount?.[g.current]?2*unit:0))
   function canBuy(g){
     const i=g.current,x=g.pos[i]
     return g.phase==='manage'&&plots[x]&&g.owner[x]===-1&&g.bank[i]>=buyPrice(g)
@@ -144,13 +152,13 @@ const PhoRules = (() => {
       const level=Number(g.house[t])
       list[i].land++
       list[i].houses+=level
-      list[i].total+=2+2*level
+      list[i].total+=(2+2*level)*unit
     })
     const compare=(a,b)=>b.total-a.total||b.land-a.land||b.houses-a.houses
     list.sort((a,b)=>Number(!!g.out?.[a.i])-Number(!!g.out?.[b.i])||compare(a,b))
     for(const row of list)row.winner=!g.out?.[row.i]&&compare(row,list[0])===0
     return list
   }
-  return {plots,modes,rounds,roundPresets,roundRange,defaultRounds,validRounds,districtOf,districtCount,hasCombo,buyPrice,buildCost,create,preview,around,resolve,roll,pay,arrive,canBuy,buy,canBuild,build,finish,ranking}
+  return {plots,modes,unit,step,money,moneySigned,rounds,roundPresets,roundRange,defaultRounds,validRounds,districtOf,districtCount,hasCombo,buyPrice,buildCost,create,preview,around,resolve,roll,pay,arrive,canBuy,buy,canBuild,build,finish,ranking}
 })()
 if(typeof module!=='undefined')module.exports=PhoRules

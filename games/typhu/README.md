@@ -22,20 +22,20 @@ Máy chủ giữ lượt, tung xúc xắc, chia thẻ, xác nhận mục tiêu v
 
 ## Chơi chuyền lượt
 
-Bấm **Chọn xúc xắc**, chọn **2 người**, **3 người** hoặc **4 người**, rồi **Chọn nhân vật**. P1–P4 là các ghế. Mỗi người có một tượng trên bàn. Màu đế khớp với ví, nhãn trên đầu hiện tên người chơi. Cờ là đất đã mua, nhà là cấp 1, nhà có huy hiệu **2** vàng là cấp 2. Chạm vào ô để xem thông tin ô khi không chọn mục tiêu. Mỗi người có 10 vàng. Người mở ván ngẫu nhiên, sau đó luân phiên mở vòng. Mặc định **36 vòng** (chủ phòng chọn trong khoảng `12–60` vòng ở sảnh, preset `20 / 36 / 48 / 56`).
+Bấm **Chọn xúc xắc**, chọn **2 người**, **3 người** hoặc **4 người**, rồi **Chọn nhân vật**. P1–P4 là các ghế. Mỗi người có một tượng trên bàn. Màu đế khớp với ví, nhãn trên đầu hiện tên người chơi. Cờ là đất đã mua, nhà là cấp 1, nhà có huy hiệu **2** vàng là cấp 2. Chạm vào ô để xem thông tin ô khi không chọn mục tiêu. Mỗi người khởi đầu **10tr** (VND, lưu số nguyên theo nghìn `k`, bước nhỏ nhất `500k`). Người mở ván ngẫu nhiên, sau đó luân phiên mở vòng. Mặc định **36 vòng** (chủ phòng chọn trong khoảng `12–60` vòng ở sảnh, preset `20 / 36 / 48 / 56`).
 
 | Xúc xắc | Bàn 3–4 người | Bàn 2 người |
 | --- | --- | --- |
-| 1 · Đỏ, 4–9 ô (`1d6 + 3`) | Cướp 1 vàng của người đầu tiên còn vàng trước mặt (tối đa 9 ô), 2 nếu dừng đúng vị trí đó. Ra 4–6 mà không gặp ai được 1 vàng | Cướp tối đa 1 vàng. Nếu khoảng cách ngắn nhất trước khi di chuyển từ 10 ô trở lên, ra 4–6 được 1 vàng |
-| 2 · Xanh, 4–9 ô (`1d6 + 3`) | Mua đất 1, thuê đất 0, thuê nhà cấp 1 là 1, cấp 2 là 3 | Mua đất 1, thuê đất 0, thuê nhà cấp 1 là 2, cấp 2 là 4 |
-| 3 · Vàng, 6–16 ô (`2d6 + 4`) | Đi tổng hai viên + 4 ô. Thưởng 2 vàng khi hai viên giống nhau hoặc tổng hai viên từ 11 | Giống bàn 3–4 người: thưởng 2 vàng khi trùng số hoặc tổng hai viên từ 11 |
+| 1 · Đỏ, 4–9 ô (`1d6 + 3`) | Cướp 1tr của người đầu tiên còn tiền trước mặt (tối đa 9 ô), 2tr nếu dừng đúng vị trí đó. Ra 4–6 mà không gặp ai được 1tr | Cướp tối đa 1tr. Nếu khoảng cách ngắn nhất trước khi di chuyển từ 10 ô trở lên, ra 4–6 được 1tr |
+| 2 · Xanh, 4–9 ô (`1d6 + 3`) | Mua đất 1tr, thuê đất 0đ, thuê nhà cấp 1 là 1tr, cấp 2 là 3tr | Mua đất 1tr, thuê đất 0đ, thuê nhà cấp 1 là 2tr, cấp 2 là 4tr |
+| 3 · Vàng, 6–16 ô (`2d6 + 4`) | Đi tổng hai viên + 4 ô. Thưởng 2tr khi hai viên giống nhau hoặc tổng hai viên từ 11 | Giống bàn 3–4 người: thưởng 2tr khi trùng số hoặc tổng hai viên từ 11 |
 
-Đi qua hoặc dừng tại Xuất phát được 2 vàng ở bàn 4 người, 3 vàng ở bàn khác. Ô 31 mất tối đa 2 vàng, ô 43 nhận 3 vàng. Qua đích theo chiều thuận chỉ được thưởng lại sau khi đi qua ô 33 theo chiều thuận. Dịch chuyển tức thời không kích hoạt thêm sự kiện.
+Đi qua hoặc dừng tại Xuất phát được 2tr ở bàn 4 người, 3tr ở bàn khác. Ô 31 mất tối đa 2tr, ô 43 nhận 3tr. Qua đích theo chiều thuận chỉ được thưởng lại sau khi đi qua ô 33 theo chiều thuận. Dịch chuyển tức thời không kích hoạt thêm sự kiện.
 
-- **Mua** lấy ô trống vừa dừng, thường giá 2. Có 40 ô được mua trên bàn.
-- **Xây nhà** rồi chạm vào một ô đất được đánh dấu để xây cấp 1 (giá 2) hoặc nâng cấp 2 (giá 3). Mỗi lượt xây/nâng tối đa một lần.
-- Tiền thuê thông thường là 1 cho đất, 3 cho nhà cấp 1 và 5 cho nhà cấp 2. **Combo khu phố**: sở hữu từ 3/5 ô đất cùng một khu phố cộng thêm +1 vàng tiền thuê cho mọi ô thuộc khu đó (tối đa 6 vàng trên nhà cấp 2). Thiếu vàng thì tự bán nhà cấp 2 → cấp 1 → đất, thu 2 mỗi bước theo thứ tự ô. Không loại người chơi nếu vẫn thiếu.
-- **Xong** chuyển lượt. Số trên bảng đầu màn hình là vàng khi chơi và tổng điểm khi hết ván. Điểm bằng vàng + 2 × số đất + 2 × tổng cấp nhà. Bằng điểm thì so số đất rồi tổng cấp nhà, nếu vẫn bằng thì đồng hạng.
+- **Mua** lấy ô trống vừa dừng, thường giá 2tr. Có 40 ô được mua trên bàn.
+- **Xây nhà** rồi chạm vào một ô đất được đánh dấu để xây cấp 1 (giá 2tr) hoặc nâng cấp 2 (giá 3tr). Mỗi lượt xây/nâng tối đa một lần.
+- Tiền thuê thông thường là 1tr cho đất, 3tr cho nhà cấp 1 và 5tr cho nhà cấp 2. **Combo khu phố**: sở hữu từ 3/5 ô đất cùng một khu phố cộng thêm +1tr tiền thuê cho mọi ô thuộc khu đó (tối đa 6tr trên nhà cấp 2). Thiếu tiền thì tự bán nhà cấp 2 → cấp 1 → đất, thu 2tr mỗi bước theo thứ tự ô. Không loại người chơi nếu vẫn thiếu.
+- **Xong** chuyển lượt. Số trên bảng đầu màn hình là tiền mặt khi chơi và tổng tài sản khi hết ván. Tổng tài sản bằng tiền mặt + 2tr × số đất + 2tr × tổng cấp nhà. Bằng tài sản thì so số đất rồi tổng cấp nhà, nếu vẫn bằng thì đồng hạng.
 
 ## Kỹ năng và thẻ
 
@@ -43,22 +43,22 @@ Trước khi chọn màu, dùng tối đa một thẻ chủ động **hoặc** m
 
 | Nhân vật | Hiệu ứng |
 | --- | --- |
-| Boy Phố | Đi lùi, miễn thuê (kể cả nhà cấp 2), không thưởng qua đích. Thêm luân phiên 3 vàng (lần lẻ) và 2 vàng (lần chẵn) |
-| Streamer Khô Gà | Nhận 2 vàng; ở lần lẻ (bàn 3–4 người) hoặc lần đầu (bàn 2 người) lấy thêm 1 vàng từ người giàu nhất nếu không bị Khiên chặn |
-| Tên Cướp 36 | Lấy tối đa 3 vàng (bàn 2 người: 2 vàng) từ người cách mình tối đa 12 ô theo đường ngắn hơn. Bàn 3–4 người phải đổi mục tiêu lần sau |
+| Boy Phố | Đi lùi, miễn thuê (kể cả nhà cấp 2), không thưởng qua đích. Thêm luân phiên 3tr (lần lẻ) và 2tr (lần chẵn) |
+| Streamer Khô Gà | Nhận 2tr; ở lần lẻ (bàn 3–4 người) hoặc lần đầu (bàn 2 người) lấy thêm 1tr từ người giàu nhất nếu không bị Khiên chặn |
+| Tên Cướp 36 | Lấy tối đa 3tr (bàn 2 người: 2tr) từ người cách mình tối đa 12 ô theo đường ngắn hơn. Bàn 3–4 người phải đổi mục tiêu lần sau |
 | Shark Water | Lấy miễn phí một đất trống trong 9 ô phía trước; nếu 9 ô phía trước đã kín đất thì nâng miễn phí 1 cấp cho một ô đất của mình (từ lượt sau mới được xây tiếp trên ô đó) |
-| Trần Tiger | Hù đối thủ trong phạm vi 12 ô (Khiên chặn, bàn 3–4 người không lặp mục tiêu): đẩy lùi 3 ô, rơi 2 vàng (bàn 2 người: 1 vàng) và nhận thêm 1 vàng tiên tri |
-| Jack J97 | Nhận 2 vàng quỹ Đom Đóm; lần trả tiền thuê nhà tiếp theo (>1 vàng) đến lượt kế tiếp bị khóa trần tối đa 1 vàng |
-| Huấn Hoa Hồng | Giảm 2 vàng khi xây/nâng nhà hoặc 1 vàng khi mua đất trong lượt (1 lần); lượt lẻ (bàn 2 người: lần đầu) thu 1 vàng từ đối thủ ít tài sản hơn (nếu chưa có đất để xây thì nhận 1 vàng khởi nghiệp) |
-| Bà Tân Vlog | Bày Mâm Siêu To 1 vòng trên 1 ô đất của mình và nhận 1 vàng; đối thủ đầu tiên đi qua nộp 2 vàng (bàn 2 người: 1 vàng + 1 vàng thưởng view, Khiên chặn; dừng đúng nhà của bà còn 1 vàng). Chưa có đất thì nhận 2 vàng |
-| Cảnh Sát GT | Thổi Nồng Độ: áp giải đối thủ trong phạm vi 12 ô vào Nhà tù Hỏa Lò (Khiên chặn; lượt lẻ hoặc lần đầu bàn 2 người thu nóng 1 vàng). Nội tại: dừng Ô 49 nhận +2 vàng thay vì đi tù, hưởng +1 vàng mỗi khi có người nộp phạt hoặc trượt vượt ngục, và tự ra tù miễn phí |
+| Trần Tiger | Hù đối thủ trong phạm vi 12 ô (Khiên chặn, bàn 3–4 người không lặp mục tiêu): đẩy lùi 3 ô, rơi 2tr (bàn 2 người: 1tr) và nhận thêm 1tr tiên tri |
+| Jack J97 | Nhận 2tr quỹ Đom Đóm; lần trả tiền thuê nhà tiếp theo (>1tr) đến lượt kế tiếp bị khóa trần tối đa 1tr |
+| Huấn Hoa Hồng | Giảm 2tr khi xây/nâng nhà hoặc 1tr khi mua đất trong lượt (1 lần); lượt lẻ (bàn 2 người: lần đầu) thu 1tr từ đối thủ ít tài sản hơn (nếu chưa có đất để xây thì nhận 1tr khởi nghiệp) |
+| Bà Tân Vlog | Bày Mâm Siêu To 1 vòng trên 1 ô đất của mình và nhận 1tr; đối thủ đầu tiên đi qua nộp 2tr (bàn 2 người: 1tr + 1tr thưởng view, Khiên chặn; dừng đúng nhà của bà còn 1tr). Chưa có đất thì nhận 2tr |
+| Cảnh Sát GT | Thổi Nồng Độ: áp giải đối thủ trong phạm vi 12 ô vào Nhà tù Hỏa Lò (Khiên chặn; lượt lẻ hoặc lần đầu bàn 2 người thu nóng 1tr). Nội tại: dừng Ô 49 nhận +2tr thay vì đi tù, hưởng +1tr mỗi khi có người nộp phạt hoặc trượt vượt ngục, và tự ra tù miễn phí |
 
-Giữ tối đa 2 thẻ. Bàn 2 người nhận 2 thẻ lúc đầu, bốc thêm định kỳ mỗi 6 vòng nếu còn chỗ. Bàn lớn hơn nhận 1 thẻ lúc đầu. Bốc thẻ ở ô 07, 16, 22, 37, 45, 47, 58, 64 và địa danh 63. Các ô 10, 17, 25 cộng hoặc trừ 1 vàng; ô 49 là **Chốt CSGT** đưa vào **Nhà tù Hỏa Lò** (Khiên chặn được).
+Giữ tối đa 2 thẻ. Bàn 2 người nhận 2 thẻ lúc đầu, bốc thêm định kỳ mỗi 6 vòng nếu còn chỗ. Bàn lớn hơn nhận 1 thẻ lúc đầu. Bốc thẻ ở ô 07, 16, 22, 37, 45, 47, 58, 64 và địa danh 63. Các ô 10, 17, 25 cộng hoặc trừ 1tr; ô 49 là **Chốt CSGT** đưa vào **Nhà tù Hỏa Lò** (Khiên chặn được).
 
 - **Bom** hạ 1 cấp nhà (cấp 2 → cấp 1 → đất trống), giữ nguyên quyền sở hữu đất. **Hóa gà** buộc mục tiêu đi một viên thường (1–6 ô) ở lượt kế, khóa kỹ năng và thẻ chủ động.
 - **Vỏ chuối** cách mọi quân ít nhất 2 ô. Người đầu tiên đi qua dừng tại đó. Bẫy biến mất khi đến lượt người đặt.
-- **Đổi chỗ** hoán đổi hai vị trí. **Nam châm** kéo đối thủ về đất gần nhất của người dùng trong bán kính 6 ô, thu tối đa 1 vàng. **Còng Số 8** áp giải 1 đối thủ vào Nhà tù Hỏa Lò (Khiên chặn được).
-- **Nhà tù Hỏa Lò**: người bị giam không được dùng thẻ/kỹ năng; đến lượt có thể nộp phạt 2 vàng để ra tù và đi bình thường (Cảnh Sát GT ra miễn phí), hoặc tung 1 viên vượt ngục — ra 5–6 thì thoát và đi số ô đó, ra 1–4 ở lại hết lượt (tối đa bị giam 2 lượt).
+- **Đổi chỗ** hoán đổi hai vị trí. **Nam châm** kéo đối thủ về đất gần nhất của người dùng trong bán kính 6 ô, thu tối đa 1tr. **Còng Số 8** áp giải 1 đối thủ vào Nhà tù Hỏa Lò (Khiên chặn được).
+- **Nhà tù Hỏa Lò**: người bị giam không được dùng thẻ/kỹ năng; đến lượt có thể nộp phạt 2tr để ra tù và đi bình thường (Cảnh Sát GT ra miễn phí), hoặc tung 1 viên vượt ngục — ra 5–6 thì thoát và đi số ô đó, ra 1–4 ở lại hết lượt (tối đa bị giam 2 lượt).
 - **Khiên** tự chặn một lần phá, không cộng dồn với khiên ô 08. Sau hai lần bị phá thành công sẽ được bảo vệ đến lượt mình. Cướp 36 và xúc xắc đỏ không lấy tiền trực tiếp từ cùng một người trong cùng lượt.
 - Ô 20 cho đổi chỗ, ô 33 cho bay đến một ô tự chọn, ô 55 bảo vệ đến lượt mình. Bay vẫn có thể mua đất hoặc trả tiền thuê.
 
@@ -66,18 +66,18 @@ Giữ tối đa 2 thẻ. Bàn 2 người nhận 2 thẻ lúc đầu, bốc thêm
 
 Khi dừng chân chung ô với đối thủ (trừ Xuất phát ở vòng 1, Chiếu Hoa hoặc khi đang ở Hỏa Lò), hai bên bước vào màn đụng độ **Kéo Búa Bao** chọn kín trước khi mở tay:
 
-- Mức cược cơ bản là **1 vàng**; mỗi bên có thể cược thêm `+0 / +1 / +2` vàng trong giới hạn vàng đang có, hệ thống khớp theo phần cược thêm thấp hơn của hai người.
-- Người thắng nhận tiền từ đối thủ theo mức đã khớp; nếu **hòa**, ngân hàng thưởng cả hai mỗi bên **+1 vàng**.
-- Online có 10 giây chọn kín; hết giờ tự chọn ngẫu nhiên với cược thêm `+0`. Chơi cùng máy có màn hình che giữa hai lượt chọn.
+- Mức cược cơ bản là **1tr**; mỗi bên có thể cược thêm `+0đ / +1tr / +2tr` trong giới hạn tiền đang có, hệ thống khớp theo phần cược thêm thấp hơn của hai người.
+- Người thắng nhận tiền từ đối thủ theo mức đã khớp; nếu **hòa**, ngân hàng thưởng cả hai mỗi bên **+1tr**.
+- Online có 10 giây chọn kín; hết giờ tự chọn ngẫu nhiên với cược thêm `+0đ`. Chơi cùng máy có màn hình che giữa hai lượt chọn.
 
 ## Chiếu Hoa
 
-4 ô hoa đỏ (Ô 14, 27, 40, 54) có hiệu lực ngay từ vòng 1 khi dừng bằng xúc xắc. Sau khi mở, nghỉ hết vòng hiện tại và vòng kế tiếp. Chỉ dùng vàng ảo sẵn có, không bán tài sản để cược. Chơi cùng máy thì chuyền máy cho từng ghế khi có lựa chọn kín, không dùng đồng hồ.
+4 ô hoa đỏ (Ô 14, 27, 40, 54) có hiệu lực ngay từ vòng 1 khi dừng bằng xúc xắc. Sau khi mở, nghỉ hết vòng hiện tại và vòng kế tiếp. Chỉ dùng tiền mặt sẵn có, không bán tài sản để cược. Chơi cùng máy thì chuyền máy cho từng ghế khi có lựa chọn kín, không dùng đồng hồ.
 
-1. Online có 15 giây chọn kín Xỉu (3–10), Tài (11–18) với 1–3 vàng hoặc bỏ qua. Một cửa duy nhất thì mỗi người chỉ cược 1. Không ai theo thì trả lượt về bàn.
-2. Khớp phần mở theo tiền mỗi bên, giữ ít nhất 1 vàng mỗi người. Trong 20 giây, hai cửa luân phiên thêm 3 vàng. Dừng chỉ dừng tăng cho cá nhân. Khi hết giờ hoặc không còn ai đối ứng thì hoàn khoản +3 chưa khớp.
-3. Sau khi khóa, tung ba viên và hé một viên chung. Trong 12 giây có thể giữ hoặc rút kín. Cược 1 tự giữ. Phí rút là nửa phần cược làm tròn xuống. Quá giờ tự giữ.
-4. Tính theo tổng ba viên kể cả bộ ba giống nhau. Trả vốn người thắng và chia tiền thua cùng phí rút. Mỗi người thắng lãi ít nhất 1, tối đa bằng phần đã khớp. Ngân hàng bù phần thiếu cho mức tối thiểu. Chia phần còn lại theo số vàng cược vượt 1, ưu tiên phần dư lớn. Khi hòa phần dư, thứ tự chọn ngẫu nhiên từ lúc mở chiếu quyết định.
+1. Online có 15 giây chọn kín Xỉu (3–10), Tài (11–18) với 1–3tr hoặc bỏ qua. Một cửa duy nhất thì mỗi người chỉ cược 1tr. Không ai theo thì trả lượt về bàn.
+2. Khớp phần mở theo tiền mỗi bên, giữ ít nhất 1tr mỗi người. Trong 20 giây, hai cửa luân phiên thêm 3tr. Dừng chỉ dừng tăng cho cá nhân. Khi hết giờ hoặc không còn ai đối ứng thì hoàn khoản +3tr chưa khớp.
+3. Sau khi khóa, tung ba viên và hé một viên chung. Trong 12 giây có thể giữ hoặc rút kín. Cược 1tr tự giữ. Phí rút là nửa phần cược làm tròn xuống bội `500k`. Quá giờ tự giữ.
+4. Tính theo tổng ba viên kể cả bộ ba giống nhau. Trả vốn người thắng và chia tiền thua cùng phí rút (bội `500k`). Mỗi người thắng lãi ít nhất 1tr, tối đa bằng phần đã khớp. Ngân hàng bù phần thiếu cho mức tối thiểu. Chia phần còn lại theo số tiền cược vượt 1tr, ưu tiên phần dư lớn. Khi hòa phần dư, thứ tự chọn ngẫu nhiên từ lúc mở chiếu quyết định.
 
 ## Kiểm tra cân bằng
 
